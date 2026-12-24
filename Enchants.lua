@@ -395,6 +395,32 @@ function Enchants.Ladder(view, slotId, withLower)
     return out
 end
 
+-- What an enchant takes (the user, 2026-12-23: "can we show the materials it takes for enchants?"): the
+-- data's row.mats = { { item id, count, name }, ... } - an enchanter's reagents, or what a kit's or a
+-- scope's maker needs for one - with what you have of each (Pool.Count: the bags, and the bank as it was
+-- last seen). Returns nil where none are named (a quest's arcanum); else the list
+-- { id, count, name, bags, bank, have, enough } and { bankKnown, all, item = the kit's own item, itemHave }.
+function Enchants.Mats(row)
+    if type(row) ~= "table" or type(row.mats) ~= "table" or #row.mats == 0 then
+        return nil
+    end
+    local list, about = {}, { bankKnown = true, all = true, item = row.item }
+    for _, mat in ipairs(row.mats) do
+        local bags, bank, known = ns.Pool.Count(mat[1])
+        about.bankKnown = about.bankKnown and known
+        local entry = { id = mat[1], count = mat[2] or 1, name = mat[3] or ("item " .. tostring(mat[1])), bags = bags, bank = bank,
+            have = bags + bank }
+        entry.enough = entry.have >= entry.count
+        about.all = about.all and entry.enough
+        list[#list + 1] = entry
+    end
+    if row.item then
+        local bags, bank = ns.Pool.Count(row.item)
+        about.itemHave = bags + bank
+    end
+    return list, about
+end
+
 -- The picture of an enchant: the kit's own, the enchant spell's, else the enchanter's mark.
 -- row = a ladder's row (row.enchant = the data's row; none for an enchant the list does not know).
 Enchants.ICON = "Interface\\Icons\\Trade_Engraving"

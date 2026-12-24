@@ -13699,6 +13699,178 @@ scenario("a quiver's one line is counted: its row says nothing of an effect left
     equal(row.note, nil)
 end)
 
+-- (the user, 2026-12-23: "can we show the materials it takes for enchants?" - asked where: in tooltips;
+-- and whether with what you have: yes, bags and bank)
+local function matsWorld(state)
+    enchantWorld(state)
+    item(state, 14344, "Large Brilliant Shard", "", {})
+    item(state, 16204, "Illusion Dust", "", {})
+    item(state, 4265, "Heavy Armor Kit", "", {})
+    Mock.carry(0, 1, 14344, { count = 3 })
+    Mock.carry(0, 2, 14344, { count = 1 })
+    Mock.carry(0, 3, 16204, { count = 20 })
+    Mock.carry(0, 4, 4265, { count = 2 })
+    Mock.carry(20, 1, 14344, { count = 5 }) -- (in the bank)
+    Mock.carry(20, 2, 16204, { count = 1 })
+end
+local function matsData(ns)
+    enchantData(ns)
+    local rows = ns.EnchantData.rows
+    rows[2].mats = { { 14344, 10, "Large Brilliant Shard" }, { 16204, 14, "Illusion Dust" }, { 7082, 4, "Essence of Air" } }
+    rows[13].mats = { { 4234, 5, "Heavy Leather" }, { 2321, 1, "Fine Thread" } }
+    return rows
+end
+local function texts(lines)
+    local out = {}
+    for _, line in ipairs(lines) do
+        out[#out + 1] = line.text
+    end
+    return table.concat(out, "\n")
+end
+
+scenario("how many of an item you have: the bags as they are, the bank as it was when you last stood at it", function()
+    local ns, state = start(nil, matsWorld)
+    local P = ns.Pool
+    local bags, bank, known = P.Count(14344)
+    equal(bags, 4, "two stacks in the bags")
+    equal(bank, 0)
+    equal(known, false, "the bank has not been looked at")
+    Mock.fire("BANKFRAME_OPENED")
+    bags, bank, known = P.Count(14344)
+    equal(bags, 4)
+    equal(bank, 5)
+    equal(known, true)
+    Mock.fire("BANKFRAME_CLOSED")
+    bags, bank, known = P.Count(14344)
+    equal(bank, 5, "kept with the character")
+    equal(known, true)
+    equal(ns.cdb.bank.counts[14344], 5)
+    equal(ns.cdb.bank.counts[16204], 1)
+    equal(select(2, P.Count(7082)), 0, "none of it there")
+    -- the bags change, the bank's count stays as it was seen
+    state.bags[0][2] = nil
+    bags, bank = P.Count(14344)
+    equal(bags, 3)
+    equal(bank, 5)
+    -- two stacks of it in the bank are counted together, the next time you stand at it
+    Mock.carry(20, 3, 14344, { count = 2 })
+    equal(select(2, P.Count(14344)), 5, "not before the bank is open again")
+    Mock.fire("BANKFRAME_OPENED")
+    equal(select(2, P.Count(14344)), 7)
+    Mock.fire("BANKFRAME_CLOSED")
+    -- a bank kept by an older version (no counts): not known
+    ns.cdb.bank.counts = nil
+    equal(select(3, P.Count(14344)), false)
+    -- nothing asked of the game for no item
+    bags, bank, known = P.Count(nil)
+    equal(bags, 0)
+    equal(bank, 0)
+end)
+
+scenario("an enchant's materials: what one takes, and what you have of each", function()
+    local ns = start(nil, matsWorld)
+    local rows = matsData(ns)
+    local E, W = ns.Enchants, ns.Window
+    equal(E.Mats(rows[1]), nil, "none named: none said")
+    equal(#W.MatsLines(rows[1]), 0)
+    local mats, about = E.Mats(rows[2])
+    equal(#mats, 3)
+    equal(mats[1].id, 14344)
+    equal(mats[1].count, 10)
+    equal(mats[1].name, "Large Brilliant Shard")
+    equal(mats[1].bags, 4)
+    equal(mats[1].bank, 0)
+    equal(mats[1].have, 4)
+    equal(mats[1].enough, false)
+    equal(mats[2].have, 20)
+    equal(mats[2].enough, true)
+    equal(mats[3].have, 0)
+    equal(about.bankKnown, false)
+    equal(about.all, false)
+    equal(texts(W.MatsLines(rows[2])), table.concat({
+        "Materials:",
+        "  10x Large Brilliant Shard - you have 4",
+        "  14x Illusion Dust - you have 20",
+        "  4x Essence of Air - you have none",
+        "The bank is not counted until you have opened it once.",
+    }, "\n"))
+    Mock.fire("BANKFRAME_OPENED")
+    Mock.fire("BANKFRAME_CLOSED")
+    mats, about = E.Mats(rows[2])
+    equal(mats[1].bank, 5)
+    equal(mats[1].have, 9)
+    equal(mats[1].enough, false, "nine of ten")
+    equal(about.bankKnown, true)
+    local lines = W.MatsLines(rows[2])
+    equal(texts(lines), table.concat({
+        "Materials:",
+        "  10x Large Brilliant Shard - you have 9 (5 in the bank)",
+        "  14x Illusion Dust - you have 21 (1 in the bank)",
+        "  4x Essence of Air - you have none",
+    }, "\n"))
+    equal(lines[2].enough, false)
+    equal(lines[3].enough, true)
+    check(lines[3].g > lines[3].r, "enough of it: green")
+    check(lines[4].r == lines[4].g and lines[4].r < 1, "none of it: grey")
+    -- exactly enough is enough; all of them: said
+    rows[2].mats = { { 14344, 9, "Large Brilliant Shard" }, { 16204, 21, "Illusion Dust" } }
+    mats, about = E.Mats(rows[2])
+    equal(mats[1].enough, true)
+    equal(about.all, true)
+    check(texts(W.MatsLines(rows[2])):find("You have all of them.", 1, true), texts(W.MatsLines(rows[2])))
+    -- one short, whichever it is: not all
+    rows[2].mats = { { 7082, 4, "Essence of Air" }, { 16204, 21, "Illusion Dust" } }
+    mats, about = E.Mats(rows[2])
+    equal(about.all, false)
+    check(not texts(W.MatsLines(rows[2])):find("You have all of them.", 1, true), "one is missing")
+    -- a kit, a scope: an item of its own - how many of it you have, and what its maker needs for one
+    local kit = W.MatsLines(rows[13])
+    equal(texts(kit), table.concat({
+        "You have 2 of it.",
+        "Materials to make one:",
+        "  5x Heavy Leather - you have none",
+        "  1x Fine Thread - you have none",
+    }, "\n"))
+    rows[13].item = 99999
+    check(not texts(W.MatsLines(rows[13])):find("of it", 1, true), "none of the kit: no line for it")
+end)
+
+scenario("the materials stand in the enchant square's tooltip, the ladder's rows and '/ll enchants'", function()
+    local ns = start(nil, matsWorld)
+    matsData(ns)
+    ns.cdb.upgradeLower = nil
+    open()
+    local h = square(ns, "Hands")
+    h:GetScript("OnEnter")(h)
+    local shown = Mock.plain(table.concat(_G.GameTooltip.lines, "\n"))
+    check(shown:find("Best enchant: Enchant Gloves - Superior Strength", 1, true), shown)
+    check(shown:find("Materials:", 1, true), shown)
+    check(shown:find("10x Large Brilliant Shard - you have 4", 1, true), shown)
+    check(shown:find("4x Essence of Air - you have none", 1, true), shown)
+    check(shown:find("Materials:", 1, true) < shown:find("Click: every enchant for this slot.", 1, true), "before the hint")
+    -- a slot whose best enchant names none: no such lines
+    local w = square(ns, "Wrist")
+    w:GetScript("OnEnter")(w)
+    shown = Mock.plain(table.concat(_G.GameTooltip.lines, "\n"))
+    check(shown:find("Best enchant: Enchant Bracer - Superior Strength", 1, true), shown)
+    check(not shown:find("Materials", 1, true), shown)
+    -- the ladder: each row its own
+    h:Click()
+    local first = ns.UpgradeList.rows[1]
+    first:GetScript("OnEnter")(first)
+    shown = Mock.plain(table.concat(_G.GameTooltip.lines, "\n"))
+    check(shown:find("Enchant Gloves - Superior Strength", 1, true), shown)
+    check(shown:find("14x Illusion Dust - you have 20", 1, true), shown)
+    local second = ns.UpgradeList.rows[2]
+    second:GetScript("OnEnter")(second)
+    shown = Mock.plain(table.concat(_G.GameTooltip.lines, "\n"))
+    check(not shown:find("Materials", 1, true), "a row that names none: " .. shown)
+    -- chat
+    Mock.printed = {}
+    Mock.slash("enchants")
+    check(printed("needs: 10x Large Brilliant Shard (have 4), 14x Illusion Dust (have 20), 4x Essence of Air (have 0)"), table.concat(Mock.printed, "\n"))
+end)
+
 Mock.realPrint(string.format("\n%d passed, %d failed", passed, #failures))
 if #failures > 0 then
     os.exit(1)

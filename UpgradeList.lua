@@ -176,6 +176,9 @@ local function showTooltip(self)
         if row.how then
             GameTooltip:AddLine(tostring(row.how), 0.6, 0.8, 1, true)
         end
+        if row.enchant then
+            ns.Window.AddMats(GameTooltip, row.enchant) -- what it takes, and what you have of it
+        end
         GameTooltip:Show()
         return
     end

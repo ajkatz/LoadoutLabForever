@@ -1,7 +1,8 @@
 -- Reads the enchants out of AKForeverRecipes' own data (its test harness loads the addon) and prints one
 -- line per enchant, tab-separated - the input of tools/gen_enchants.py:
 --   spell, name, skill, state for the Alliance, state for the Horde, kinds, where, stats (" | " between),
---   the recipe item's name, the made item's id (a kit, a scope: 0 for an enchanter's enchant), profession
+--   the recipe item's name, the made item's id (a kit, a scope: 0 for an enchanter's enchant), profession,
+--   the materials ("item id:count:name" with ";" between)
 -- state: "open", "none" (no source for that side), or the closed place(s) every way to it lies in.
 -- Besides Enchanting's enchants: what the other professions make that is attached to a piece for good
 -- (armor kits, scopes, counterweights).
@@ -46,9 +47,14 @@ for _, prof in ipairs(L.Professions()) do
         if enchant or attached then
             local a, h = L.Sources(recipe, "A"), L.Sources(recipe, "H")
             local best = a.any and a or h
+            local mats = {}
+            for _, reagent in ipairs(L.Reagents(recipe)) do
+                mats[#mats + 1] = reagent.id .. ":" .. reagent.count .. ":" .. tostring(reagent.name)
+            end
             out[#out + 1] = table.concat({
                 recipe.spell, recipe.name, recipe.learn or 0, state(a), state(h), table.concat(L.Kinds(best), ","),
                 where(best, profName), words, recipe.recipe and recipe.recipe.name or "", recipe.item or 0, profName,
+                table.concat(mats, ";"),
             }, "\t")
         end
     end

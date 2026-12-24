@@ -345,9 +345,40 @@ function Pool.ScanBank()
     for _, candidate in ipairs(found) do
         links[#links + 1] = candidate.piece.link
     end
-    ns.cdb.bank = { links = links, at = type(time) == "function" and time() or nil }
+    -- how many of every item lies there, whatever it is: an enchant's materials are counted with the bank
+    -- as it was when you last stood at it (Pool.Count)
+    local counts = {}
+    local api = type(C_Container) == "table" and C_Container or nil
+    for _, bag in ipairs(api and bankBags() or {}) do
+        for slot = 1, ns.Number(api.GetContainerNumSlots, bag) or 0 do
+            local info = ns.First(api.GetContainerItemInfo, bag, slot)
+            if not ns.IsSecret(info) and type(info) == "table" then
+                local id, stack = info.itemID, info.stackCount
+                if not ns.IsSecret(id) and type(id) == "number" and not ns.IsSecret(stack) and type(stack) == "number" then
+                    counts[id] = (counts[id] or 0) + stack
+                end
+            end
+        end
+    end
+    ns.cdb.bank = { links = links, counts = counts, at = type(time) == "function" and time() or nil }
     Pool.bankNow = found
     Pool.stats.bankScans = Pool.stats.bankScans + 1
+end
+
+-- How many of an item you have: in the bags (the game's own count, as they are now), in the bank (as it
+-- was when it was last open - kept with the character), and whether the bank has been counted at all.
+function Pool.Count(id)
+    if ns.IsSecret(id) or type(id) ~= "number" then
+        return 0, 0, false
+    end
+    local api = type(C_Item) == "table" and C_Item or nil
+    local bags = (api and type(api.GetItemCount) == "function" and ns.Number(api.GetItemCount, id))
+        or (type(_G.GetItemCount) == "function" and ns.Number(_G.GetItemCount, id)) or 0
+    local kept = type(ns.cdb) == "table" and type(ns.cdb.bank) == "table" and ns.cdb.bank.counts or nil
+    if type(kept) ~= "table" then
+        return bags, 0, false
+    end
+    return bags, type(kept[id]) == "number" and kept[id] or 0, true
 end
 
 -- Everything this character could put on: { candidates }, in the order worn, bags, bank.

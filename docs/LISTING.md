@@ -32,7 +32,7 @@ them better in one kind of place or against one kind of monster. `/ll` opens one
 - **Mine / BiS:** your own set, or the best set of everything you could go and get today - with the best
   enchant for each piece.
 - **Enchants and consumables:** a small square on every slot for its enchant (green edge: a better one
-  exists; click for the ladder), and a strip of the food, flask, elixirs, weapon oil or stone and potions
+  exists; click for the ladder; hover for the materials it takes and how many you have), and a strip of the food, flask, elixirs, weapon oil or stone and potions
   that add the most.
 - **Minimums you set:** "at least 8% hit", "100 mana per 5 while casting", "150 fire resistance for this
   boss", a tank's defense - the set reaches them at the least cost to the number.

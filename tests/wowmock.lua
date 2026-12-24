@@ -574,6 +574,21 @@ local function installGlobals()
         IsItemDataCachedByID = function(id)
             return state.items[id] ~= nil and not state.items[id].unknown
         end,
+        -- how many of an item: the bags, and with the second argument the bank as well - which the game
+        -- knows only while the bank is open (state.bankCountsAlways: a client that always knows)
+        GetItemCount = function(info, withBank)
+            local id, count = idOf(info), 0
+            for bag, slots in pairs(state.bags) do
+                if bag <= 5 or (withBank and (state.bankShown or state.bankCountsAlways)) then
+                    for _, entry in pairs(slots) do
+                        if idOf(entry.link) == id then
+                            count = count + (entry.count or 1)
+                        end
+                    end
+                end
+            end
+            return count
+        end,
         GetItemInfoInstant = function(info)
             local id = idOf(info)
             local item = id and state.items[id]

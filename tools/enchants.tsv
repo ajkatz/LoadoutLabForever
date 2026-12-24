@@ -1,198 +1,198 @@
-7221	Iron Shield Spike	125	open	open	drop	drops from Mad Magglish	Attaches an Iron Spike to your shield that deals damage every time you block with it.	Plans: Iron Shield Spike	6042	blacksmithing
-7222	Iron Counterweight	140	open	open	drop	drops from Withered Spearhide	Attaches a counterweight to a two-handed sword, mace, axe or polearm making it 3% faster.	Plans: Iron Counterweight	6043	blacksmithing
-7224	Steel Weapon Chain	165	open	open	drop	drops from Doomwarder, Desolace	Attaches a chain to your weapon, making it impossible to disarm.	Plans: Steel Weapon Chain	6041	blacksmithing
-9939	Mithril Shield Spike	190	open	open	drop	drops from Oozeworm, Dustwallow Marsh	Attaches a Mithril Spike to your shield that deals damage every time you block with it.	Plans: Mithril Shield Spike	7967	blacksmithing
-9964	Mithril Spurs	210	open	open	drop	drops from Lady Szallah, Feralas	Attaches spurs to your boots that increase your mounted movement speed slightly.	Plans: Mithril Spurs	7969	blacksmithing
-16651	Thorium Shield Spike	250	open	open	drop	drops from Angerclaw Mauler, Felwood	Attaches a Thorium Spike to your shield that deals damage every time you block with it.	Plans: Thorium Shield Spike	12645	blacksmithing
-7420	Enchant Chest - Inferior Stamina	15	open	open	trainer	any enchanting trainer	Stamina +2		0	enchanting
-7418	Enchant Bracer - Inferior Stamina	20	open	open	auto	any enchanting trainer	Stamina +2		0	enchanting
-7428	Enchant Bracer - Minor Deflect	20	open	open	trainer	any enchanting trainer	Defense +3		0	enchanting
-7443	Enchant Chest - Minor Intellect	20	open	open	vendor,drop	sold by Vaean, Darnassus	Intellect +2	Formula: Enchant Chest - Minor Intellect	0	enchanting
-7426	Enchant Chest - Minor Absorption	40	open	open	trainer	any enchanting trainer	Has a 2% chance per hit of giving you 10 points of damage absorption. Cannot occur more often than once every 5 sec.		0	enchanting
-7454	Enchant Cloak - Minor Resistance	45	open	open	trainer	any enchanting trainer	+2 All Resistances		0	enchanting
-7457	Enchant Bracer - Minor Stamina	50	open	open	trainer	any enchanting trainer	Stamina +3		0	enchanting
-7766	Enchant Bracer - Minor Spirit	60	open	open	drop	drops from Mugglefin, Ashenvale	Spirit +3	Formula: Enchant Bracer - Minor Spirit	0	enchanting
-7748	Enchant Chest - Lesser Stamina	60	open	open	trainer	any enchanting trainer	Stamina +3		0	enchanting
-1248458	Enchant Bracer - Minor Intellect	70	open	open	drop	drops from Vile Fin Tidehunter, Silverpine Forest	Intellect +3	Formula: Enchant Bracer - Minor Intellect	0	enchanting
-7779	Enchant Bracer - Minor Agility	80	open	open	trainer	any enchanting trainer	Agility +3		0	enchanting
-7782	Enchant Bracer - Minor Strength	80	open	open	drop	drops from Wild Buck, Ashenvale	Strength +3	Formula: Enchant Bracer - Minor Strength	0	enchanting
-7776	Enchant Chest - Lesser Intellect	80	open	open	drop	drops from Wrathtail Sea Witch, Ashenvale	Intellect +3	Formula: Enchant Chest - Lesser Intellect	0	enchanting
-1248459	Enchant Bracer - Minor Healing Power	90	open	open	drop	drops from Dark Strand Cultist, Ashenvale	Healing Spells +8, Damage Spells +3	Formula: Enchant Bracer - Minor Healing Power	0	enchanting
-7771	Enchant Cloak - Minor Protection	90	open	open	trainer	any enchanting trainer	Armor +10		0	enchanting
-7786	Enchant Weapon - Minor Beastslayer	90	open	open	drop	drops from Takk the Leaper, The Barrens	Beastslaying +2	Formula: Enchant Weapon - Minor Beastslayer	0	enchanting
-7788	Enchant Weapon - Minor Striking	90	open	open	trainer	any enchanting trainer	Weapon Damage +1		0	enchanting
-7793	Enchant 2H Weapon - Lesser Intellect	100	open	open	vendor	sold by Tilli Thistlefuzz, Dun Morogh	Intellect +5	Formula: Enchant 2H Weapon - Lesser Intellect	0	enchanting
-7745	Enchant 2H Weapon - Minor Impact	100	open	open	trainer	any enchanting trainer	Weapon Damage +4		0	enchanting
-13378	Enchant Shield - Minor Stamina	105	open	open	trainer	any enchanting trainer	Stamina +3		0	enchanting
-13380	Enchant 2H Weapon - Lesser Spirit	110	open	open	drop	drops from Lord Condar, Loch Modan	Spirit +5	Formula: Enchant 2H Weapon - Lesser Spirit	0	enchanting
-13419	Enchant Cloak - Minor Agility	110	open	open	vendor,drop	sold by Dalria, Ashenvale	Agility +3	Formula: Enchant Cloak - Minor Agility	0	enchanting
-13421	Enchant Cloak - Lesser Protection	115	open	open	trainer	any enchanting trainer	Armor +20		0	enchanting
-13464	Enchant Shield - Lesser Protection	115	open	open	drop	drops from Lake Thresher, Redridge Mountains	Armor +30	Formula: Enchant Shield - Lesser Protection	0	enchanting
-7859	Enchant Bracer - Lesser Spirit	120	open	open	drop	drops from Azzere the Skyblade, The Barrens	Spirit +4	Formula: Enchant Bracer - Lesser Spirit	0	enchanting
-7857	Enchant Chest - Stamina	120	open	open	trainer	any enchanting trainer	Stamina +4		0	enchanting
-7867	Enchant Boots - Minor Agility	125	open	open	vendor	sold by Zixil, Hillsbrad Foothills	Agility +3	Formula: Enchant Boots - Minor Agility	0	enchanting
-7863	Enchant Boots - Minor Stamina	125	open	open	trainer	any enchanting trainer	Stamina +3		0	enchanting
-7861	Enchant Cloak - Lesser Fire Resistance	125	open	open	trainer	any enchanting trainer	+10 Fire Resistance		0	enchanting
-13501	Enchant Bracer - Lesser Stamina	130	open	open	trainer	any enchanting trainer	Stamina +4		0	enchanting
-13485	Enchant Shield - Lesser Spirit	130	open	open	trainer	any enchanting trainer	Spirit +3		0	enchanting
-13522	Enchant Cloak - Lesser Shadow Resistance	135	open	open	drop	drops from Sister Riven, Stonetalon Mountains	+10 Shadow Resistance	Formula: Enchant Cloak - Lesser Shadow Resistance	0	enchanting
-1248460	Enchant Bracer - Lesser Agility	140	open	open	vendor,quest	sold by Gorhak, Desolace	Agility +4	Formula: Enchant Bracer - Lesser Agility	0	enchanting
-13536	Enchant Bracer - Lesser Strength	140	open	open	vendor	sold by Dalria, Ashenvale	Strength +4	Formula: Enchant Bracer - Lesser Strength	0	enchanting
-13538	Enchant Chest - Lesser Absorption	140	open	open	trainer	any enchanting trainer	Has a 5% chance per hit of giving you 25 points of damage absorption. Cannot occur more often than once every 5 sec.		0	enchanting
-1248757	Enchant Weapon - Insight	140	open	open	vendor	sold by Alynsia, Redridge Mountains	A chance to grant Insight when you cast a spell, increasing Spirit by 100% for 10 sec.	Formula: Enchant Weapon - Insight	0	enchanting
-13503	Enchant Weapon - Lesser Striking	140	open	open	trainer	any enchanting trainer	Weapon Damage +2		0	enchanting
-1248760	Enchant Weapon - Recovery	140	open	open	vendor	sold by Alynsia, Redridge Mountains	Trigger Recovery when you are Parried or Dodged, healing you for 5% of your maximum health. Cannot occur more often than once every 10 sec.	Formula: Enchant Weapon - Recovery	0	enchanting
-1248805	Enchant Weapon - Revelation	140	open	open	vendor	sold by Alynsia, Redridge Mountains	A chance to trigger Revelation when a non-periodic spell fails to critically strike. Revelation grants 100% increased critical strike chance to the next spell cast. Revelation's chance to trigger is diminished as your critical strike chance increases.	Formula: Enchant Weapon - Revelation	0	enchanting
-13529	Enchant 2H Weapon - Lesser Impact	145	open	open	trainer	any enchanting trainer	Weapon Damage +5		0	enchanting
-13607	Enchant Chest - Intellect	145	open	open	trainer	any enchanting trainer	Intellect +4		0	enchanting
-13620	Enchant Gloves - Fishing	145	open	open	drop	drops from Torn Fin Muckdweller, Hillsbrad Foothills	Fishing +2	Formula: Enchant Gloves - Fishing	0	enchanting
-13617	Enchant Gloves - Herbalism	145	open	open	drop	drops from Blackened Ancient, Stonetalon Mountains	Herbalism +2	Formula: Enchant Gloves - Herbalism	0	enchanting
-13612	Enchant Gloves - Mining	145	open	open	drop	drops from Dark Iron Saboteur, Wetlands	Mining +2	Formula: Enchant Gloves - Mining	0	enchanting
-13622	Enchant Bracer - Lesser Intellect	150	open	open	trainer	any enchanting trainer	Intellect +3		0	enchanting
-13626	Enchant Chest - Minor Stats	150	open	open	trainer	any enchanting trainer	All Stats +1		0	enchanting
-13635	Enchant Cloak - Defense	155	open	open	trainer	any enchanting trainer	Armor +30		0	enchanting
-13631	Enchant Shield - Lesser Stamina	155	open	open	trainer	any enchanting trainer	Stamina +5		0	enchanting
-13637	Enchant Boots - Lesser Agility	160	open	open	trainer	any enchanting trainer	Agility +4		0	enchanting
-13640	Enchant Chest - Greater Stamina	160	open	open	trainer	any enchanting trainer	Stamina +6		0	enchanting
-13642	Enchant Bracer - Spirit	165	open	open	trainer	any enchanting trainer	Spirit +5		0	enchanting
-13644	Enchant Boots - Lesser Stamina	170	open	open	trainer	any enchanting trainer	Stamina +4		0	enchanting
-13646	Enchant Bracer - Lesser Deflection	170	open	open	vendor	sold by Micha Yance, Hillsbrad Foothills	Defense +5	Formula: Enchant Bracer - Lesser Deflection	0	enchanting
-13648	Enchant Bracer - Stamina	170	open	open	trainer	any enchanting trainer	Stamina +5		0	enchanting
-13657	Enchant Cloak - Fire Resistance	175	open	open	trainer	any enchanting trainer	+12 Fire Resistance		0	enchanting
-13653	Enchant Weapon - Lesser Beastslayer	175	open	open	drop	drops from Morbent Fel, Duskwood	Beastslaying +6	Formula: Enchant Weapon - Lesser Beastslayer	0	enchanting
-13655	Enchant Weapon - Lesser Elemental Slayer	175	open	open	drop	drops from Noxious Flayer, Dustwallow Marsh	Elemental Slayer +6	Formula: Enchant Weapon - Lesser Elemental Slayer	0	enchanting
-13661	Enchant Bracer - Strength	180	open	open	trainer	any enchanting trainer	Strength +5		0	enchanting
-13659	Enchant Shield - Spirit	180	open	open	trainer	any enchanting trainer	Spirit +5		0	enchanting
-13663	Enchant Chest - Greater Intellect	185	open	open	trainer	any enchanting trainer	Intellect +6		0	enchanting
-13687	Enchant Boots - Lesser Spirit	190	open	open	drop	drops from Ruul Onestone, Arathi Highlands	Spirit +4	Formula: Enchant Boots - Lesser Spirit	0	enchanting
-1248497	Enchant Bracer - Agility	190	open	open	drop	drops from Mage Hunter, Desolace	Agility +5	Formula: Enchant Bracer - Agility	0	enchanting
-21931	Enchant Weapon - Winter's Might	190	open	open	drop	drops from Smokywood Pastures Special Gift	Frost Spell Damage +15	Formula: Enchant Weapon - Winter's Might	0	enchanting
-13689	Enchant Shield - Lesser Block	195	open	open	drop	drops from Bloodscalp Hunter, Stranglethorn Vale	Blocking +2%	Formula: Enchant Shield - Lesser Block	0	enchanting
-13693	Enchant Weapon - Striking	195	open	open	trainer	any enchanting trainer	Weapon Damage +3		0	enchanting
-13695	Enchant 2H Weapon - Impact	200	open	open	trainer	any enchanting trainer	Weapon Damage +6		0	enchanting
-13700	Enchant Chest - Lesser Stats	200	open	open	trainer	any enchanting trainer	All Stats +2		0	enchanting
-13698	Enchant Gloves - Skinning	200	open	open	drop	drops from Witherbark Headhunter, Arathi Highlands	Skinning +5	Formula: Enchant Gloves - Skinning	0	enchanting
-1248498	Enchant Bracer - Lesser Healing Power	205	open	open	vendor,quest	sold by Gorhak, Desolace	Healing Spells +16, Damage Spells +6	Formula: Enchant Bracer - Lesser Healing Power	0	enchanting
-13746	Enchant Cloak - Greater Defense	205	open	open	trainer	any enchanting trainer	Armor +60		0	enchanting
-13794	Enchant Cloak - Resistance	205	open	open	trainer	any enchanting trainer	+3 All Resistances		0	enchanting
-1248510	Enchant 2H Weapon - Lesser Agility	210	open	open	drop	drops from Firemane Scout, Dustwallow Marsh	Agility +15	Formula: Enchant 2H Weapon - Lesser Agility	0	enchanting
-13822	Enchant Bracer - Intellect	210	open	open	trainer	any enchanting trainer	Intellect +5		0	enchanting
-13815	Enchant Gloves - Agility	210	open	open	trainer	any enchanting trainer	Agility +7		0	enchanting
-1249059	Enchant Necklace - Agility	210	open	open	vendor	sold by Alynsia, Redridge Mountains	Agility +5	Formula: Enchant Necklace - Agility	0	enchanting
-1249060	Enchant Necklace - Deflection	210	open	open	vendor	sold by Alynsia, Redridge Mountains	Defense +5	Formula: Enchant Necklace - Deflection	0	enchanting
-1249058	Enchant Necklace - Healing Power	210	open	open	vendor	sold by Alynsia, Redridge Mountains	Healing Spells +11, Damage Spells +4	Formula: Enchant Necklace - Healing Power	0	enchanting
-1249057	Enchant Necklace - Spell Power	210	open	open	vendor	sold by Alynsia, Redridge Mountains	+6 Spell Power	Formula: Enchant Necklace - Spell Power	0	enchanting
-1249019	Enchant Necklace - Strength	210	open	open	vendor	sold by Alynsia, Redridge Mountains	Strength +5	Formula: Enchant Necklace - Strength	0	enchanting
-13817	Enchant Shield - Stamina	210	open	open	drop	drops from Caretaker Alaric, Arathi Highlands	Stamina +7	Formula: Enchant Shield - Stamina	0	enchanting
-13836	Enchant Boots - Stamina	215	open	open	trainer	any enchanting trainer	Stamina +5		0	enchanting
-13841	Enchant Gloves - Advanced Mining	215	open	open	drop	drops from Venture Co. Strip Miner, Stranglethorn Vale	Mining +5	Formula: Enchant Gloves - Advanced Mining	0	enchanting
-1248511	Enchant 2H Weapon - Lesser Strength	220	open	open	drop	drops from Hatecrest Sorceress, Feralas	Strength +15	Formula: Enchant 2H Weapon - Lesser Strength	0	enchanting
-13846	Enchant Bracer - Greater Spirit	220	open	open	drop	drops from Deepstrider Searcher, Desolace	Spirit +7	Formula: Enchant Bracer - Greater Spirit	0	enchanting
-1249071	Enchant Chest - Absorption	220	open	open	vendor	sold by Alynsia, Redridge Mountains	Has a 25% chance per hit of giving you 50 points of damage absorption. Cannot occur more often than once every 5 sec.	Formula: Enchant Chest - Absorption	0	enchanting
-13858	Enchant Chest - Superior Stamina	220	open	open	trainer	any enchanting trainer	Stamina +8		0	enchanting
-13890	Enchant Boots - Minor Speed	225	open	open	trainer	any enchanting trainer	Give a slight movement speed increase.		0	enchanting
-13882	Enchant Cloak - Lesser Agility	225	open	open	drop	drops from Syndicate Assassin, Alterac Mountains	Agility +3	Formula: Enchant Cloak - Lesser Agility	0	enchanting
-13868	Enchant Gloves - Advanced Herbalism	225	open	open	drop	drops from Swampwalker, Swamp of Sorrows	Herbalism +5	Formula: Enchant Gloves - Advanced Herbalism	0	enchanting
-13887	Enchant Gloves - Strength	225	open	open	trainer	any enchanting trainer	Strength +7		0	enchanting
-13917	Enchant Chest - Superior Intellect	230	open	open	trainer	any enchanting trainer	Intellect +8		0	enchanting
-13905	Enchant Shield - Greater Spirit	230	open	open	trainer	any enchanting trainer	Spirit +7		0	enchanting
-13915	Enchant Weapon - Demonslaying	230	open	open	drop	drops from Emerald Ooze, The Hinterlands	A chance of stunning and doing heavy damage to demons.	Formula: Enchant Weapon - Demonslaying	0	enchanting
-13935	Enchant Boots - Agility	235	open	open	trainer	any enchanting trainer	Agility +5		0	enchanting
-13931	Enchant Bracer - Deflection	235	open	open	vendor	sold by Mythrin'dir, Darnassus	Defense +7	Formula: Enchant Bracer - Deflection	0	enchanting
-13933	Enchant Shield - Frost Resistance	235	open	open	drop	drops from Terrorspark, Burning Steppes	+8 Frost Resistance	Formula: Enchant Shield - Frost Resistance	0	enchanting
-13937	Enchant 2H Weapon - Greater Impact	240	open	open	trainer	any enchanting trainer	Weapon Damage +7		0	enchanting
-1248500	Enchant Bracer - Greater Agility	240	open	open	drop	drops from Deadwood Gardener, Felwood	Agility +7	Formula: Enchant Bracer - Greater Agility	0	enchanting
-13939	Enchant Bracer - Greater Strength	240	open	open	trainer	any enchanting trainer	Strength +7		0	enchanting
-13945	Enchant Bracer - Greater Stamina	245	open	open	drop	drops from Enslaved Archaeologist, Searing Gorge	Stamina +7	Formula: Enchant Bracer - Greater Stamina	0	enchanting
-13941	Enchant Chest - Stats	245	open	open	trainer	any enchanting trainer	All Stats +3		0	enchanting
-13943	Enchant Weapon - Greater Striking	245	open	open	trainer	any enchanting trainer	Weapon Damage +4		0	enchanting
-1248528	Enchant Gloves - Advanced Skinning	250	open	open	drop	drops from Spitelash Myrmidon, Azshara	Skinning +10	Formula: Enchant Gloves - Advanced Skinning	0	enchanting
-13948	Enchant Gloves - Minor Haste	250	open	open	trainer	any enchanting trainer	Haste +1%		0	enchanting
-13947	Enchant Gloves - Riding Skill	250	open	open	drop	drops from Blazing Elemental, Searing Gorge	Grant a minor movement bonus while mounted.	Formula: Enchant Gloves - Riding Skill	0	enchanting
-20008	Enchant Bracer - Greater Intellect	255	open	open	drop	drops from Vilebranch Shadowcaster, The Hinterlands	Intellect +7	Formula: Enchant Bracer - Greater Intellect	0	enchanting
-20020	Enchant Boots - Greater Stamina	260	open	open	drop	drops from Krellack, Silithus	Stamina +7	Formula: Enchant Boots - Greater Stamina	0	enchanting
-20014	Enchant Cloak - Greater Resistance	265	open	open	drop	drops from Trash mobs, Sunken Temple	+5 All Resistances	Formula: Enchant Cloak - Greater Resistance	0	enchanting
-20017	Enchant Shield - Greater Stamina	265	open	open	vendor	sold by Mythrin'dir, Darnassus	Stamina +9	Formula: Enchant Shield - Greater Stamina	0	enchanting
-13898	Enchant Weapon - Fiery Weapon	265	open	open	drop	drops from Pyromancer Loregrain, Blackrock Depths	Often strike for 40 additional fire damage.	Formula: Enchant Weapon - Fiery Weapon	0	enchanting
-20009	Enchant Bracer - Superior Spirit	270	open	open	drop	drops from Hitah'ya the Keeper, Arathi Highlands	Spirit +9	Formula: Enchant Bracer - Superior Spirit	0	enchanting
-20012	Enchant Gloves - Greater Agility	270	open	open	drop	drops from Legashi Rogue, Azshara	Agility +10	Formula: Enchant Gloves - Greater Agility	0	enchanting
-20024	Enchant Boots - Spirit	275	open	open	drop	drops from Hematos, Burning Steppes	Spirit +5	Formula: Enchant Boots - Spirit	0	enchanting
-20026	Enchant Chest - Major Stamina	275	open	open	vendor	sold by Qia, Winterspring	+10 Stamina	Formula: Enchant Chest - Major Stamina	0	enchanting
-1328948	Enchant Boots - Speed	280	open	open	vendor	sold by Alynsia, Redridge Mountains	Speed Increase	Formula: Enchant Boots - Speed	0	enchanting
-20016	Enchant Shield - Superior Spirit	280	open	open	drop	drops from Scarlet Warder, Eastern Plaguelands	Spirit +9	Formula: Enchant Shield - Superior Spirit	0	enchanting
-20015	Enchant Cloak - Superior Defense	285	open	open	vendor	sold by Lorelae Wintersong, Moonglade	Armor +70	Formula: Enchant Cloak - Superior Defense	0	enchanting
-20029	Enchant Weapon - Icy Chill	285	open	open	drop	drops from Anguished Highborne, Winterspring	Often chill the target reducing their movement and attack speed.	Formula: Enchant Weapon - Icy Chill	0	enchanting
-27837	Enchant 2H Weapon - Agility	290	open	open	vendor	sold by Meilosh, Felwood (Timbermaw Hold - Friendly)	Agility +25	Formula: Enchant 2H Weapon - Agility	0	enchanting
-1248668	Enchant 2H Weapon - Strength	290	open	open	drop	drops from Spectral Tutor, Scholomance	Strength +25	Formula: Enchant 2H Weapon - Strength	0	enchanting
-23801	Enchant Bracer - Mana Regeneration	290	open	open	vendor	sold by Quartermaster Miranda Breechlock, Eastern Plaguelands (Argent Dawn - Honored)	Mana Regen 4 per 5 sec.	Formula: Enchant Bracer - Mana Regeneration	0	enchanting
-20028	Enchant Chest - Major Intellect	290	open	open	drop	drops from Scarlet Enchanter, Eastern Plaguelands	Intellect +10	Formula: Enchant Chest - Major Intellect	0	enchanting
-23800	Enchant Weapon - Agility	290	open	open	vendor	sold by Meilosh, Felwood (Timbermaw Hold - Honored)	Agility +15	Formula: Enchant Weapon - Agility	0	enchanting
-23799	Enchant Weapon - Strength	290	open	open	vendor	sold by Lokhtos Darkbargainer, Blackrock Depths (Thorium Brotherhood - Friendly)	Strength +15	Formula: Enchant Weapon - Strength	0	enchanting
-20030	Enchant 2H Weapon - Superior Impact	295	open	open	drop	drops from Trash mobs, Upper Blackrock Spire	Weapon Damage +9	Formula: Enchant 2H Weapon - Superior Impact	0	enchanting
-20023	Enchant Boots - Greater Agility	295	open	open	drop	drops from Strashaz Hydra, Dustwallow Marsh	Agility +7	Formula: Enchant Boots - Greater Agility	0	enchanting
-1248599	Enchant Bracer - Superior Agility	295	open	open	drop	drops from Thuzadin Acolyte, Stratholme	+9 Agility	Formula: Enchant Bracer - Superior Agility	0	enchanting
-20010	Enchant Bracer - Superior Strength	295	open	open	drop	drops from Deadwind Warlock, Blasted Lands	Strength +9	Formula: Enchant Bracer - Superior Strength	0	enchanting
-20013	Enchant Gloves - Greater Strength	295	open	open	drop	drops from Trash mobs, Lower Blackrock Spire	Strength +10	Formula: Enchant Gloves - Greater Strength	0	enchanting
-1294054	Enchant Gloves - Lotus Claw	295	open	open	vendor	sold by Dala Fairmaw, Mount Hyjal	Give a small chance to acquire Death Lotus when gathering any herb in Hyjal.	Formula: Enchant Gloves - Lotus Claw	0	enchanting
-20033	Enchant Weapon - Unholy Weapon	295	open	open	drop	drops from Trash mobs, Stratholme Main Gate	Often inflict a curse on the target reducing their melee damage.	Formula: Enchant Weapon - Unholy Weapon	0	enchanting
-20036	Enchant 2H Weapon - Major Intellect	300	open	open	drop	drops from Trash mobs, Stratholme Main Gate	Intellect +9	Formula: Enchant 2H Weapon - Major Intellect	0	enchanting
-20035	Enchant 2H Weapon - Major Spirit	300	open	open	drop	drops from Trash mobs, Scholomance	Spirit +9	Formula: Enchant 2H Weapon - Major Spirit	0	enchanting
-1248636	Enchant 2H Weapon - Mighty Healing Power	300	open	open	vendor	sold by Alynsia, Redridge Mountains	Healing Spells +100, Damage Spells +34	Formula: Enchant 2H Weapon - Mighty Healing Power	0	enchanting
-1248607	Enchant 2H Weapon - Mighty Spell Power	300	open	open	vendor	sold by Alynsia, Redridge Mountains	Spell Power +55	Formula: Enchant 2H Weapon - Mighty Spell Power	0	enchanting
-1219580	Enchant 2H Weapon - Spellblasting	300	open	open	vendor	sold by Alynsia, Redridge Mountains	+65 Spell Power	Formula: Enchant 2H Weapon - Spellblasting	0	enchanting
-1220624	Enchant Bracer - Greater Spellpower	300	open	open	vendor	sold by Alynsia, Redridge Mountains	+16 Spell Power	Formula: Enchant Bracer - Greater Spellpower	0	enchanting
-23802	Enchant Bracer - Healing Power	300	open	open	vendor	sold by Quartermaster Miranda Breechlock, Eastern Plaguelands (Argent Dawn - Revered)	Healing Spells +24	Formula: Enchant Bracer - Healing	0	enchanting
-1248665	Enchant Bracer - Superior Deflection	300	open	open	vendor	sold by Alynsia, Redridge Mountains	Defense +9	Formula: Enchant Bracer - Superior Deflection	0	enchanting
-1248661	Enchant Bracer - Superior Intellect	300	open	open	vendor	sold by Alynsia, Redridge Mountains	Intellect +9	Formula: Enchant Bracer - Superior Intellect	0	enchanting
-20011	Enchant Bracer - Superior Stamina	300	open	open	drop	drops from Nathanos Blightcaller, Eastern Plaguelands	Stamina +9	Formula: Enchant Bracer - Superior Stamina	0	enchanting
-20025	Enchant Chest - Greater Stats	300	open	open	drop	drops from Hive'Regal Hive Lord, Silithus	All Stats +4	Formula: Enchant Chest - Greater Stats	0	enchanting
-1219587	Enchant Cloak - Agility	300	open	open	vendor	sold by Alynsia, Redridge Mountains	+5 Agility	Formula: Enchant Cloak - Agility	0	enchanting
-25086	Enchant Cloak - Dodge	300	Ahn'Qiraj	Ahn'Qiraj	drop	drops from Bosses, Ahn'Qiraj	Dodge +1%	Formula: Enchant Cloak - Dodge	0	enchanting
-25081	Enchant Cloak - Greater Fire Resistance	300	open	open	vendor	sold by Kania, Silithus (Cenarion Circle - Friendly)	+15 Fire Resistance	Formula: Enchant Cloak - Greater Fire Resistance	0	enchanting
-25082	Enchant Cloak - Greater Nature Resistance	300	open	open	vendor	sold by Kania, Silithus (Cenarion Circle - Honored)	+15 Nature Resistance	Formula: Enchant Cloak - Greater Nature Resistance	0	enchanting
-25083	Enchant Cloak - Stealth	300	Ahn'Qiraj	Ahn'Qiraj	drop	drops from Bosses, Ahn'Qiraj	Give an increase to your stealth as if you were 1 level higher.	Formula: Enchant Cloak - Stealth	0	enchanting
-25084	Enchant Cloak - Subtlety	300	Ahn'Qiraj	Ahn'Qiraj	drop	drops from Emperor Vek'lor, Ahnqiraj	Decrease threat caused by the wearer by 2%.	Formula: Enchant Cloak - Subtlety	0	enchanting
-1213626	Enchant Gloves - Arcane Power	300	open	open	vendor	sold by Alynsia, Redridge Mountains	Arcane Damage +20	Formula: Enchant Gloves - Arcane Power	0	enchanting
-25078	Enchant Gloves - Fire Power	300	Ahn'Qiraj	Ahn'Qiraj	drop	drops from Bosses, Ahn'Qiraj	Fire Damage +20	Formula: Enchant Gloves - Fire Power	0	enchanting
-25074	Enchant Gloves - Frost Power	300	Ahn'Qiraj	Ahn'Qiraj	drop	drops from Bosses, Ahn'Qiraj	Frost Damage +20	Formula: Enchant Gloves - Frost Power	0	enchanting
-25079	Enchant Gloves - Healing Power	300	Ahn'Qiraj	Ahn'Qiraj	drop	drops from Bosses, Ahn'Qiraj	Healing Spells +35/Damage Spells +12	Formula: Enchant Gloves - Healing Power	0	enchanting
-1213622	Enchant Gloves - Holy Power	300	open	open	vendor	sold by Alynsia, Redridge Mountains	Holy Damage +20	Formula: Enchant Gloves - Holy Power	0	enchanting
-1248645	Enchant Gloves - Natural Power	300	open	open	vendor	sold by Alynsia, Redridge Mountains	Nature Damage +20	Formula: Enchant Gloves - Natural Power	0	enchanting
-25073	Enchant Gloves - Shadow Power	300	Ahn'Qiraj	Ahn'Qiraj	drop	drops from Bosses, Ahn'Qiraj	Shadow Damage +20	Formula: Enchant Gloves - Shadow Power	0	enchanting
-25080	Enchant Gloves - Superior Agility	300	Ahn'Qiraj	Ahn'Qiraj	drop	drops from Bosses, Ahn'Qiraj	Agility +15	Formula: Enchant Gloves - Superior Agility	0	enchanting
-1248640	Enchant Gloves - Superior Strength	300	open	open	vendor	sold by Alynsia, Redridge Mountains	Strength +15	Formula: Enchant Gloves - Superior Strength	0	enchanting
-25072	Enchant Gloves - Threat	300	Ahn'Qiraj	Ahn'Qiraj	drop	drops from Emperor Vek'nilash, Ahnqiraj	Threat +2%	Formula: Enchant Gloves - Threat	0	enchanting
-1219578	Enchant Off-Hand - Excellent Spirit	300	open	open	quest	quest: Dust to Dust, Mount Hyjal	Spirit +12	Formula: Enchant Off Hand - Excellent Spirit	0	enchanting
-1219577	Enchant Off-Hand - Superior Intellect	300	open	open	quest	quest: Dust to Dust, Mount Hyjal	Intellect +9	Formula: Enchant Off Hand - Superior Intellect	0	enchanting
-1219579	Enchant Off-Hand - Wisdom	300	open	open	vendor	sold by Alynsia, Redridge Mountains	+6 Intellect and | +5 Spirit	Formula: Enchant Off Hand - Wisdom	0	enchanting
-1220623	Enchant Shield - Critical Strike	300	open	open	quest	quest: Dust to Dust, Mount Hyjal	Critical strike chance +1%	Formula: Enchant Shield - Critical Strike	0	enchanting
-1219581	Enchant Shield - Excellent Stamina	300	open	open	quest	quest: Dust to Dust, Mount Hyjal	Stamina +12	Formula: Enchant Shield - Excellent Stamina	0	enchanting
-20034	Enchant Weapon - Crusader	300	open	open	drop	drops from Scarlet Spellbinder, Western Plaguelands	Often when attacking in melee it heals for 100 and increases Strength by 100 for 15 sec.	Formula: Enchant Weapon - Crusader	0	enchanting
-22750	Enchant Weapon - Healing Power	300	open	open	drop	drops from Creatures and bosses, Barrow Deeps	Healing Spells +55	Formula: Enchant Weapon - Healing Power	0	enchanting
-20032	Enchant Weapon - Lifestealing	300	open	open	drop	drops from Trash mobs, Scholomance	Often steal life from the enemy and give it to the wielder.	Formula: Enchant Weapon - Lifestealing	0	enchanting
-23804	Enchant Weapon - Mighty Intellect	300	open	open	vendor	sold by Lokhtos Darkbargainer, Blackrock Depths (Thorium Brotherhood - Revered)	Intellect +22	Formula: Enchant Weapon - Mighty Intellect	0	enchanting
-23803	Enchant Weapon - Mighty Spirit	300	open	open	vendor	sold by Lokhtos Darkbargainer, Blackrock Depths (Thorium Brotherhood - Honored)	Spirit +22	Formula: Enchant Weapon - Mighty Spirit	0	enchanting
-22749	Enchant Weapon - Spell Power	300	open	open	drop	drops from Creatures and bosses, Barrow Deeps	Spell Power +30	Formula: Enchant Weapon - Spell Power	0	enchanting
-20031	Enchant Weapon - Superior Striking	300	open	open	drop	drops from Trash mobs, Lower Blackrock Spire	Weapon Damage +5	Formula: Enchant Weapon - Superior Striking	0	enchanting
-3977	Crude Scope	60	open	open	trainer	any engineering trainer	Attaches a permanent scope to a bow or gun that increases its damage by 1.		4405	engineering
-3978	Standard Scope	110	open	open	trainer	any engineering trainer	Attaches a permanent scope to a bow or gun that increases its damage by 2.		4406	engineering
-3979	Accurate Scope	180	open	open	vendor	sold by Super-Seller 680, Desolace	Attaches a permanent scope to a bow or gun that increases its damage by 3.	Schematic: Accurate Scope	4407	engineering
-12597	Deadly Scope	210	open	open	vendor	sold by Yuka Screwspigot, Burning Steppes	Attaches a permanent scope to a bow or gun that increases its damage by 5.	Schematic: Deadly Scope	10546	engineering
-12620	Sniper Scope	240	open	open	drop	drops from Thunderstomp Stegodon, Un'Goro Crater	Attaches a permanent scope to a bow or gun that increases its damage by 7.	Schematic: Sniper Scope	10548	engineering
-22793	Biznicks 247x128 Accurascope	300	Molten Core	Molten Core	drop	drops from Creatures and bosses, Molten Core	Attaches a permanent scope to a bow or gun that increases its chance to hit by 3%.	Schematic: Biznicks 247x128 Accurascope	18283	engineering
-1306546	SAF-T Ultra Precision Scope	300	open	open	drop	drops from Creatures and bosses, Barrow Deeps	Attaches a permanent scope to a bow, gun, or crossbow that increases its critical strike chance by 2%.	Schematic: SAF-T Ultra Precision Scope	279272	engineering
-2152	Light Armor Kit	1	open	open	auto	any leatherworking trainer	Permanently increase the Stamina value by 1 and the Armor value by 8 of an item worn on the chest, legs, hands or feet.		2304	leatherworking
-2165	Medium Armor Kit	75	open	open	trainer	any leatherworking trainer	Permanently increase the Stamina value by 2 and the armor value by 16 of an item worn on the chest, legs, hands or feet.		2313	leatherworking
-1255123	Forceful Medium Armor Kit	80	open	open	vendor		Permanently increase the Attack Power value by 4 and the armor value by 16 of an item worn on the chest, legs, hands, or feet.	Pattern: Forceful Medium Armor Kit	252437	leatherworking
-1255124	Mystic Medium Armor Kit	80	open	open	vendor		Permanently increase the Spell Power value by 2 and the armor value by 16 of an item worn on the chest, legs, hands, or feet.	Pattern: Mystic Medium Armor Kit	252436	leatherworking
-3780	Heavy Armor Kit	125	open	open	trainer	any leatherworking trainer	Permanently increase the Stamina value by 3 and armor value by 24 of an item worn on the chest, legs, hands or feet. Only usable on items level 15 and above.		4265	leatherworking
-1255095	Forceful Heavy Armor Kit	135	open	open	vendor	sold by Saenorion, Darnassus	Permanently increase the Attack Power value by 6 and armor value by 24 of an item worn on the chest, legs, hands, or feet. Only usable on items level 15 and above.	Pattern: Forceful Heavy Armor Kit	252453	leatherworking
-1255096	Mystic Heavy Armor Kit	135	open	open	vendor	sold by Saenorion, Darnassus	Permanently increase the Spell Power value by 4 and armor value by 24 of an item worn on the chest, legs, hands, or feet. Only usable on items level 15 and above.	Pattern: Mystic Heavy Armor Kit	252452	leatherworking
-10487	Thick Armor Kit	175	open	open	trainer	any leatherworking trainer	Permanently increase the Stamina value by 4 and armor value by 32 of an item worn on the chest, legs, hands or feet. Only usable on items level 25 and above.		8173	leatherworking
-1255073	Forceful Thick Armor Kit	185	open	open	vendor	sold by Daniel Stitchsong, Redridge Mountains	Permanently increase the Attack Power value by 8 and armor value by 32 of an item worn on the chest, legs, hands, or feet. Only usable on items level 25 and above.	Pattern: Forceful Thick Armor Kit	252463	leatherworking
-1255074	Mystic Thick Armor Kit	185	open	open	vendor,quest	sold by Gorhak, Desolace	Permanently increase the Spell Power value by 5 and armor value by 32 of an item worn on the chest, legs, hands, or feet. Only usable on items level 25 and above.	Pattern: Mystic Thick Armor Kit	252462	leatherworking
-19058	Rugged Armor Kit	225	open	open	trainer	any leatherworking trainer	Permanently increase the Stamina value by 5 and armor value by 40 of an item worn on the chest, legs, hands or feet. Only usable on items level 35 and above.		15564	leatherworking
-1254965	Forceful Rugged Armor Kit	235	open	open	vendor	sold by Jangdor Swiftstrider, Feralas	Permanently increase the Attack Power value by 10 and armor value by 40 of an item worn on the chest, legs, hands, or feet. Only usable on items level 35 and above.	Pattern: Forceful Rugged Armor Kit	252488	leatherworking
-1254966	Mystic Rugged Armor Kit	235	open	open	vendor	sold by Daniel Stitchsong, Redridge Mountains	Permanently increase the Spell Power value by 6 and armor value by 40 of an item worn on the chest, legs, hands, or feet. Only usable on items level 35 and above.	Pattern: Mystic Rugged Armor Kit	252487	leatherworking
-22727	Core Armor Kit	300	Molten Core	Molten Core	drop	drops from Creatures and bosses, Molten Core	Permanently increase the defense value of an item worn on the chest, legs, hands or feet by 3. Only usable on items level 45 and above.	Pattern: Core Armor Kit	18251	leatherworking
-1306532	Wild Leather Armor Kit	300	open	open	drop	drops from Creatures and bosses, Barrow Deeps	Permanently increase the Defense Skill by 4 and the Stamina value by 10 of an item worn on the chest, legs, hands, or feet. Only usable on items level 45 and above.	Pattern: Wild Leather Armor Kit	279258	leatherworking
+7221	Iron Shield Spike	125	open	open	drop	drops from Mad Magglish	Attaches an Iron Spike to your shield that deals damage every time you block with it.	Plans: Iron Shield Spike	6042	blacksmithing	3575:6:Iron Bar;3478:4:Coarse Grinding Stone
+7222	Iron Counterweight	140	open	open	drop	drops from Withered Spearhide	Attaches a counterweight to a two-handed sword, mace, axe or polearm making it 3% faster.	Plans: Iron Counterweight	6043	blacksmithing	3575:4:Iron Bar;3478:2:Coarse Grinding Stone;1705:1:Lesser Moonstone
+7224	Steel Weapon Chain	165	open	open	drop	drops from Doomwarder, Desolace	Attaches a chain to your weapon, making it impossible to disarm.	Plans: Steel Weapon Chain	6041	blacksmithing	3859:8:Steel Bar;3486:2:Heavy Grinding Stone;4234:4:Heavy Leather
+9939	Mithril Shield Spike	190	open	open	drop	drops from Oozeworm, Dustwallow Marsh	Attaches a Mithril Spike to your shield that deals damage every time you block with it.	Plans: Mithril Shield Spike	7967	blacksmithing	3860:4:Mithril Bar;6037:2:Truesilver Bar;7966:4:Solid Grinding Stone
+9964	Mithril Spurs	210	open	open	drop	drops from Lady Szallah, Feralas	Attaches spurs to your boots that increase your mounted movement speed slightly.	Plans: Mithril Spurs	7969	blacksmithing	3860:4:Mithril Bar;7966:3:Solid Grinding Stone
+16651	Thorium Shield Spike	250	open	open	drop	drops from Angerclaw Mauler, Felwood	Attaches a Thorium Spike to your shield that deals damage every time you block with it.	Plans: Thorium Shield Spike	12645	blacksmithing	12359:4:Thorium Bar;12644:4:Dense Grinding Stone;7076:2:Essence of Earth
+7420	Enchant Chest - Inferior Stamina	15	open	open	trainer	any enchanting trainer	Stamina +2		0	enchanting	10940:1:Strange Dust
+7418	Enchant Bracer - Inferior Stamina	20	open	open	auto	any enchanting trainer	Stamina +2		0	enchanting	247786:1:Mote of Magic
+7428	Enchant Bracer - Minor Deflect	20	open	open	trainer	any enchanting trainer	Defense +3		0	enchanting	10938:1:Lesser Magic Essence
+7443	Enchant Chest - Minor Intellect	20	open	open	vendor,drop	sold by Vaean, Darnassus	Intellect +2	Formula: Enchant Chest - Minor Intellect	0	enchanting	10938:1:Lesser Magic Essence
+7426	Enchant Chest - Minor Absorption	40	open	open	trainer	any enchanting trainer	Has a 2% chance per hit of giving you 10 points of damage absorption. Cannot occur more often than once every 5 sec.		0	enchanting	10938:1:Lesser Magic Essence
+7454	Enchant Cloak - Minor Resistance	45	open	open	trainer	any enchanting trainer	+2 All Resistances		0	enchanting	10940:1:Strange Dust;10938:1:Lesser Magic Essence
+7457	Enchant Bracer - Minor Stamina	50	open	open	trainer	any enchanting trainer	Stamina +3		0	enchanting	10940:2:Strange Dust
+7766	Enchant Bracer - Minor Spirit	60	open	open	drop	drops from Mugglefin, Ashenvale	Spirit +3	Formula: Enchant Bracer - Minor Spirit	0	enchanting	10938:1:Lesser Magic Essence
+7748	Enchant Chest - Lesser Stamina	60	open	open	trainer	any enchanting trainer	Stamina +3		0	enchanting	10940:1:Strange Dust;10938:1:Lesser Magic Essence
+1248458	Enchant Bracer - Minor Intellect	70	open	open	drop	drops from Vile Fin Tidehunter, Silverpine Forest	Intellect +3	Formula: Enchant Bracer - Minor Intellect	0	enchanting	10938:1:Lesser Magic Essence
+7779	Enchant Bracer - Minor Agility	80	open	open	trainer	any enchanting trainer	Agility +3		0	enchanting	10940:1:Strange Dust;10938:2:Lesser Magic Essence
+7782	Enchant Bracer - Minor Strength	80	open	open	drop	drops from Wild Buck, Ashenvale	Strength +3	Formula: Enchant Bracer - Minor Strength	0	enchanting	10940:3:Strange Dust
+7776	Enchant Chest - Lesser Intellect	80	open	open	drop	drops from Wrathtail Sea Witch, Ashenvale	Intellect +3	Formula: Enchant Chest - Lesser Intellect	0	enchanting	10938:2:Lesser Magic Essence
+1248459	Enchant Bracer - Minor Healing Power	90	open	open	drop	drops from Dark Strand Cultist, Ashenvale	Healing Spells +8, Damage Spells +3	Formula: Enchant Bracer - Minor Healing Power	0	enchanting	10938:2:Lesser Magic Essence
+7771	Enchant Cloak - Minor Protection	90	open	open	trainer	any enchanting trainer	Armor +10		0	enchanting	10940:2:Strange Dust
+7786	Enchant Weapon - Minor Beastslayer	90	open	open	drop	drops from Takk the Leaper, The Barrens	Beastslaying +2	Formula: Enchant Weapon - Minor Beastslayer	0	enchanting	10940:2:Strange Dust;10939:1:Greater Magic Essence
+7788	Enchant Weapon - Minor Striking	90	open	open	trainer	any enchanting trainer	Weapon Damage +1		0	enchanting	10940:1:Strange Dust;10938:1:Lesser Magic Essence;10978:1:Small Glimmering Shard
+7793	Enchant 2H Weapon - Lesser Intellect	100	open	open	vendor	sold by Tilli Thistlefuzz, Dun Morogh	Intellect +5	Formula: Enchant 2H Weapon - Lesser Intellect	0	enchanting	10938:4:Lesser Magic Essence
+7745	Enchant 2H Weapon - Minor Impact	100	open	open	trainer	any enchanting trainer	Weapon Damage +4		0	enchanting	10940:1:Strange Dust;10978:1:Small Glimmering Shard
+13378	Enchant Shield - Minor Stamina	105	open	open	trainer	any enchanting trainer	Stamina +3		0	enchanting	10998:1:Lesser Astral Essence;10940:1:Strange Dust
+13380	Enchant 2H Weapon - Lesser Spirit	110	open	open	drop	drops from Lord Condar, Loch Modan	Spirit +5	Formula: Enchant 2H Weapon - Lesser Spirit	0	enchanting	10998:1:Lesser Astral Essence;10940:3:Strange Dust
+13419	Enchant Cloak - Minor Agility	110	open	open	vendor,drop	sold by Dalria, Ashenvale	Agility +3	Formula: Enchant Cloak - Minor Agility	0	enchanting	10998:1:Lesser Astral Essence
+13421	Enchant Cloak - Lesser Protection	115	open	open	trainer	any enchanting trainer	Armor +20		0	enchanting	10940:3:Strange Dust;10978:1:Small Glimmering Shard
+13464	Enchant Shield - Lesser Protection	115	open	open	drop	drops from Lake Thresher, Redridge Mountains	Armor +30	Formula: Enchant Shield - Lesser Protection	0	enchanting	10940:1:Strange Dust;10978:1:Small Glimmering Shard
+7859	Enchant Bracer - Lesser Spirit	120	open	open	drop	drops from Azzere the Skyblade, The Barrens	Spirit +4	Formula: Enchant Bracer - Lesser Spirit	0	enchanting	10998:1:Lesser Astral Essence
+7857	Enchant Chest - Stamina	120	open	open	trainer	any enchanting trainer	Stamina +4		0	enchanting	10940:2:Strange Dust;10998:1:Lesser Astral Essence
+7867	Enchant Boots - Minor Agility	125	open	open	vendor	sold by Zixil, Hillsbrad Foothills	Agility +3	Formula: Enchant Boots - Minor Agility	0	enchanting	10940:3:Strange Dust;10998:1:Lesser Astral Essence
+7863	Enchant Boots - Minor Stamina	125	open	open	trainer	any enchanting trainer	Stamina +3		0	enchanting	10940:4:Strange Dust
+7861	Enchant Cloak - Lesser Fire Resistance	125	open	open	trainer	any enchanting trainer	+10 Fire Resistance		0	enchanting	6371:1:Fire Oil;10998:1:Lesser Astral Essence
+13501	Enchant Bracer - Lesser Stamina	130	open	open	trainer	any enchanting trainer	Stamina +4		0	enchanting	11083:1:Soul Dust
+13485	Enchant Shield - Lesser Spirit	130	open	open	trainer	any enchanting trainer	Spirit +3		0	enchanting	10998:1:Lesser Astral Essence;10940:2:Strange Dust
+13522	Enchant Cloak - Lesser Shadow Resistance	135	open	open	drop	drops from Sister Riven, Stonetalon Mountains	+10 Shadow Resistance	Formula: Enchant Cloak - Lesser Shadow Resistance	0	enchanting	10998:1:Lesser Astral Essence;6048:1:Shadow Protection Potion
+1248460	Enchant Bracer - Lesser Agility	140	open	open	vendor,quest	sold by Gorhak, Desolace	Agility +4	Formula: Enchant Bracer - Lesser Agility	0	enchanting	11134:1:Lesser Mystic Essence
+13536	Enchant Bracer - Lesser Strength	140	open	open	vendor	sold by Dalria, Ashenvale	Strength +4	Formula: Enchant Bracer - Lesser Strength	0	enchanting	11083:1:Soul Dust
+13538	Enchant Chest - Lesser Absorption	140	open	open	trainer	any enchanting trainer	Has a 5% chance per hit of giving you 25 points of damage absorption. Cannot occur more often than once every 5 sec.		0	enchanting	10940:1:Strange Dust;10998:1:Lesser Astral Essence;11084:1:Large Glimmering Shard
+1248757	Enchant Weapon - Insight	140	open	open	vendor	sold by Alynsia, Redridge Mountains	A chance to grant Insight when you cast a spell, increasing Spirit by 100% for 10 sec.	Formula: Enchant Weapon - Insight	0	enchanting	10940:10:Strange Dust;11084:4:Large Glimmering Shard;11082:4:Greater Astral Essence;249391:4:Pyrite;249399:4:Frilled Lichen
+13503	Enchant Weapon - Lesser Striking	140	open	open	trainer	any enchanting trainer	Weapon Damage +2		0	enchanting	11083:1:Soul Dust;11084:1:Large Glimmering Shard
+1248760	Enchant Weapon - Recovery	140	open	open	vendor	sold by Alynsia, Redridge Mountains	Trigger Recovery when you are Parried or Dodged, healing you for 5% of your maximum health. Cannot occur more often than once every 10 sec.	Formula: Enchant Weapon - Recovery	0	enchanting	11083:6:Soul Dust;11084:4:Large Glimmering Shard;11082:6:Greater Astral Essence;249391:4:Pyrite;2775:4:Silver Ore
+1248805	Enchant Weapon - Revelation	140	open	open	vendor	sold by Alynsia, Redridge Mountains	A chance to trigger Revelation when a non-periodic spell fails to critically strike. Revelation grants 100% increased critical strike chance to the next spell cast. Revelation's chance to trigger is diminished as your critical strike chance increases.	Formula: Enchant Weapon - Revelation	0	enchanting	11083:8:Soul Dust;11084:6:Large Glimmering Shard;11082:2:Greater Astral Essence;249409:2:Cerulean Dye;249410:4:Sulfuric Acid
+13529	Enchant 2H Weapon - Lesser Impact	145	open	open	trainer	any enchanting trainer	Weapon Damage +5		0	enchanting	11083:1:Soul Dust;11084:1:Large Glimmering Shard
+13607	Enchant Chest - Intellect	145	open	open	trainer	any enchanting trainer	Intellect +4		0	enchanting	11082:1:Greater Astral Essence
+13620	Enchant Gloves - Fishing	145	open	open	drop	drops from Torn Fin Muckdweller, Hillsbrad Foothills	Fishing +2	Formula: Enchant Gloves - Fishing	0	enchanting	11083:1:Soul Dust;6370:1:Blackmouth Oil
+13617	Enchant Gloves - Herbalism	145	open	open	drop	drops from Blackened Ancient, Stonetalon Mountains	Herbalism +2	Formula: Enchant Gloves - Herbalism	0	enchanting	11083:1:Soul Dust;3356:1:Kingsblood
+13612	Enchant Gloves - Mining	145	open	open	drop	drops from Dark Iron Saboteur, Wetlands	Mining +2	Formula: Enchant Gloves - Mining	0	enchanting	11083:1:Soul Dust;2772:1:Iron Ore
+13622	Enchant Bracer - Lesser Intellect	150	open	open	trainer	any enchanting trainer	Intellect +3		0	enchanting	11082:1:Greater Astral Essence
+13626	Enchant Chest - Minor Stats	150	open	open	trainer	any enchanting trainer	All Stats +1		0	enchanting	10998:1:Lesser Astral Essence;11083:1:Soul Dust;11084:1:Large Glimmering Shard
+13635	Enchant Cloak - Defense	155	open	open	trainer	any enchanting trainer	Armor +30		0	enchanting	11138:1:Small Glowing Shard;11083:1:Soul Dust
+13631	Enchant Shield - Lesser Stamina	155	open	open	trainer	any enchanting trainer	Stamina +5		0	enchanting	11134:1:Lesser Mystic Essence
+13637	Enchant Boots - Lesser Agility	160	open	open	trainer	any enchanting trainer	Agility +4		0	enchanting	11083:1:Soul Dust
+13640	Enchant Chest - Greater Stamina	160	open	open	trainer	any enchanting trainer	Stamina +6		0	enchanting	11083:2:Soul Dust
+13642	Enchant Bracer - Spirit	165	open	open	trainer	any enchanting trainer	Spirit +5		0	enchanting	11134:1:Lesser Mystic Essence
+13644	Enchant Boots - Lesser Stamina	170	open	open	trainer	any enchanting trainer	Stamina +4		0	enchanting	11083:2:Soul Dust
+13646	Enchant Bracer - Lesser Deflection	170	open	open	vendor	sold by Micha Yance, Hillsbrad Foothills	Defense +5	Formula: Enchant Bracer - Lesser Deflection	0	enchanting	11134:1:Lesser Mystic Essence;11083:1:Soul Dust
+13648	Enchant Bracer - Stamina	170	open	open	trainer	any enchanting trainer	Stamina +5		0	enchanting	11083:3:Soul Dust
+13657	Enchant Cloak - Fire Resistance	175	open	open	trainer	any enchanting trainer	+12 Fire Resistance		0	enchanting	11134:1:Lesser Mystic Essence;7068:1:Elemental Fire
+13653	Enchant Weapon - Lesser Beastslayer	175	open	open	drop	drops from Morbent Fel, Duskwood	Beastslaying +6	Formula: Enchant Weapon - Lesser Beastslayer	0	enchanting	5637:1:Large Fang;11138:1:Small Glowing Shard
+13655	Enchant Weapon - Lesser Elemental Slayer	175	open	open	drop	drops from Noxious Flayer, Dustwallow Marsh	Elemental Slayer +6	Formula: Enchant Weapon - Lesser Elemental Slayer	0	enchanting	7067:1:Elemental Earth;11138:1:Small Glowing Shard
+13661	Enchant Bracer - Strength	180	open	open	trainer	any enchanting trainer	Strength +5		0	enchanting	11137:1:Vision Dust
+13659	Enchant Shield - Spirit	180	open	open	trainer	any enchanting trainer	Spirit +5		0	enchanting	11134:1:Lesser Mystic Essence;11137:1:Vision Dust
+13663	Enchant Chest - Greater Intellect	185	open	open	trainer	any enchanting trainer	Intellect +6		0	enchanting	11134:1:Lesser Mystic Essence
+13687	Enchant Boots - Lesser Spirit	190	open	open	drop	drops from Ruul Onestone, Arathi Highlands	Spirit +4	Formula: Enchant Boots - Lesser Spirit	0	enchanting	11134:2:Lesser Mystic Essence
+1248497	Enchant Bracer - Agility	190	open	open	drop	drops from Mage Hunter, Desolace	Agility +5	Formula: Enchant Bracer - Agility	0	enchanting	11137:1:Vision Dust
+21931	Enchant Weapon - Winter's Might	190	open	open	drop	drops from Smokywood Pastures Special Gift	Frost Spell Damage +15	Formula: Enchant Weapon - Winter's Might	0	enchanting	11135:1:Greater Mystic Essence;11137:1:Vision Dust;11139:1:Large Glowing Shard;3819:1:Wintersbite
+13689	Enchant Shield - Lesser Block	195	open	open	drop	drops from Bloodscalp Hunter, Stranglethorn Vale	Blocking +2%	Formula: Enchant Shield - Lesser Block	0	enchanting	11135:1:Greater Mystic Essence;11137:1:Vision Dust;11139:1:Large Glowing Shard
+13693	Enchant Weapon - Striking	195	open	open	trainer	any enchanting trainer	Weapon Damage +3		0	enchanting	11135:1:Greater Mystic Essence;11139:1:Large Glowing Shard
+13695	Enchant 2H Weapon - Impact	200	open	open	trainer	any enchanting trainer	Weapon Damage +6		0	enchanting	11137:2:Vision Dust;11139:1:Large Glowing Shard
+13700	Enchant Chest - Lesser Stats	200	open	open	trainer	any enchanting trainer	All Stats +2		0	enchanting	11135:1:Greater Mystic Essence;11137:1:Vision Dust;11139:1:Large Glowing Shard
+13698	Enchant Gloves - Skinning	200	open	open	drop	drops from Witherbark Headhunter, Arathi Highlands	Skinning +5	Formula: Enchant Gloves - Skinning	0	enchanting	11137:1:Vision Dust;7392:1:Green Whelp Scale
+1248498	Enchant Bracer - Lesser Healing Power	205	open	open	vendor,quest	sold by Gorhak, Desolace	Healing Spells +16, Damage Spells +6	Formula: Enchant Bracer - Lesser Healing Power	0	enchanting	11134:2:Lesser Mystic Essence
+13746	Enchant Cloak - Greater Defense	205	open	open	trainer	any enchanting trainer	Armor +60		0	enchanting	11137:1:Vision Dust
+13794	Enchant Cloak - Resistance	205	open	open	trainer	any enchanting trainer	+3 All Resistances		0	enchanting	11174:1:Lesser Nether Essence
+1248510	Enchant 2H Weapon - Lesser Agility	210	open	open	drop	drops from Firemane Scout, Dustwallow Marsh	Agility +15	Formula: Enchant 2H Weapon - Lesser Agility	0	enchanting	11137:2:Vision Dust;11139:1:Large Glowing Shard;11174:1:Lesser Nether Essence
+13822	Enchant Bracer - Intellect	210	open	open	trainer	any enchanting trainer	Intellect +5		0	enchanting	11174:1:Lesser Nether Essence
+13815	Enchant Gloves - Agility	210	open	open	trainer	any enchanting trainer	Agility +7		0	enchanting	11137:1:Vision Dust
+1249059	Enchant Necklace - Agility	210	open	open	vendor	sold by Alynsia, Redridge Mountains	Agility +5	Formula: Enchant Necklace - Agility	0	enchanting	11175:2:Greater Nether Essence;11178:2:Large Radiant Shard;11176:6:Dream Dust;249410:4:Sulfuric Acid;249430:2:Magenta Dye
+1249060	Enchant Necklace - Deflection	210	open	open	vendor	sold by Alynsia, Redridge Mountains	Defense +5	Formula: Enchant Necklace - Deflection	0	enchanting	11175:8:Greater Nether Essence;11178:2:Large Radiant Shard;11176:2:Dream Dust;249409:2:Cerulean Dye;249430:2:Magenta Dye
+1249058	Enchant Necklace - Healing Power	210	open	open	vendor	sold by Alynsia, Redridge Mountains	Healing Spells +11, Damage Spells +4	Formula: Enchant Necklace - Healing Power	0	enchanting	11175:3:Greater Nether Essence;11178:2:Large Radiant Shard;11176:4:Dream Dust;249391:4:Pyrite;249424:4:Rosecap
+1249057	Enchant Necklace - Spell Power	210	open	open	vendor	sold by Alynsia, Redridge Mountains	+6 Spell Power	Formula: Enchant Necklace - Spell Power	0	enchanting	11175:5:Greater Nether Essence;11178:2:Large Radiant Shard;11176:8:Dream Dust;249409:2:Cerulean Dye;249430:2:Magenta Dye
+1249019	Enchant Necklace - Strength	210	open	open	vendor	sold by Alynsia, Redridge Mountains	Strength +5	Formula: Enchant Necklace - Strength	0	enchanting	11175:4:Greater Nether Essence;11178:2:Large Radiant Shard;11176:10:Dream Dust;249410:4:Sulfuric Acid;249425:4:Bauxite
+13817	Enchant Shield - Stamina	210	open	open	drop	drops from Caretaker Alaric, Arathi Highlands	Stamina +7	Formula: Enchant Shield - Stamina	0	enchanting	11137:2:Vision Dust
+13836	Enchant Boots - Stamina	215	open	open	trainer	any enchanting trainer	Stamina +5		0	enchanting	11137:2:Vision Dust
+13841	Enchant Gloves - Advanced Mining	215	open	open	drop	drops from Venture Co. Strip Miner, Stranglethorn Vale	Mining +5	Formula: Enchant Gloves - Advanced Mining	0	enchanting	11137:2:Vision Dust;6037:1:Truesilver Bar
+1248511	Enchant 2H Weapon - Lesser Strength	220	open	open	drop	drops from Hatecrest Sorceress, Feralas	Strength +15	Formula: Enchant 2H Weapon - Lesser Strength	0	enchanting	11137:1:Vision Dust;11139:1:Large Glowing Shard;11174:2:Lesser Nether Essence
+13846	Enchant Bracer - Greater Spirit	220	open	open	drop	drops from Deepstrider Searcher, Desolace	Spirit +7	Formula: Enchant Bracer - Greater Spirit	0	enchanting	11174:1:Lesser Nether Essence;11137:1:Vision Dust
+1249071	Enchant Chest - Absorption	220	open	open	vendor	sold by Alynsia, Redridge Mountains	Has a 25% chance per hit of giving you 50 points of damage absorption. Cannot occur more often than once every 5 sec.	Formula: Enchant Chest - Absorption	0	enchanting	11176:10:Dream Dust;11175:4:Greater Nether Essence;11178:2:Large Radiant Shard
+13858	Enchant Chest - Superior Stamina	220	open	open	trainer	any enchanting trainer	Stamina +8		0	enchanting	11137:3:Vision Dust
+13890	Enchant Boots - Minor Speed	225	open	open	trainer	any enchanting trainer	Give a slight movement speed increase.		0	enchanting	11177:1:Small Radiant Shard;7909:1:Aquamarine;11174:1:Lesser Nether Essence
+13882	Enchant Cloak - Lesser Agility	225	open	open	drop	drops from Syndicate Assassin, Alterac Mountains	Agility +3	Formula: Enchant Cloak - Lesser Agility	0	enchanting	11174:1:Lesser Nether Essence
+13868	Enchant Gloves - Advanced Herbalism	225	open	open	drop	drops from Swampwalker, Swamp of Sorrows	Herbalism +5	Formula: Enchant Gloves - Advanced Herbalism	0	enchanting	11137:2:Vision Dust;8838:1:Sungrass
+13887	Enchant Gloves - Strength	225	open	open	trainer	any enchanting trainer	Strength +7		0	enchanting	11174:1:Lesser Nether Essence;11137:2:Vision Dust
+13917	Enchant Chest - Superior Intellect	230	open	open	trainer	any enchanting trainer	Intellect +8		0	enchanting	11175:1:Greater Nether Essence
+13905	Enchant Shield - Greater Spirit	230	open	open	trainer	any enchanting trainer	Spirit +7		0	enchanting	11174:2:Lesser Nether Essence;11176:1:Dream Dust
+13915	Enchant Weapon - Demonslaying	230	open	open	drop	drops from Emerald Ooze, The Hinterlands	A chance of stunning and doing heavy damage to demons.	Formula: Enchant Weapon - Demonslaying	0	enchanting	11177:1:Small Radiant Shard;11176:1:Dream Dust;9224:1:Potion of Demon Slaying
+13935	Enchant Boots - Agility	235	open	open	trainer	any enchanting trainer	Agility +5		0	enchanting	11175:1:Greater Nether Essence
+13931	Enchant Bracer - Deflection	235	open	open	vendor	sold by Mythrin'dir, Darnassus	Defense +7	Formula: Enchant Bracer - Deflection	0	enchanting	11174:2:Lesser Nether Essence;11176:1:Dream Dust
+13933	Enchant Shield - Frost Resistance	235	open	open	drop	drops from Terrorspark, Burning Steppes	+8 Frost Resistance	Formula: Enchant Shield - Frost Resistance	0	enchanting	11178:1:Large Radiant Shard;3829:1:Frost Oil
+13937	Enchant 2H Weapon - Greater Impact	240	open	open	trainer	any enchanting trainer	Weapon Damage +7		0	enchanting	11178:1:Large Radiant Shard;11176:1:Dream Dust
+1248500	Enchant Bracer - Greater Agility	240	open	open	drop	drops from Deadwood Gardener, Felwood	Agility +7	Formula: Enchant Bracer - Greater Agility	0	enchanting	11176:3:Dream Dust;11174:1:Lesser Nether Essence
+13939	Enchant Bracer - Greater Strength	240	open	open	trainer	any enchanting trainer	Strength +7		0	enchanting	11176:1:Dream Dust;11174:2:Lesser Nether Essence
+13945	Enchant Bracer - Greater Stamina	245	open	open	drop	drops from Enslaved Archaeologist, Searing Gorge	Stamina +7	Formula: Enchant Bracer - Greater Stamina	0	enchanting	11176:3:Dream Dust
+13941	Enchant Chest - Stats	245	open	open	trainer	any enchanting trainer	All Stats +3		0	enchanting	11178:1:Large Radiant Shard;11176:1:Dream Dust;11175:1:Greater Nether Essence
+13943	Enchant Weapon - Greater Striking	245	open	open	trainer	any enchanting trainer	Weapon Damage +4		0	enchanting	11178:1:Large Radiant Shard;11175:1:Greater Nether Essence
+1248528	Enchant Gloves - Advanced Skinning	250	open	open	drop	drops from Spitelash Myrmidon, Azshara	Skinning +10	Formula: Enchant Gloves - Advanced Skinning	0	enchanting	11176:2:Dream Dust;15407:1:Cured Rugged Hide
+13948	Enchant Gloves - Minor Haste	250	open	open	trainer	any enchanting trainer	Haste +1%		0	enchanting	11178:1:Large Radiant Shard;8153:1:Wildvine
+13947	Enchant Gloves - Riding Skill	250	open	open	drop	drops from Blazing Elemental, Searing Gorge	Grant a minor movement bonus while mounted.	Formula: Enchant Gloves - Riding Skill	0	enchanting	11178:1:Large Radiant Shard;11176:2:Dream Dust
+20008	Enchant Bracer - Greater Intellect	255	open	open	drop	drops from Vilebranch Shadowcaster, The Hinterlands	Intellect +7	Formula: Enchant Bracer - Greater Intellect	0	enchanting	16202:2:Lesser Eternal Essence
+20020	Enchant Boots - Greater Stamina	260	open	open	drop	drops from Krellack, Silithus	Stamina +7	Formula: Enchant Boots - Greater Stamina	0	enchanting	11176:6:Dream Dust
+20014	Enchant Cloak - Greater Resistance	265	open	open	drop	drops from Trash mobs, Sunken Temple	+5 All Resistances	Formula: Enchant Cloak - Greater Resistance	0	enchanting	16202:1:Lesser Eternal Essence;7077:1:Heart of Fire;7075:1:Core of Earth;7079:1:Globe of Water;7081:1:Breath of Wind;7972:1:Ichor of Undeath
+20017	Enchant Shield - Greater Stamina	265	open	open	vendor	sold by Mythrin'dir, Darnassus	Stamina +9	Formula: Enchant Shield - Greater Stamina	0	enchanting	11176:6:Dream Dust
+13898	Enchant Weapon - Fiery Weapon	265	open	open	drop	drops from Pyromancer Loregrain, Blackrock Depths	Often strike for 40 additional fire damage.	Formula: Enchant Weapon - Fiery Weapon	0	enchanting	11177:2:Small Radiant Shard;7078:1:Essence of Fire
+20009	Enchant Bracer - Superior Spirit	270	open	open	drop	drops from Hitah'ya the Keeper, Arathi Highlands	Spirit +9	Formula: Enchant Bracer - Superior Spirit	0	enchanting	16202:2:Lesser Eternal Essence;11176:7:Dream Dust
+20012	Enchant Gloves - Greater Agility	270	open	open	drop	drops from Legashi Rogue, Azshara	Agility +10	Formula: Enchant Gloves - Greater Agility	0	enchanting	16202:2:Lesser Eternal Essence;16204:2:Illusion Dust
+20024	Enchant Boots - Spirit	275	open	open	drop	drops from Hematos, Burning Steppes	Spirit +5	Formula: Enchant Boots - Spirit	0	enchanting	16203:2:Greater Eternal Essence;16202:1:Lesser Eternal Essence
+20026	Enchant Chest - Major Stamina	275	open	open	vendor	sold by Qia, Winterspring	+10 Stamina	Formula: Enchant Chest - Major Stamina	0	enchanting	16204:6:Illusion Dust;14343:1:Small Brilliant Shard
+1328948	Enchant Boots - Speed	280	open	open	vendor	sold by Alynsia, Redridge Mountains	Speed Increase	Formula: Enchant Boots - Speed	0	enchanting	11178:2:Large Radiant Shard;11176:8:Dream Dust;11175:2:Greater Nether Essence;12361:1:Blue Sapphire
+20016	Enchant Shield - Superior Spirit	280	open	open	drop	drops from Scarlet Warder, Eastern Plaguelands	Spirit +9	Formula: Enchant Shield - Superior Spirit	0	enchanting	16203:2:Greater Eternal Essence;16204:4:Illusion Dust
+20015	Enchant Cloak - Superior Defense	285	open	open	vendor	sold by Lorelae Wintersong, Moonglade	Armor +70	Formula: Enchant Cloak - Superior Defense	0	enchanting	16204:8:Illusion Dust
+20029	Enchant Weapon - Icy Chill	285	open	open	drop	drops from Anguished Highborne, Winterspring	Often chill the target reducing their movement and attack speed.	Formula: Enchant Weapon - Icy Chill	0	enchanting	14343:4:Small Brilliant Shard;7080:1:Essence of Water;7082:1:Essence of Air;13467:1:Icecap
+27837	Enchant 2H Weapon - Agility	290	open	open	vendor	sold by Meilosh, Felwood (Timbermaw Hold - Friendly)	Agility +25	Formula: Enchant 2H Weapon - Agility	0	enchanting	14344:10:Large Brilliant Shard;16203:6:Greater Eternal Essence;16204:14:Illusion Dust;7082:4:Essence of Air
+1248668	Enchant 2H Weapon - Strength	290	open	open	drop	drops from Spectral Tutor, Scholomance	Strength +25	Formula: Enchant 2H Weapon - Strength	0	enchanting	14344:8:Large Brilliant Shard;16203:10:Greater Eternal Essence;16204:8:Illusion Dust;12363:4:Arcane Crystal
+23801	Enchant Bracer - Mana Regeneration	290	open	open	vendor	sold by Quartermaster Miranda Breechlock, Eastern Plaguelands (Argent Dawn - Honored)	Mana Regen 4 per 5 sec.	Formula: Enchant Bracer - Mana Regeneration	0	enchanting	16204:16:Illusion Dust;16203:4:Greater Eternal Essence;7080:2:Essence of Water
+20028	Enchant Chest - Major Intellect	290	open	open	drop	drops from Scarlet Enchanter, Eastern Plaguelands	Intellect +10	Formula: Enchant Chest - Major Intellect	0	enchanting	16203:3:Greater Eternal Essence;14343:1:Small Brilliant Shard
+23800	Enchant Weapon - Agility	290	open	open	vendor	sold by Meilosh, Felwood (Timbermaw Hold - Honored)	Agility +15	Formula: Enchant Weapon - Agility	0	enchanting	14344:6:Large Brilliant Shard;16203:6:Greater Eternal Essence;16204:4:Illusion Dust;7082:2:Essence of Air
+23799	Enchant Weapon - Strength	290	open	open	vendor	sold by Lokhtos Darkbargainer, Blackrock Depths (Thorium Brotherhood - Friendly)	Strength +15	Formula: Enchant Weapon - Strength	0	enchanting	14344:6:Large Brilliant Shard;16203:6:Greater Eternal Essence;16204:4:Illusion Dust;7076:2:Essence of Earth
+20030	Enchant 2H Weapon - Superior Impact	295	open	open	drop	drops from Trash mobs, Upper Blackrock Spire	Weapon Damage +9	Formula: Enchant 2H Weapon - Superior Impact	0	enchanting	14344:4:Large Brilliant Shard;16204:10:Illusion Dust
+20023	Enchant Boots - Greater Agility	295	open	open	drop	drops from Strashaz Hydra, Dustwallow Marsh	Agility +7	Formula: Enchant Boots - Greater Agility	0	enchanting	16203:8:Greater Eternal Essence
+1248599	Enchant Bracer - Superior Agility	295	open	open	drop	drops from Thuzadin Acolyte, Stratholme	+9 Agility	Formula: Enchant Bracer - Superior Agility	0	enchanting	16204:3:Illusion Dust;16203:3:Greater Eternal Essence;14344:1:Large Brilliant Shard
+20010	Enchant Bracer - Superior Strength	295	open	open	drop	drops from Deadwind Warlock, Blasted Lands	Strength +9	Formula: Enchant Bracer - Superior Strength	0	enchanting	16204:6:Illusion Dust;16203:6:Greater Eternal Essence
+20013	Enchant Gloves - Greater Strength	295	open	open	drop	drops from Trash mobs, Lower Blackrock Spire	Strength +10	Formula: Enchant Gloves - Greater Strength	0	enchanting	16203:4:Greater Eternal Essence;16204:4:Illusion Dust
+1294054	Enchant Gloves - Lotus Claw	295	open	open	vendor	sold by Dala Fairmaw, Mount Hyjal	Give a small chance to acquire Death Lotus when gathering any herb in Hyjal.	Formula: Enchant Gloves - Lotus Claw	0	enchanting	248822:1:Death Lotus;14343:2:Small Brilliant Shard;16204:12:Illusion Dust;16202:4:Lesser Eternal Essence
+20033	Enchant Weapon - Unholy Weapon	295	open	open	drop	drops from Trash mobs, Stratholme Main Gate	Often inflict a curse on the target reducing their melee damage.	Formula: Enchant Weapon - Unholy Weapon	0	enchanting	14344:4:Large Brilliant Shard;12808:4:Essence of Undeath
+20036	Enchant 2H Weapon - Major Intellect	300	open	open	drop	drops from Trash mobs, Stratholme Main Gate	Intellect +9	Formula: Enchant 2H Weapon - Major Intellect	0	enchanting	16203:12:Greater Eternal Essence;14344:2:Large Brilliant Shard
+20035	Enchant 2H Weapon - Major Spirit	300	open	open	drop	drops from Trash mobs, Scholomance	Spirit +9	Formula: Enchant 2H Weapon - Major Spirit	0	enchanting	16203:12:Greater Eternal Essence;14344:2:Large Brilliant Shard
+1248636	Enchant 2H Weapon - Mighty Healing Power	300	open	open	vendor	sold by Alynsia, Redridge Mountains	Healing Spells +100, Damage Spells +34	Formula: Enchant 2H Weapon - Mighty Healing Power	0	enchanting	248819:4:Fel Crystal;16203:6:Greater Eternal Essence;249726:4:Azerothium Bar;249274:4:Stranglevine;20725:4:Nexus Crystal;248820:4:Torbernite
+1248607	Enchant 2H Weapon - Mighty Spell Power	300	open	open	vendor	sold by Alynsia, Redridge Mountains	Spell Power +55	Formula: Enchant 2H Weapon - Mighty Spell Power	0	enchanting	248819:2:Fel Crystal;16203:6:Greater Eternal Essence;7076:4:Essence of Earth;12808:4:Essence of Undeath;20725:2:Nexus Crystal;248820:2:Torbernite
+1219580	Enchant 2H Weapon - Spellblasting	300	open	open	vendor	sold by Alynsia, Redridge Mountains	+65 Spell Power	Formula: Enchant 2H Weapon - Spellblasting	0	enchanting	20725:3:Nexus Crystal;16204:24:Illusion Dust;12938:1:Blood of Heroes;8831:6:Purple Lotus
+1220624	Enchant Bracer - Greater Spellpower	300	open	open	vendor	sold by Alynsia, Redridge Mountains	+16 Spell Power	Formula: Enchant Bracer - Greater Spellpower	0	enchanting	16203:3:Greater Eternal Essence;16204:9:Illusion Dust;12808:12:Essence of Undeath;8831:2:Purple Lotus
+23802	Enchant Bracer - Healing Power	300	open	open	vendor	sold by Quartermaster Miranda Breechlock, Eastern Plaguelands (Argent Dawn - Revered)	Healing Spells +24	Formula: Enchant Bracer - Healing	0	enchanting	14344:2:Large Brilliant Shard;16204:20:Illusion Dust;16203:4:Greater Eternal Essence;12803:6:Living Essence
+1248665	Enchant Bracer - Superior Deflection	300	open	open	vendor	sold by Alynsia, Redridge Mountains	Defense +9	Formula: Enchant Bracer - Superior Deflection	0	enchanting	14344:3:Large Brilliant Shard
+1248661	Enchant Bracer - Superior Intellect	300	open	open	vendor	sold by Alynsia, Redridge Mountains	Intellect +9	Formula: Enchant Bracer - Superior Intellect	0	enchanting	16203:10:Greater Eternal Essence
+20011	Enchant Bracer - Superior Stamina	300	open	open	drop	drops from Nathanos Blightcaller, Eastern Plaguelands	Stamina +9	Formula: Enchant Bracer - Superior Stamina	0	enchanting	16204:15:Illusion Dust
+20025	Enchant Chest - Greater Stats	300	open	open	drop	drops from Hive'Regal Hive Lord, Silithus	All Stats +4	Formula: Enchant Chest - Greater Stats	0	enchanting	14344:4:Large Brilliant Shard;16204:15:Illusion Dust;16203:10:Greater Eternal Essence
+1219587	Enchant Cloak - Agility	300	open	open	vendor	sold by Alynsia, Redridge Mountains	+5 Agility	Formula: Enchant Cloak - Agility	0	enchanting	16203:3:Greater Eternal Essence;16204:9:Illusion Dust;7078:1:Essence of Fire
+25086	Enchant Cloak - Dodge	300	Ahn'Qiraj	Ahn'Qiraj	drop	drops from Bosses, Ahn'Qiraj	Dodge +1%	Formula: Enchant Cloak - Dodge	0	enchanting	20725:3:Nexus Crystal;14344:8:Large Brilliant Shard;12809:8:Guardian Stone
+25081	Enchant Cloak - Greater Fire Resistance	300	open	open	vendor	sold by Kania, Silithus (Cenarion Circle - Friendly)	+15 Fire Resistance	Formula: Enchant Cloak - Greater Fire Resistance	0	enchanting	20725:3:Nexus Crystal;14344:8:Large Brilliant Shard;7078:4:Essence of Fire
+25082	Enchant Cloak - Greater Nature Resistance	300	open	open	vendor	sold by Kania, Silithus (Cenarion Circle - Honored)	+15 Nature Resistance	Formula: Enchant Cloak - Greater Nature Resistance	0	enchanting	20725:2:Nexus Crystal;14344:8:Large Brilliant Shard;12803:4:Living Essence
+25083	Enchant Cloak - Stealth	300	Ahn'Qiraj	Ahn'Qiraj	drop	drops from Bosses, Ahn'Qiraj	Give an increase to your stealth as if you were 1 level higher.	Formula: Enchant Cloak - Stealth	0	enchanting	20725:3:Nexus Crystal;14344:8:Large Brilliant Shard;13468:2:Black Lotus
+25084	Enchant Cloak - Subtlety	300	Ahn'Qiraj	Ahn'Qiraj	drop	drops from Emperor Vek'lor, Ahnqiraj	Decrease threat caused by the wearer by 2%.	Formula: Enchant Cloak - Subtlety	0	enchanting	20725:4:Nexus Crystal;14344:6:Large Brilliant Shard;11754:2:Black Diamond
+1213626	Enchant Gloves - Arcane Power	300	open	open	vendor	sold by Alynsia, Redridge Mountains	Arcane Damage +20	Formula: Enchant Gloves - Arcane Power	0	enchanting	20725:2:Nexus Crystal;14344:5:Large Brilliant Shard;12753:1:Skin of Shadow
+25078	Enchant Gloves - Fire Power	300	Ahn'Qiraj	Ahn'Qiraj	drop	drops from Bosses, Ahn'Qiraj	Fire Damage +20	Formula: Enchant Gloves - Fire Power	0	enchanting	20725:2:Nexus Crystal;14344:10:Large Brilliant Shard;7078:4:Essence of Fire
+25074	Enchant Gloves - Frost Power	300	Ahn'Qiraj	Ahn'Qiraj	drop	drops from Bosses, Ahn'Qiraj	Frost Damage +20	Formula: Enchant Gloves - Frost Power	0	enchanting	20725:3:Nexus Crystal;14344:10:Large Brilliant Shard;7080:4:Essence of Water
+25079	Enchant Gloves - Healing Power	300	Ahn'Qiraj	Ahn'Qiraj	drop	drops from Bosses, Ahn'Qiraj	Healing Spells +35/Damage Spells +12	Formula: Enchant Gloves - Healing Power	0	enchanting	20725:3:Nexus Crystal;14344:8:Large Brilliant Shard;12811:1:Righteous Orb
+1213622	Enchant Gloves - Holy Power	300	open	open	vendor	sold by Alynsia, Redridge Mountains	Holy Damage +20	Formula: Enchant Gloves - Holy Power	0	enchanting	20725:2:Nexus Crystal;14344:5:Large Brilliant Shard;13180:2:Stratholme Holy Water;12735:1:Frayed Abomination Stitching
+1248645	Enchant Gloves - Natural Power	300	open	open	vendor	sold by Alynsia, Redridge Mountains	Nature Damage +20	Formula: Enchant Gloves - Natural Power	0	enchanting	20725:2:Nexus Crystal;14344:5:Large Brilliant Shard;248822:4:Death Lotus
+25073	Enchant Gloves - Shadow Power	300	Ahn'Qiraj	Ahn'Qiraj	drop	drops from Bosses, Ahn'Qiraj	Shadow Damage +20	Formula: Enchant Gloves - Shadow Power	0	enchanting	20725:3:Nexus Crystal;14344:10:Large Brilliant Shard;12808:6:Essence of Undeath
+25080	Enchant Gloves - Superior Agility	300	Ahn'Qiraj	Ahn'Qiraj	drop	drops from Bosses, Ahn'Qiraj	Agility +15	Formula: Enchant Gloves - Superior Agility	0	enchanting	20725:3:Nexus Crystal;14344:8:Large Brilliant Shard;7082:4:Essence of Air
+1248640	Enchant Gloves - Superior Strength	300	open	open	vendor	sold by Alynsia, Redridge Mountains	Strength +15	Formula: Enchant Gloves - Superior Strength	0	enchanting	20725:4:Nexus Crystal;16203:8:Greater Eternal Essence;7076:2:Essence of Earth
+25072	Enchant Gloves - Threat	300	Ahn'Qiraj	Ahn'Qiraj	drop	drops from Emperor Vek'nilash, Ahnqiraj	Threat +2%	Formula: Enchant Gloves - Threat	0	enchanting	20725:4:Nexus Crystal;14344:6:Large Brilliant Shard;18512:8:Larval Acid
+1219578	Enchant Off-Hand - Excellent Spirit	300	open	open	quest	quest: Dust to Dust, Mount Hyjal	Spirit +12	Formula: Enchant Off Hand - Excellent Spirit	0	enchanting	20725:2:Nexus Crystal;16204:18:Illusion Dust;7080:2:Essence of Water
+1219577	Enchant Off-Hand - Superior Intellect	300	open	open	quest	quest: Dust to Dust, Mount Hyjal	Intellect +9	Formula: Enchant Off Hand - Superior Intellect	0	enchanting	20725:2:Nexus Crystal;16204:18:Illusion Dust;7082:2:Essence of Air
+1219579	Enchant Off-Hand - Wisdom	300	open	open	vendor	sold by Alynsia, Redridge Mountains	+6 Intellect and | +5 Spirit	Formula: Enchant Off Hand - Wisdom	0	enchanting	14344:6:Large Brilliant Shard;16204:18:Illusion Dust;7082:1:Essence of Air;7080:1:Essence of Water
+1220623	Enchant Shield - Critical Strike	300	open	open	quest	quest: Dust to Dust, Mount Hyjal	Critical strike chance +1%	Formula: Enchant Shield - Critical Strike	0	enchanting	14344:5:Large Brilliant Shard;16204:15:Illusion Dust;12938:1:Blood of Heroes
+1219581	Enchant Shield - Excellent Stamina	300	open	open	quest	quest: Dust to Dust, Mount Hyjal	Stamina +12	Formula: Enchant Shield - Excellent Stamina	0	enchanting	14344:6:Large Brilliant Shard;16204:18:Illusion Dust;7076:2:Essence of Earth
+20034	Enchant Weapon - Crusader	300	open	open	drop	drops from Scarlet Spellbinder, Western Plaguelands	Often when attacking in melee it heals for 100 and increases Strength by 100 for 15 sec.	Formula: Enchant Weapon - Crusader	0	enchanting	14344:4:Large Brilliant Shard;12811:2:Righteous Orb
+22750	Enchant Weapon - Healing Power	300	open	open	drop	drops from Creatures and bosses, Barrow Deeps	Healing Spells +55	Formula: Enchant Weapon - Healing Power	0	enchanting	14344:4:Large Brilliant Shard;16203:8:Greater Eternal Essence;12803:6:Living Essence;7080:6:Essence of Water;12811:1:Righteous Orb
+20032	Enchant Weapon - Lifestealing	300	open	open	drop	drops from Trash mobs, Scholomance	Often steal life from the enemy and give it to the wielder.	Formula: Enchant Weapon - Lifestealing	0	enchanting	14344:6:Large Brilliant Shard;12808:6:Essence of Undeath;12803:6:Living Essence
+23804	Enchant Weapon - Mighty Intellect	300	open	open	vendor	sold by Lokhtos Darkbargainer, Blackrock Depths (Thorium Brotherhood - Revered)	Intellect +22	Formula: Enchant Weapon - Mighty Intellect	0	enchanting	14344:15:Large Brilliant Shard;16203:12:Greater Eternal Essence;16204:20:Illusion Dust
+23803	Enchant Weapon - Mighty Spirit	300	open	open	vendor	sold by Lokhtos Darkbargainer, Blackrock Depths (Thorium Brotherhood - Honored)	Spirit +22	Formula: Enchant Weapon - Mighty Spirit	0	enchanting	14344:10:Large Brilliant Shard;16203:8:Greater Eternal Essence;16204:15:Illusion Dust
+22749	Enchant Weapon - Spell Power	300	open	open	drop	drops from Creatures and bosses, Barrow Deeps	Spell Power +30	Formula: Enchant Weapon - Spell Power	0	enchanting	14344:4:Large Brilliant Shard;16203:12:Greater Eternal Essence;7078:4:Essence of Fire;7080:4:Essence of Water;7082:4:Essence of Air;13926:2:Golden Pearl
+20031	Enchant Weapon - Superior Striking	300	open	open	drop	drops from Trash mobs, Lower Blackrock Spire	Weapon Damage +5	Formula: Enchant Weapon - Superior Striking	0	enchanting	14344:2:Large Brilliant Shard;16203:10:Greater Eternal Essence
+3977	Crude Scope	60	open	open	trainer	any engineering trainer	Attaches a permanent scope to a bow or gun that increases its damage by 1.		4405	engineering	4361:1:Copper Tube;774:1:Malachite;4359:1:Handful of Copper Bolts
+3978	Standard Scope	110	open	open	trainer	any engineering trainer	Attaches a permanent scope to a bow or gun that increases its damage by 2.		4406	engineering	4371:1:Bronze Tube;1206:1:Moss Agate
+3979	Accurate Scope	180	open	open	vendor	sold by Super-Seller 680, Desolace	Attaches a permanent scope to a bow or gun that increases its damage by 3.	Schematic: Accurate Scope	4407	engineering	4371:1:Bronze Tube;1529:1:Jade;3864:1:Citrine
+12597	Deadly Scope	210	open	open	vendor	sold by Yuka Screwspigot, Burning Steppes	Attaches a permanent scope to a bow or gun that increases its damage by 5.	Schematic: Deadly Scope	10546	engineering	10559:1:Mithril Tube;7909:2:Aquamarine;4304:2:Thick Leather
+12620	Sniper Scope	240	open	open	drop	drops from Thunderstomp Stegodon, Un'Goro Crater	Attaches a permanent scope to a bow or gun that increases its damage by 7.	Schematic: Sniper Scope	10548	engineering	10559:1:Mithril Tube;7910:1:Star Ruby;6037:2:Truesilver Bar
+22793	Biznicks 247x128 Accurascope	300	Molten Core	Molten Core	drop	drops from Creatures and bosses, Molten Core	Attaches a permanent scope to a bow or gun that increases its chance to hit by 3%.	Schematic: Biznicks 247x128 Accurascope	18283	engineering	17011:2:Lava Core;7076:2:Essence of Earth;16006:4:Delicate Arcanite Converter;11371:6:Dark Iron Bar;16000:1:Thorium Tube
+1306546	SAF-T Ultra Precision Scope	300	open	open	drop	drops from Creatures and bosses, Barrow Deeps	Attaches a permanent scope to a bow, gun, or crossbow that increases its critical strike chance by 2%.	Schematic: SAF-T Ultra Precision Scope	279272	engineering	251290:1:Legionite Bar;251291:12:Heavy Thorium Bar
+2152	Light Armor Kit	1	open	open	auto	any leatherworking trainer	Permanently increase the Stamina value by 1 and the Armor value by 8 of an item worn on the chest, legs, hands or feet.		2304	leatherworking	2318:1:Light Leather
+2165	Medium Armor Kit	75	open	open	trainer	any leatherworking trainer	Permanently increase the Stamina value by 2 and the armor value by 16 of an item worn on the chest, legs, hands or feet.		2313	leatherworking	2319:4:Medium Leather;2320:1:Coarse Thread
+1255123	Forceful Medium Armor Kit	80	open	open	vendor		Permanently increase the Attack Power value by 4 and the armor value by 16 of an item worn on the chest, legs, hands, or feet.	Pattern: Forceful Medium Armor Kit	252437	leatherworking	2313:1:Medium Armor Kit;10940:2:Strange Dust;2454:2:Elixir of Minor Strength
+1255124	Mystic Medium Armor Kit	80	open	open	vendor		Permanently increase the Spell Power value by 2 and the armor value by 16 of an item worn on the chest, legs, hands, or feet.	Pattern: Mystic Medium Armor Kit	252436	leatherworking	2313:1:Medium Armor Kit;10940:2:Strange Dust;2455:2:Minor Mana Potion
+3780	Heavy Armor Kit	125	open	open	trainer	any leatherworking trainer	Permanently increase the Stamina value by 3 and armor value by 24 of an item worn on the chest, legs, hands or feet. Only usable on items level 15 and above.		4265	leatherworking	4234:5:Heavy Leather;2321:1:Fine Thread
+1255095	Forceful Heavy Armor Kit	135	open	open	vendor	sold by Saenorion, Darnassus	Permanently increase the Attack Power value by 6 and armor value by 24 of an item worn on the chest, legs, hands, or feet. Only usable on items level 15 and above.	Pattern: Forceful Heavy Armor Kit	252453	leatherworking	4265:1:Heavy Armor Kit;11083:2:Soul Dust;6662:2:Elixir of Giant Growth
+1255096	Mystic Heavy Armor Kit	135	open	open	vendor	sold by Saenorion, Darnassus	Permanently increase the Spell Power value by 4 and armor value by 24 of an item worn on the chest, legs, hands, or feet. Only usable on items level 15 and above.	Pattern: Mystic Heavy Armor Kit	252452	leatherworking	4265:1:Heavy Armor Kit;11083:2:Soul Dust;3385:2:Lesser Mana Potion
+10487	Thick Armor Kit	175	open	open	trainer	any leatherworking trainer	Permanently increase the Stamina value by 4 and armor value by 32 of an item worn on the chest, legs, hands or feet. Only usable on items level 25 and above.		8173	leatherworking	4304:5:Thick Leather;4291:1:Silken Thread
+1255073	Forceful Thick Armor Kit	185	open	open	vendor	sold by Daniel Stitchsong, Redridge Mountains	Permanently increase the Attack Power value by 8 and armor value by 32 of an item worn on the chest, legs, hands, or feet. Only usable on items level 25 and above.	Pattern: Forceful Thick Armor Kit	252463	leatherworking	8173:1:Thick Armor Kit;11137:2:Vision Dust;3391:2:Elixir of Ogre Strength
+1255074	Mystic Thick Armor Kit	185	open	open	vendor,quest	sold by Gorhak, Desolace	Permanently increase the Spell Power value by 5 and armor value by 32 of an item worn on the chest, legs, hands, or feet. Only usable on items level 25 and above.	Pattern: Mystic Thick Armor Kit	252462	leatherworking	8173:1:Thick Armor Kit;11137:2:Vision Dust;3827:2:Mana Potion
+19058	Rugged Armor Kit	225	open	open	trainer	any leatherworking trainer	Permanently increase the Stamina value by 5 and armor value by 40 of an item worn on the chest, legs, hands or feet. Only usable on items level 35 and above.		15564	leatherworking	8170:5:Rugged Leather
+1254965	Forceful Rugged Armor Kit	235	open	open	vendor	sold by Jangdor Swiftstrider, Feralas	Permanently increase the Attack Power value by 10 and armor value by 40 of an item worn on the chest, legs, hands, or feet. Only usable on items level 35 and above.	Pattern: Forceful Rugged Armor Kit	252488	leatherworking	15564:1:Rugged Armor Kit;11176:2:Dream Dust;9206:2:Elixir of Greater Strength;249429:1:Pristine Scale;248824:1:Fel Hide
+1254966	Mystic Rugged Armor Kit	235	open	open	vendor	sold by Daniel Stitchsong, Redridge Mountains	Permanently increase the Spell Power value by 6 and armor value by 40 of an item worn on the chest, legs, hands, or feet. Only usable on items level 35 and above.	Pattern: Mystic Rugged Armor Kit	252487	leatherworking	15564:1:Rugged Armor Kit;11176:2:Dream Dust;13444:2:Major Mana Potion;249429:1:Pristine Scale;248824:1:Fel Hide
+22727	Core Armor Kit	300	Molten Core	Molten Core	drop	drops from Creatures and bosses, Molten Core	Permanently increase the defense value of an item worn on the chest, legs, hands or feet by 3. Only usable on items level 45 and above.	Pattern: Core Armor Kit	18251	leatherworking	17012:3:Core Leather;14341:2:Rune Thread
+1306532	Wild Leather Armor Kit	300	open	open	drop	drops from Creatures and bosses, Barrow Deeps	Permanently increase the Defense Skill by 4 and the Stamina value by 10 of an item worn on the chest, legs, hands, or feet. Only usable on items level 45 and above.	Pattern: Wild Leather Armor Kit	279258	leatherworking	248825:22:Fel Leather;14341:3:Rune Thread

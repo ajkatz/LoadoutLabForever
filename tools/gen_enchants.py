@@ -15,7 +15,8 @@ A row:  E(spell, slot, name, adds, skill, by, how, more)
   adds   "+15 Agility", "+35 Healing/+12 Spell Damage" - or "" where the number cannot weigh it
   more   says (its own words, where adds is ""), zone (the closed raid its recipe lies in), item (a kit's,
          a scope's item id), minItem (the item level the piece must have), side ("A" | "H": only that
-         faction can learn it), proc (below)
+         faction can learn it), proc (below), mats ({ { item id, count, name }, ... }: what the enchanter -
+         or, for a kit or a scope, its maker - needs for one; from the same recipe data)
 
 PROCS: two enchants that add no number of their own but are the usual pick for a melee weapon. The amounts
 are read from their words; how often they go off is CLASSIC'S RATE, not measured on Forever:
@@ -140,7 +141,7 @@ def quote(text):
 
 
 def main():
-    rows, unrated, closed = [], 0, 0
+    rows, unrated, closed, with_mats = [], 0, 0, 0
     for line in open(SOURCE, encoding="utf-8"):
         f = line.rstrip("\r\n").split("\t")
         if len(f) < 11:
@@ -185,6 +186,14 @@ def main():
             more.append("item = %s" % item)
         if need:
             more.append("minItem = %d" % need)
+        mats = []
+        for part in (f[11] if len(f) > 11 else "").split(";"):
+            bits = part.split(":", 2)
+            if len(bits) == 3 and bits[0].isdigit() and bits[1].isdigit():
+                mats.append("{ %s, %s, %s }" % (bits[0], bits[1], quote(bits[2])))
+        if mats:
+            more.append("mats = { " + ", ".join(mats) + " }")
+            with_mats += 1
         where = where.replace("any " + prof.lower() + " trainer", "any " + prof + " trainer")
         how = prof + " " + skill + (where and (": " + where) or "")
         rows.append("E(%s, %s, %s, %s, %s, %s, %s%s)" % (spell, quote(slot), quote(name), quote(adds or ""), skill, quote(prof), quote(how),
@@ -226,7 +235,8 @@ def main():
     ]
     out += rows
     open(TARGET, "w", encoding="utf-8", newline="\n").write("\n".join(out) + "\n")
-    print("%d rows (%d crafted, %d by hand), %d unrated, %d closed -> %s" % (len(rows), crafted, len(extra), unrated, closed, os.path.normpath(TARGET)))
+    print("%d rows (%d crafted, %d by hand), %d unrated, %d closed, %d with materials -> %s"
+          % (len(rows), crafted, len(extra), unrated, closed, with_mats, os.path.normpath(TARGET)))
 
 
 if __name__ == "__main__":

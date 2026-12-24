@@ -482,6 +482,14 @@ not tell the numbers the model needs - are weighed in the role's own unit (healt
 damage; a weapon's own damage per second counts as 14 attack power a point in the main hand. `/ll
 weights` shows them; `/ll weight <output> <number>` sets your own (`reset` brings the starting one back).
 
+**Materials.** An enchant's tooltip - on a slot's enchant square and on every row of its ladder - lists
+what one takes (an enchanter's reagents; for an armor kit or a scope, what its maker needs for one, and
+how many of the item itself you have) with what you have of each: green where it is enough, grey where
+you have none. The bags are counted as they are; the bank as it was when you last opened it (never,
+until you have opened it once with this version). `/ll enchants` names them in chat. The lists are
+AKForeverRecipes' recipe data, by way of `tools/enchants_dump.lua`; a quest's arcanum and the Argent
+Dawn's mantles name none.
+
 ## What it searches
 
 What you wear and what is in your bags - everything it picks can be put on at once - and your bank while

@@ -183,6 +183,55 @@ function Window.EnchantWords(found, unit)
     return "Best enchant: " .. what .. ": +" .. number(found.gain) .. " " .. unit .. over .. (found.estimate and " - an estimate" or "")
 end
 
+-- An enchant's materials as tooltip lines: { text, r, g, b, enough }. Green: you have enough of it (bags
+-- and bank); white: some; grey: none. Nothing for an enchant that names none.
+function Window.MatsLines(row)
+    local mats, about = ns.Enchants.Mats(row)
+    local lines = {}
+    if not mats then
+        return lines
+    end
+    if about.item and (about.itemHave or 0) > 0 then
+        lines[#lines + 1] = { text = "You have " .. about.itemHave .. " of it.", r = 0.1, g = 1, b = 0.1 }
+    end
+    lines[#lines + 1] = { text = about.item and "Materials to make one:" or "Materials:", r = 1, g = 0.82, b = 0 }
+    for _, mat in ipairs(mats) do
+        local have = mat.have > 0 and ("you have " .. mat.have .. (mat.bank > 0 and (" (" .. mat.bank .. " in the bank)") or "")) or "you have none"
+        local line = { text = "  " .. mat.count .. "x " .. tostring(mat.name) .. " - " .. have, enough = mat.enough, r = 1, g = 1, b = 1 }
+        if mat.enough then
+            line.r, line.g, line.b = 0.1, 1, 0.1
+        elseif mat.have == 0 then
+            line.r, line.g, line.b = 0.6, 0.6, 0.6
+        end
+        lines[#lines + 1] = line
+    end
+    if about.all then
+        lines[#lines + 1] = { text = "You have all of them.", r = 0.1, g = 1, b = 0.1 }
+    elseif not about.bankKnown then
+        lines[#lines + 1] = { text = "The bank is not counted until you have opened it once.", r = 0.5, g = 0.5, b = 0.5 }
+    end
+    return lines
+end
+
+function Window.AddMats(tooltip, row)
+    for _, line in ipairs(Window.MatsLines(row)) do
+        tooltip:AddLine(line.text, line.r, line.g, line.b, true)
+    end
+end
+
+-- ... and in one line, for chat: "needs: 10x Large Brilliant Shard (have 4), ..."
+function Window.MatsWords(row)
+    local mats = ns.Enchants.Mats(row)
+    if not mats then
+        return nil
+    end
+    local parts = {}
+    for _, mat in ipairs(mats) do
+        parts[#parts + 1] = mat.count .. "x " .. tostring(mat.name) .. " (have " .. mat.have .. ")"
+    end
+    return "needs: " .. table.concat(parts, ", ")
+end
+
 -- a slot's enchant square, hovered: what is on, the best one and what it adds, where it comes from
 function Window.EnchantSquareTooltip(self)
     local state = self.state
@@ -204,6 +253,7 @@ function Window.EnchantSquareTooltip(self)
     if found then
         GameTooltip:AddLine(Window.EnchantWords(found, view.role and view.role.unit or ""), 0.6, 0.8, 1, true)
         GameTooltip:AddLine("  " .. tostring(found.best.how), 0.5, 0.5, 0.5, true)
+        Window.AddMats(GameTooltip, found.best)
     elseif state.on then
         GameTooltip:AddLine("No enchant in the list beats it.", 0.6, 0.8, 1, true)
     else
@@ -231,6 +281,10 @@ function Window.EnchantLines(current)
         lines[#lines + 1] = "   " .. GOLD .. "+" .. number(row.gain) .. "|r  " .. tostring(row.slotName) .. ": " .. tostring(row.best.name)
             .. (row.best.adds ~= "" and (" (" .. row.best.adds .. ")") or "") .. (row.estimate and " (estimate)" or "") .. over
             .. GREY .. " - " .. tostring(row.best.how) .. "|r"
+        local needs = Window.MatsWords(row.best)
+        if needs then
+            lines[#lines + 1] = "         " .. GREY .. needs .. "|r"
+        end
     end
     lines[#lines + 1] = GREY .. "Not weighed: resistances, skills, speed, and enchants that go off by chance (Crusader and Fiery Weapon are, by Classic's rates).|r"
     return lines

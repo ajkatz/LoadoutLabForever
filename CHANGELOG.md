@@ -19,7 +19,8 @@ The first version. `/ll` opens the window.
   **Drops here** for the target's raid or dungeon. A **Sources** tick list for all of it.
 - **Mine / BiS:** the best of what you have, or of everything you could get now - enchants included. The
   BiS search runs a little each frame, pauses in combat and stops with the window.
-- **Enchants** as a square on each slot with its own ladder; **consumables** as a strip under the gear.
+- **Enchants** as a square on each slot with its own ladder - each with the materials it takes and how
+  many of them you have (bags, and the bank as it was last open); **consumables** as a strip under the gear.
 - **Minimums:** hit, mana per 5 while casting, a resistance per boss, a tank's defense.
 - **Counted where they apply:** set bonuses, bonuses against a kind of monster, place bonuses (with
   AKForeverBiomes), world buffs, a group's buffs and the enemy's debuffs.
