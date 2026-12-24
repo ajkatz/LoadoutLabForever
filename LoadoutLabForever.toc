@@ -4,6 +4,8 @@
 ## Notes: The best piece you own for every slot - for your role, for the place you are in - a button that puts them on, and what you do not have that would be better. '/ll'
 ## Author: Purrdee
 ## X-License: MIT
+## X-Curse-Project-ID: 1900978
+## X-Wago-ID: nGv07e6x
 ## IconTexture: Interface\AddOns\LoadoutLabForever\icon
 ## OptionalDeps: AKForeverBiomes
 ## SavedVariables: LoadoutLabForeverDB
