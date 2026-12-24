@@ -1,0 +1,35 @@
+## Interface: 16001
+## Version: @project-version@
+## Title: Loadout Lab Forever
+## Notes: The best piece you own for every slot - for your role, for the place you are in - a button that puts them on, and what you do not have that would be better. '/ll'
+## Author: Purrdee
+## X-License: MIT
+## IconTexture: Interface\AddOns\LoadoutLabForever\icon
+## OptionalDeps: AKForeverBiomes
+## SavedVariables: LoadoutLabForeverDB
+
+Core.lua
+Talents.lua
+Rates.lua
+Items.lua
+Worth.lua
+Model.lua
+Spells.lua
+Pet.lua
+Pool.lua
+Place.lua
+Search.lua
+Loadout.lua
+Equip.lua
+Window.lua
+Data\Gear.lua
+Data\Places.lua
+Upgrades.lua
+Data\Consumes.lua
+Consumes.lua
+WorldBuffs.lua
+Data\Enchants.lua
+Enchants.lua
+UpgradeList.lua
+Feedback.lua
+Diagnostics.lua

@@ -1,0 +1,162 @@
+{
+ "about": [
+  "What goes on a piece for good that no profession makes: a quest's arcanum (helm or legs), the Argent Dawn's mantle",
+  "(shoulders). tools/gen_enchants.py adds these rows to Data/Enchants.lua after the crafted ones.",
+  "WHICH: every row of Wowhead's Forever list of permanent item enhancements (items/consumables/item-enhancements-permanent,",
+  "257 rows, read 2026-12-21) that is neither crafted nor an enchanter's, names a source, and is not behind a closed raid.",
+  "`use` is the item's own Use: line as Wowhead's Forever tooltip had it that day (Constitution and Rumination are 150 on",
+  "Forever). `unread: true`: the tooltip did not come up - the words are Classic's, and Wowhead marks the item Unchanged.",
+  "The standing a mantle needs (Revered; the chromatic one Exalted) is AtlasLoot's Classic list's, not checked on Forever.",
+  "LEFT OUT ON PURPOSE: Arcanum of Binding (282707, new: 'allow the binding of ancient spirits to an unfinished masterwork' -",
+  "a quest's step, no stats); Zul'Gurub's head / leg enchants and signets, Naxxramas' shoulder enchants, Ice / Shadow / Savage",
+  "Guard (raids that are not open; their words were not read); Blessed Flame Mantle of the Dawn and the [PH] rows (no source).",
+  "After a game update: load that Wowhead page again and compare (its Changes column says Updated / New)."
+ ],
+ "rows": [
+  {
+   "item": 11645,
+   "slot": "headlegs",
+   "name": "Lesser Arcanum of Voracity",
+   "use": "Permanently adds 8 strength to a leg or head slot item.",
+   "by": "Quest",
+   "how": "Quest: Libram of Voracity, Burning Steppes (level 50 to use)"
+  },
+  {
+   "item": 11646,
+   "slot": "headlegs",
+   "name": "Lesser Arcanum of Voracity",
+   "use": "Permanently adds 8 stamina to a leg or head slot item.",
+   "by": "Quest",
+   "how": "Quest: Libram of Voracity, Burning Steppes (level 50 to use)"
+  },
+  {
+   "item": 11647,
+   "slot": "headlegs",
+   "name": "Lesser Arcanum of Voracity",
+   "use": "Permanently adds 8 agility to a leg or head slot item.",
+   "by": "Quest",
+   "how": "Quest: Libram of Voracity, Burning Steppes (level 50 to use)"
+  },
+  {
+   "item": 11648,
+   "slot": "headlegs",
+   "name": "Lesser Arcanum of Voracity",
+   "use": "Permanently adds 8 intellect to a leg or head slot item.",
+   "by": "Quest",
+   "how": "Quest: Libram of Voracity, Burning Steppes (level 50 to use)"
+  },
+  {
+   "item": 11649,
+   "slot": "headlegs",
+   "name": "Lesser Arcanum of Voracity",
+   "use": "Permanently adds 8 spirit to a leg or head slot item.",
+   "by": "Quest",
+   "how": "Quest: Libram of Voracity, Burning Steppes (level 50 to use)"
+  },
+  {
+   "item": 11642,
+   "slot": "headlegs",
+   "name": "Lesser Arcanum of Constitution",
+   "use": "Permanently adds 150 hit points to a leg or head slot item.",
+   "by": "Quest",
+   "how": "Quest: Libram of Constitution, Burning Steppes (level 50 to use)"
+  },
+  {
+   "item": 11622,
+   "slot": "headlegs",
+   "name": "Lesser Arcanum of Rumination",
+   "use": "Permanently adds 150 mana to a leg or head slot item.",
+   "by": "Quest",
+   "how": "Quest: Libram of Rumination, Burning Steppes (level 50 to use)"
+  },
+  {
+   "item": 11643,
+   "slot": "headlegs",
+   "name": "Lesser Arcanum of Tenacity",
+   "use": "Permanently adds 125 armor to a leg or head slot item.",
+   "by": "Quest",
+   "how": "Quest: Libram of Tenacity, Burning Steppes (level 50 to use)"
+  },
+  {
+   "item": 11644,
+   "slot": "headlegs",
+   "name": "Lesser Arcanum of Resilience",
+   "use": "Permanently adds 20 fire resistance to a leg or head slot item.",
+   "by": "Quest",
+   "how": "Quest: Libram of Resilience, Burning Steppes (level 50 to use)"
+  },
+  {
+   "item": 18330,
+   "slot": "headlegs",
+   "name": "Arcanum of Focus",
+   "use": "Permanently adds +8 to your Healing and Damage from spells to a leg or head slot item.",
+   "by": "Quest",
+   "how": "Quest: Libram of Focus, Dire Maul (level 54 to use)"
+  },
+  {
+   "item": 18329,
+   "slot": "headlegs",
+   "name": "Arcanum of Rapidity",
+   "use": "Permanently adds 1% haste to a leg or head slot item.",
+   "by": "Quest",
+   "how": "Quest: Libram of Rapidity, Dire Maul (level 54 to use)"
+  },
+  {
+   "item": 18331,
+   "slot": "headlegs",
+   "name": "Arcanum of Protection",
+   "use": "Permanently adds 1% dodge to a leg or head slot item.",
+   "by": "Quest",
+   "how": "Quest: Libram of Protection, Dire Maul (level 54 to use)"
+  },
+  {
+   "item": 18169,
+   "slot": "shoulder",
+   "name": "Flame Mantle of the Dawn",
+   "use": "Permanently adds 5 fire resistance to a shoulder slot item.",
+   "by": "Argent Dawn",
+   "how": "Argent Dawn vendor, Revered"
+  },
+  {
+   "item": 18170,
+   "slot": "shoulder",
+   "name": "Frost Mantle of the Dawn",
+   "use": "Permanently adds 5 frost resistance to a shoulder slot item.",
+   "by": "Argent Dawn",
+   "how": "Argent Dawn vendor, Revered"
+  },
+  {
+   "item": 18171,
+   "slot": "shoulder",
+   "name": "Arcane Mantle of the Dawn",
+   "use": "Permanently adds 5 arcane resistance to a shoulder slot item.",
+   "by": "Argent Dawn",
+   "how": "Argent Dawn vendor, Revered"
+  },
+  {
+   "item": 18172,
+   "slot": "shoulder",
+   "name": "Nature Mantle of the Dawn",
+   "use": "Permanently adds 5 nature resistance to a shoulder slot item.",
+   "by": "Argent Dawn",
+   "how": "Argent Dawn vendor, Revered"
+  },
+  {
+   "item": 18173,
+   "slot": "shoulder",
+   "name": "Shadow Mantle of the Dawn",
+   "use": "Permanently adds 5 shadow resistance to a shoulder slot item.",
+   "by": "Argent Dawn",
+   "how": "Argent Dawn vendor, Revered"
+  },
+  {
+   "item": 18182,
+   "slot": "shoulder",
+   "name": "Chromatic Mantle of the Dawn",
+   "use": "Permanently adds 5 resistance to all schools of magic to a shoulder slot item.",
+   "by": "Argent Dawn",
+   "how": "Argent Dawn quest or vendor, Exalted",
+   "unread": true
+  }
+ ]
+}

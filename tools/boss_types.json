@@ -1,0 +1,168 @@
+{
+  "_note": "Creature types the game's own cache does not prove on this machine: Classic's, not checked on Forever. Only bosses whose Classic type is well known; a boss left out counts as 'Anything'.",
+  "Blackfathom Deeps": {
+    "Ghamoo-ra": "beast",
+    "Lady Sarevess": "humanoid",
+    "Gelihast": "humanoid",
+    "Lorgus Jett": "humanoid",
+    "Old Serra'kis": "beast",
+    "Twilight Lord Kelris": "humanoid",
+    "Aku'mai": "beast"
+  },
+  "Blackrock Depths": {
+    "High Interrogator Gerstahn": "humanoid",
+    "Fineous Darkvire": "humanoid",
+    "Warder Stilgiss": "humanoid",
+    "Golem Lord Argelmach": "humanoid",
+    "Hurley Blackbreath": "humanoid",
+    "Ribbly Screwspigot": "humanoid",
+    "Plugger Spazzring": "humanoid",
+    "Ambassador Flamelash": "elemental"
+  },
+  "Dire Maul: East": {
+    "Zevrim Thornhoof": "demon",
+    "Hydrospawn": "elemental",
+    "Lethtendris": "humanoid",
+    "Alzzin the Wildshaper": "demon"
+  },
+  "Dire Maul: West": {
+    "Immol'thar": "demon"
+  },
+  "Gnomeregan": {
+    "Grubbis": "humanoid",
+    "Viscous Fallout": "elemental",
+    "Electrocutioner 6000": "mechanical",
+    "Crowd Pummeler 9-60": "mechanical",
+    "Mekgineer Thermaplugg": "humanoid"
+  },
+  "Lower Blackrock Spire": {
+    "Highlord Omokk": "humanoid",
+    "Shadow Hunter Vosh'gajin": "humanoid",
+    "War Master Voone": "humanoid",
+    "Urok Doomhowl": "humanoid",
+    "Quartermaster Zigris": "humanoid",
+    "Halycon": "beast",
+    "Gizrul the Slavener": "beast",
+    "Overlord Wyrmthalak": "dragonkin"
+  },
+  "Maraudon": {
+    "Noxxion": "elemental",
+    "Razorlash": "elemental",
+    "Lord Vyletongue": "demon",
+    "Landslide": "elemental",
+    "Tinkerer Gizlock": "humanoid",
+    "Rotgrip": "beast",
+    "Princess Theradras": "elemental"
+  },
+  "Ragefire Chasm": {
+    "Oggleflint": "humanoid",
+    "Taragaman the Hungerer": "demon",
+    "Bazzalan": "demon"
+  },
+  "Razorfen Downs": {
+    "Tuten'kash": "undead",
+    "Mordresh Fire Eye": "undead",
+    "Glutton": "undead",
+    "Amnennar the Coldbringer": "undead",
+    "Plaguemaw the Rotting": "undead"
+  },
+  "Razorfen Kraul": {
+    "Roogug": "humanoid",
+    "Aggem Thorncurse": "humanoid",
+    "Death Speaker Jargba": "humanoid",
+    "Overlord Ramtusk": "humanoid",
+    "Agathelos the Raging": "beast",
+    "Charlga Razorflank": "humanoid"
+  },
+  "Scarlet Monastery: Cathedral": {
+    "High Inquisitor Fairbanks": "undead"
+  },
+  "Scarlet Monastery: Graveyard": {
+    "Interrogator Vishas": "humanoid",
+    "Bloodmage Thalnos": "undead"
+  },
+  "Scarlet Monastery: Library": {
+    "Arcanist Doan": "humanoid"
+  },
+  "Scholomance": {
+    "Instructor Malicia": "humanoid",
+    "Lorekeeper Polkelt": "undead",
+    "The Ravenian": "undead",
+    "Lord Alexei Barov": "undead",
+    "Lady Illucia Barov": "undead",
+    "Darkmaster Gandling": "humanoid"
+  },
+  "Shadowfang Keep": {
+    "Rethilgore": "humanoid",
+    "Razorclaw the Butcher": "humanoid",
+    "Baron Silverlaine": "undead",
+    "Commander Springvale": "undead",
+    "Odo the Blindwatcher": "humanoid",
+    "Fenrus the Devourer": "beast",
+    "Wolf Master Nandos": "humanoid",
+    "Archmage Arugal": "humanoid"
+  },
+  "Stratholme: Living": {
+    "The Unforgiven": "undead",
+    "Timmy the Cruel": "undead",
+    "Malor the Zealous": "humanoid",
+    "Cannon Master Willey": "humanoid",
+    "Balnazzar": "demon",
+    "Postmaster Malown": "undead"
+  },
+  "Sunken Temple": {
+    "Morphaz & Hazzas": "dragonkin",
+    "Jammal'an the Prophet": "humanoid",
+    "Dreamscythe & Weaver": "dragonkin"
+  },
+  "The Deadmines": {
+    "Rhahk'Zor": "humanoid",
+    "Sneed": "humanoid",
+    "Gilnid": "humanoid",
+    "Mr. Smite": "humanoid",
+    "Captain Greenskin": "humanoid",
+    "Edwin VanCleef": "humanoid",
+    "Cookie": "humanoid"
+  },
+  "The Stockade": {
+    "Targorr the Dread": "humanoid",
+    "Kam Deepfury": "humanoid",
+    "Hamhock": "humanoid",
+    "Dextren Ward": "humanoid",
+    "Bazil Thredd": "humanoid"
+  },
+  "Uldaman": {
+    "Revelosh": "humanoid",
+    "The Lost Dwarves": "humanoid",
+    "Ancient Stone Keeper": "elemental",
+    "Galgann Firehammer": "humanoid",
+    "Grimlok": "humanoid"
+  },
+  "Upper Blackrock Spire": {
+    "Pyroguard Emberseer": "elemental",
+    "Solakar Flamewreath": "dragonkin",
+    "Warchief Rend Blackhand": "humanoid",
+    "The Beast": "beast",
+    "General Drakkisath": "dragonkin"
+  },
+  "Wailing Caverns": {
+    "Lord Cobrahn": "humanoid",
+    "Lady Anacondra": "humanoid",
+    "Kresh": "beast",
+    "Lord Pythas": "humanoid",
+    "Skum": "beast",
+    "Lord Serpentis": "humanoid",
+    "Verdan the Everliving": "elemental",
+    "Mutanus the Devourer": "humanoid"
+  },
+  "Zul'Farrak": {
+    "Theka the Martyr": "humanoid",
+    "Antu'sul": "humanoid",
+    "Witch Doctor Zum'rah": "humanoid",
+    "Nekrum Gutchewer": "undead",
+    "Shadowpriest Sezz'ziz": "humanoid",
+    "Hydromancer Velratha": "humanoid",
+    "Gahz'rilla": "beast",
+    "Chief Ukorz Sandscalp": "humanoid"
+  }
+}

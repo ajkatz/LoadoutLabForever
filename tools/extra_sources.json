@@ -1,0 +1,1112 @@
+{
+"about": [
+"Pieces Wowhead's Forever lists name no source for, and that are in the game: their source as two addons",
+"installed on 2026-12-19 both have it - Dungeon Journal 3.0.13 by Exehn (its raid pages and Tier 1 token quests) and",
+"AtlasLoot Forever, core 1.7.4 (Mount Hyjal, The Watchers, its Tier 1 sets and their tokens). A fact is taken over only",
+"where the two agree; where they name different bosses, or one names none, the piece has its raid and no boss.",
+"kind / name / zone / boss are gen_gear.py's own fields. A Tier 1 piece: the raid boss that drops its class token, and",
+"the class quest the token is handed in for. tools/gen_gear.py reads this for a row that names no source of its own,",
+"so the day Wowhead names one, Wowhead's wins. Check again after a game update (tools/audit.py)."
+],
+"items": {
+"266151": {
+"boss": true,
+"kind": "r",
+"name": "Nythus the Dreambound",
+"what": "raid",
+"zone": 16597
+},
+"275972": {
+"boss": false,
+"kind": "v",
+"name": "The Watchers - Honored",
+"what": "standing",
+"zone": 0
+},
+"275973": {
+"boss": false,
+"kind": "v",
+"name": "The Watchers - Honored",
+"what": "standing",
+"zone": 0
+},
+"275974": {
+"boss": false,
+"kind": "v",
+"name": "The Watchers - Honored",
+"what": "standing",
+"zone": 0
+},
+"275975": {
+"boss": false,
+"kind": "v",
+"name": "The Watchers - Honored",
+"what": "standing",
+"zone": 0
+},
+"275976": {
+"boss": false,
+"kind": "v",
+"name": "The Watchers - Revered",
+"what": "standing",
+"zone": 0
+},
+"275977": {
+"boss": false,
+"kind": "v",
+"name": "The Watchers - Revered",
+"what": "standing",
+"zone": 0
+},
+"275979": {
+"boss": false,
+"kind": "v",
+"name": "The Watchers - Revered",
+"what": "standing",
+"zone": 0
+},
+"275980": {
+"boss": false,
+"kind": "v",
+"name": "The Watchers - Revered",
+"what": "standing",
+"zone": 0
+},
+"275981": {
+"boss": false,
+"kind": "v",
+"name": "The Watchers - Exalted",
+"what": "standing",
+"zone": 0
+},
+"275982": {
+"boss": false,
+"kind": "v",
+"name": "The Watchers - Exalted",
+"what": "standing",
+"zone": 0
+},
+"275983": {
+"boss": false,
+"kind": "v",
+"name": "The Watchers - Exalted",
+"what": "standing",
+"zone": 0
+},
+"275984": {
+"boss": false,
+"kind": "v",
+"name": "The Watchers - Exalted",
+"what": "standing",
+"zone": 0
+},
+"278223": {
+"boss": true,
+"kind": "r",
+"name": "Elder Minderel",
+"what": "raid",
+"zone": 16597
+},
+"278224": {
+"boss": true,
+"kind": "r",
+"name": "Tracker Stillwind",
+"what": "raid",
+"zone": 16597
+},
+"278308": {
+"boss": true,
+"kind": "r",
+"name": "Anara Chillwind",
+"what": "raid",
+"zone": 16597
+},
+"278316": {
+"boss": true,
+"kind": "r",
+"name": "Elder Minderel",
+"what": "raid",
+"zone": 16597
+},
+"278323": {
+"boss": true,
+"kind": "r",
+"name": "Elder Minderel",
+"what": "raid",
+"zone": 16597
+},
+"278392": {
+"boss": true,
+"kind": "r",
+"name": "Council of Thorns",
+"what": "raid",
+"zone": 16597
+},
+"278393": {
+"boss": true,
+"kind": "r",
+"name": "Tracker Stillwind",
+"what": "raid",
+"zone": 16597
+},
+"278395": {
+"boss": true,
+"kind": "r",
+"name": "Nythus the Dreambound",
+"what": "raid",
+"zone": 16597
+},
+"278408": {
+"boss": true,
+"kind": "r",
+"name": "Council of Thorns",
+"what": "raid",
+"zone": 16597
+},
+"278411": {
+"boss": true,
+"kind": "r",
+"name": "Tracker Stillwind",
+"what": "raid",
+"zone": 16597
+},
+"278441": {
+"boss": false,
+"kind": "r",
+"name": "",
+"what": "raid",
+"zone": 16597
+},
+"278444": {
+"boss": true,
+"kind": "r",
+"name": "Nythus the Dreambound",
+"what": "raid",
+"zone": 16597
+},
+"278446": {
+"boss": true,
+"kind": "r",
+"name": "Council of Thorns",
+"what": "raid",
+"zone": 16597
+},
+"278448": {
+"boss": true,
+"kind": "r",
+"name": "Nythus the Dreambound",
+"what": "raid",
+"zone": 16597
+},
+"278451": {
+"boss": true,
+"kind": "r",
+"name": "Tracker Stillwind",
+"what": "raid",
+"zone": 16597
+},
+"278452": {
+"boss": false,
+"kind": "r",
+"name": "",
+"what": "raid",
+"zone": 16597
+},
+"278455": {
+"boss": true,
+"kind": "r",
+"name": "Council of Thorns",
+"what": "raid",
+"zone": 16597
+},
+"278458": {
+"boss": true,
+"kind": "r",
+"name": "Council of Thorns",
+"what": "raid",
+"zone": 16597
+},
+"278459": {
+"boss": true,
+"kind": "r",
+"name": "Council of Thorns",
+"what": "raid",
+"zone": 16597
+},
+"278460": {
+"boss": true,
+"kind": "r",
+"name": "Council of Thorns",
+"what": "raid",
+"zone": 16597
+},
+"278461": {
+"boss": true,
+"kind": "r",
+"name": "Nythus the Dreambound",
+"what": "raid",
+"zone": 16597
+},
+"278463": {
+"boss": true,
+"kind": "r",
+"name": "Kathris the Haunted",
+"what": "raid",
+"zone": 16597
+},
+"278476": {
+"boss": true,
+"kind": "r",
+"name": "Nythus the Dreambound",
+"what": "raid",
+"zone": 16597
+},
+"278478": {
+"boss": true,
+"kind": "r",
+"name": "The Wild King",
+"what": "raid",
+"zone": 16597
+},
+"278486": {
+"boss": true,
+"kind": "r",
+"name": "The Wild King",
+"what": "raid",
+"zone": 16597
+},
+"278487": {
+"boss": true,
+"kind": "r",
+"name": "The Wild King",
+"what": "raid",
+"zone": 16597
+},
+"278488": {
+"boss": true,
+"kind": "r",
+"name": "The Wild King",
+"what": "raid",
+"zone": 16597
+},
+"278495": {
+"boss": true,
+"kind": "r",
+"name": "The Wild King",
+"what": "raid",
+"zone": 16597
+},
+"278498": {
+"boss": true,
+"kind": "r",
+"name": "Time-Lost Battalion",
+"what": "raid",
+"zone": 16597
+},
+"278499": {
+"boss": true,
+"kind": "r",
+"name": "Sylvestris Dusksong",
+"what": "raid",
+"zone": 16597
+},
+"278500": {
+"boss": true,
+"kind": "r",
+"name": "Anara Chillwind",
+"what": "raid",
+"zone": 16597
+},
+"278502": {
+"boss": true,
+"kind": "r",
+"name": "Tracker Stillwind",
+"what": "raid",
+"zone": 16597
+},
+"278506": {
+"boss": true,
+"kind": "r",
+"name": "Council of Thorns",
+"what": "raid",
+"zone": 16597
+},
+"278507": {
+"boss": true,
+"kind": "r",
+"name": "Nythus the Dreambound",
+"what": "raid",
+"zone": 16597
+},
+"278522": {
+"boss": true,
+"kind": "r",
+"name": "Council of Thorns",
+"what": "raid",
+"zone": 16597
+},
+"278540": {
+"boss": true,
+"kind": "r",
+"name": "Anara Chillwind",
+"what": "raid",
+"zone": 16597
+},
+"279490": {
+"boss": true,
+"kind": "r",
+"name": "Council of Thorns",
+"what": "raid",
+"zone": 16597
+},
+"280205": {
+"boss": true,
+"kind": "r",
+"name": "The Wild King",
+"what": "raid",
+"zone": 16597
+},
+"280208": {
+"boss": true,
+"kind": "r",
+"name": "The Wild King",
+"what": "raid",
+"zone": 16597
+},
+"280209": {
+"boss": true,
+"kind": "r",
+"name": "The Wild King",
+"what": "raid",
+"zone": 16597
+},
+"280210": {
+"boss": true,
+"kind": "r",
+"name": "The Wild King",
+"what": "raid",
+"zone": 16597
+},
+"280211": {
+"boss": true,
+"kind": "r",
+"name": "The Wild King",
+"what": "raid",
+"zone": 16597
+},
+"280450": {
+"boss": true,
+"kind": "r",
+"name": "The Wild King (Tier 1 token: Heart of Flesh, Heart of Stone)",
+"what": "tier",
+"zone": 16597
+},
+"280451": {
+"boss": true,
+"kind": "r",
+"name": "Ravus and Darlissa (Tier 1 token: Blood Pact)",
+"what": "tier",
+"zone": 16871
+},
+"280452": {
+"boss": true,
+"kind": "r",
+"name": "Tracker Stillwind (Tier 1 token: The Path of Frost)",
+"what": "tier",
+"zone": 16597
+},
+"280453": {
+"boss": true,
+"kind": "r",
+"name": "Sonya Darkhallow (Tier 1 token: A Kingly Tribute)",
+"what": "tier",
+"zone": 16871
+},
+"280454": {
+"boss": true,
+"kind": "r",
+"name": "Kathris the Haunted (Tier 1 token: The Weight of the World)",
+"what": "tier",
+"zone": 16597
+},
+"280455": {
+"boss": true,
+"kind": "r",
+"name": "Onyxia (Tier 1 token: The Eyes of the Spire)",
+"what": "tier",
+"zone": 2159
+},
+"280872": {
+"boss": true,
+"kind": "r",
+"name": "Sonya Darkhallow (Tier 1 token: A Kingly Tribute)",
+"what": "tier",
+"zone": 16871
+},
+"280875": {
+"boss": true,
+"kind": "r",
+"name": "Ravus and Darlissa (Tier 1 token: Blood Pact)",
+"what": "tier",
+"zone": 16871
+},
+"280876": {
+"boss": true,
+"kind": "r",
+"name": "Kathris the Haunted (Tier 1 token: The Weight of the World)",
+"what": "tier",
+"zone": 16597
+},
+"280877": {
+"boss": true,
+"kind": "r",
+"name": "Onyxia (Tier 1 token: The Eyes of the Spire)",
+"what": "tier",
+"zone": 2159
+},
+"280878": {
+"boss": true,
+"kind": "r",
+"name": "Tracker Stillwind (Tier 1 token: The Path of Frost)",
+"what": "tier",
+"zone": 16597
+},
+"280879": {
+"boss": true,
+"kind": "r",
+"name": "The Wild King (Tier 1 token: Heart of Flesh, Heart of Stone)",
+"what": "tier",
+"zone": 16597
+},
+"280882": {
+"boss": true,
+"kind": "r",
+"name": "Kathris the Haunted (Tier 1 token: The Weight of the World)",
+"what": "tier",
+"zone": 16597
+},
+"280883": {
+"boss": true,
+"kind": "r",
+"name": "The Wild King (Tier 1 token: Heart of Flesh, Heart of Stone)",
+"what": "tier",
+"zone": 16597
+},
+"280886": {
+"boss": true,
+"kind": "r",
+"name": "Sonya Darkhallow (Tier 1 token: A Kingly Tribute)",
+"what": "tier",
+"zone": 16871
+},
+"280888": {
+"boss": true,
+"kind": "r",
+"name": "Ravus and Darlissa (Tier 1 token: Blood Pact)",
+"what": "tier",
+"zone": 16871
+},
+"280889": {
+"boss": true,
+"kind": "r",
+"name": "Tracker Stillwind (Tier 1 token: The Path of Frost)",
+"what": "tier",
+"zone": 16597
+},
+"280893": {
+"boss": true,
+"kind": "r",
+"name": "Ravus and Darlissa (Tier 1 token: Blood Pact)",
+"what": "tier",
+"zone": 16871
+},
+"280894": {
+"boss": true,
+"kind": "r",
+"name": "Tracker Stillwind (Tier 1 token: The Path of Frost)",
+"what": "tier",
+"zone": 16597
+},
+"280895": {
+"boss": true,
+"kind": "r",
+"name": "Sonya Darkhallow (Tier 1 token: A Kingly Tribute)",
+"what": "tier",
+"zone": 16871
+},
+"280896": {
+"boss": true,
+"kind": "r",
+"name": "The Wild King (Tier 1 token: Heart of Flesh, Heart of Stone)",
+"what": "tier",
+"zone": 16597
+},
+"280897": {
+"boss": true,
+"kind": "r",
+"name": "Kathris the Haunted (Tier 1 token: The Weight of the World)",
+"what": "tier",
+"zone": 16597
+},
+"280898": {
+"boss": true,
+"kind": "r",
+"name": "Onyxia (Tier 1 token: The Eyes of the Spire)",
+"what": "tier",
+"zone": 2159
+},
+"280899": {
+"boss": true,
+"kind": "r",
+"name": "Ravus and Darlissa (Tier 1 token: Blood Pact)",
+"what": "tier",
+"zone": 16871
+},
+"280900": {
+"boss": true,
+"kind": "r",
+"name": "Tracker Stillwind (Tier 1 token: The Path of Frost)",
+"what": "tier",
+"zone": 16597
+},
+"280901": {
+"boss": true,
+"kind": "r",
+"name": "Sonya Darkhallow (Tier 1 token: A Kingly Tribute)",
+"what": "tier",
+"zone": 16871
+},
+"280902": {
+"boss": true,
+"kind": "r",
+"name": "The Wild King (Tier 1 token: Heart of Flesh, Heart of Stone)",
+"what": "tier",
+"zone": 16597
+},
+"280903": {
+"boss": true,
+"kind": "r",
+"name": "Kathris the Haunted (Tier 1 token: The Weight of the World)",
+"what": "tier",
+"zone": 16597
+},
+"280904": {
+"boss": true,
+"kind": "r",
+"name": "Onyxia (Tier 1 token: The Eyes of the Spire)",
+"what": "tier",
+"zone": 2159
+},
+"280905": {
+"boss": true,
+"kind": "r",
+"name": "Ravus and Darlissa (Tier 1 token: Blood Pact)",
+"what": "tier",
+"zone": 16871
+},
+"280906": {
+"boss": true,
+"kind": "r",
+"name": "Tracker Stillwind (Tier 1 token: The Path of Frost)",
+"what": "tier",
+"zone": 16597
+},
+"280907": {
+"boss": true,
+"kind": "r",
+"name": "Sonya Darkhallow (Tier 1 token: A Kingly Tribute)",
+"what": "tier",
+"zone": 16871
+},
+"280908": {
+"boss": true,
+"kind": "r",
+"name": "The Wild King (Tier 1 token: Heart of Flesh, Heart of Stone)",
+"what": "tier",
+"zone": 16597
+},
+"280909": {
+"boss": true,
+"kind": "r",
+"name": "Kathris the Haunted (Tier 1 token: The Weight of the World)",
+"what": "tier",
+"zone": 16597
+},
+"280910": {
+"boss": true,
+"kind": "r",
+"name": "Onyxia (Tier 1 token: The Eyes of the Spire)",
+"what": "tier",
+"zone": 2159
+},
+"280912": {
+"boss": true,
+"kind": "r",
+"name": "The Wild King (Tier 1 token: Heart of Flesh, Heart of Stone)",
+"what": "tier",
+"zone": 16597
+},
+"280913": {
+"boss": true,
+"kind": "r",
+"name": "Ravus and Darlissa (Tier 1 token: Blood Pact)",
+"what": "tier",
+"zone": 16871
+},
+"280914": {
+"boss": true,
+"kind": "r",
+"name": "Tracker Stillwind (Tier 1 token: The Path of Frost)",
+"what": "tier",
+"zone": 16597
+},
+"280915": {
+"boss": true,
+"kind": "r",
+"name": "Sonya Darkhallow (Tier 1 token: A Kingly Tribute)",
+"what": "tier",
+"zone": 16871
+},
+"280917": {
+"boss": true,
+"kind": "r",
+"name": "Kathris the Haunted (Tier 1 token: The Weight of the World)",
+"what": "tier",
+"zone": 16597
+},
+"280919": {
+"boss": true,
+"kind": "r",
+"name": "The Wild King (Tier 1 token: Heart of Flesh, Heart of Stone)",
+"what": "tier",
+"zone": 16597
+},
+"280920": {
+"boss": true,
+"kind": "r",
+"name": "Ravus and Darlissa (Tier 1 token: Blood Pact)",
+"what": "tier",
+"zone": 16871
+},
+"280921": {
+"boss": true,
+"kind": "r",
+"name": "Tracker Stillwind (Tier 1 token: The Path of Frost)",
+"what": "tier",
+"zone": 16597
+},
+"280922": {
+"boss": true,
+"kind": "r",
+"name": "Sonya Darkhallow (Tier 1 token: A Kingly Tribute)",
+"what": "tier",
+"zone": 16871
+},
+"280923": {
+"boss": true,
+"kind": "r",
+"name": "Kathris the Haunted (Tier 1 token: The Weight of the World)",
+"what": "tier",
+"zone": 16597
+},
+"280925": {
+"boss": true,
+"kind": "r",
+"name": "Ravus and Darlissa (Tier 1 token: Blood Pact)",
+"what": "tier",
+"zone": 16871
+},
+"280926": {
+"boss": true,
+"kind": "r",
+"name": "Tracker Stillwind (Tier 1 token: The Path of Frost)",
+"what": "tier",
+"zone": 16597
+},
+"280927": {
+"boss": true,
+"kind": "r",
+"name": "Sonya Darkhallow (Tier 1 token: A Kingly Tribute)",
+"what": "tier",
+"zone": 16871
+},
+"280928": {
+"boss": true,
+"kind": "r",
+"name": "The Wild King (Tier 1 token: Heart of Flesh, Heart of Stone)",
+"what": "tier",
+"zone": 16597
+},
+"280929": {
+"boss": true,
+"kind": "r",
+"name": "Kathris the Haunted (Tier 1 token: The Weight of the World)",
+"what": "tier",
+"zone": 16597
+},
+"280931": {
+"boss": true,
+"kind": "r",
+"name": "Ravus and Darlissa (Tier 1 token: Blood Pact)",
+"what": "tier",
+"zone": 16871
+},
+"280932": {
+"boss": true,
+"kind": "r",
+"name": "Tracker Stillwind (Tier 1 token: The Path of Frost)",
+"what": "tier",
+"zone": 16597
+},
+"280933": {
+"boss": true,
+"kind": "r",
+"name": "Sonya Darkhallow (Tier 1 token: A Kingly Tribute)",
+"what": "tier",
+"zone": 16871
+},
+"280934": {
+"boss": true,
+"kind": "r",
+"name": "The Wild King (Tier 1 token: Heart of Flesh, Heart of Stone)",
+"what": "tier",
+"zone": 16597
+},
+"280935": {
+"boss": true,
+"kind": "r",
+"name": "Kathris the Haunted (Tier 1 token: The Weight of the World)",
+"what": "tier",
+"zone": 16597
+},
+"280938": {
+"boss": true,
+"kind": "r",
+"name": "Ravus and Darlissa (Tier 1 token: Blood Pact)",
+"what": "tier",
+"zone": 16871
+},
+"280939": {
+"boss": true,
+"kind": "r",
+"name": "Tracker Stillwind (Tier 1 token: The Path of Frost)",
+"what": "tier",
+"zone": 16597
+},
+"280940": {
+"boss": true,
+"kind": "r",
+"name": "Sonya Darkhallow (Tier 1 token: A Kingly Tribute)",
+"what": "tier",
+"zone": 16871
+},
+"280941": {
+"boss": true,
+"kind": "r",
+"name": "The Wild King (Tier 1 token: Heart of Flesh, Heart of Stone)",
+"what": "tier",
+"zone": 16597
+},
+"280942": {
+"boss": true,
+"kind": "r",
+"name": "Kathris the Haunted (Tier 1 token: The Weight of the World)",
+"what": "tier",
+"zone": 16597
+},
+"280944": {
+"boss": true,
+"kind": "r",
+"name": "Kathris the Haunted (Tier 1 token: The Weight of the World)",
+"what": "tier",
+"zone": 16597
+},
+"280945": {
+"boss": true,
+"kind": "r",
+"name": "Tracker Stillwind (Tier 1 token: The Path of Frost)",
+"what": "tier",
+"zone": 16597
+},
+"280947": {
+"boss": true,
+"kind": "r",
+"name": "Sonya Darkhallow (Tier 1 token: A Kingly Tribute)",
+"what": "tier",
+"zone": 16871
+},
+"280949": {
+"boss": true,
+"kind": "r",
+"name": "Ravus and Darlissa (Tier 1 token: Blood Pact)",
+"what": "tier",
+"zone": 16871
+},
+"280950": {
+"boss": true,
+"kind": "r",
+"name": "The Wild King (Tier 1 token: Heart of Flesh, Heart of Stone)",
+"what": "tier",
+"zone": 16597
+},
+"280951": {
+"boss": true,
+"kind": "r",
+"name": "Onyxia (Tier 1 token: The Eyes of the Spire)",
+"what": "tier",
+"zone": 2159
+},
+"280952": {
+"boss": true,
+"kind": "r",
+"name": "Ravus and Darlissa (Tier 1 token: Blood Pact)",
+"what": "tier",
+"zone": 16871
+},
+"280953": {
+"boss": true,
+"kind": "r",
+"name": "Tracker Stillwind (Tier 1 token: The Path of Frost)",
+"what": "tier",
+"zone": 16597
+},
+"280954": {
+"boss": true,
+"kind": "r",
+"name": "Sonya Darkhallow (Tier 1 token: A Kingly Tribute)",
+"what": "tier",
+"zone": 16871
+},
+"280955": {
+"boss": true,
+"kind": "r",
+"name": "The Wild King (Tier 1 token: Heart of Flesh, Heart of Stone)",
+"what": "tier",
+"zone": 16597
+},
+"280956": {
+"boss": true,
+"kind": "r",
+"name": "Kathris the Haunted (Tier 1 token: The Weight of the World)",
+"what": "tier",
+"zone": 16597
+},
+"280957": {
+"boss": true,
+"kind": "r",
+"name": "Onyxia (Tier 1 token: The Eyes of the Spire)",
+"what": "tier",
+"zone": 2159
+},
+"280958": {
+"boss": true,
+"kind": "r",
+"name": "Ravus and Darlissa (Tier 1 token: Blood Pact)",
+"what": "tier",
+"zone": 16871
+},
+"280959": {
+"boss": true,
+"kind": "r",
+"name": "Tracker Stillwind (Tier 1 token: The Path of Frost)",
+"what": "tier",
+"zone": 16597
+},
+"280960": {
+"boss": true,
+"kind": "r",
+"name": "Sonya Darkhallow (Tier 1 token: A Kingly Tribute)",
+"what": "tier",
+"zone": 16871
+},
+"280961": {
+"boss": true,
+"kind": "r",
+"name": "The Wild King (Tier 1 token: Heart of Flesh, Heart of Stone)",
+"what": "tier",
+"zone": 16597
+},
+"280962": {
+"boss": true,
+"kind": "r",
+"name": "Kathris the Haunted (Tier 1 token: The Weight of the World)",
+"what": "tier",
+"zone": 16597
+},
+"280963": {
+"boss": true,
+"kind": "r",
+"name": "Onyxia (Tier 1 token: The Eyes of the Spire)",
+"what": "tier",
+"zone": 2159
+},
+"280965": {
+"boss": true,
+"kind": "r",
+"name": "Ravus and Darlissa (Tier 1 token: Blood Pact)",
+"what": "tier",
+"zone": 16871
+},
+"280967": {
+"boss": true,
+"kind": "r",
+"name": "Tracker Stillwind (Tier 1 token: The Path of Frost)",
+"what": "tier",
+"zone": 16597
+},
+"280971": {
+"boss": true,
+"kind": "r",
+"name": "Sonya Darkhallow (Tier 1 token: A Kingly Tribute)",
+"what": "tier",
+"zone": 16871
+},
+"280974": {
+"boss": true,
+"kind": "r",
+"name": "The Wild King (Tier 1 token: Heart of Flesh, Heart of Stone)",
+"what": "tier",
+"zone": 16597
+},
+"280976": {
+"boss": true,
+"kind": "r",
+"name": "Kathris the Haunted (Tier 1 token: The Weight of the World)",
+"what": "tier",
+"zone": 16597
+},
+"280977": {
+"boss": true,
+"kind": "r",
+"name": "Onyxia (Tier 1 token: The Eyes of the Spire)",
+"what": "tier",
+"zone": 2159
+},
+"280986": {
+"boss": true,
+"kind": "r",
+"name": "Onyxia (Tier 1 token: The Eyes of the Spire)",
+"what": "tier",
+"zone": 2159
+},
+"280987": {
+"boss": true,
+"kind": "r",
+"name": "Kathris the Haunted (Tier 1 token: The Weight of the World)",
+"what": "tier",
+"zone": 16597
+},
+"280988": {
+"boss": true,
+"kind": "r",
+"name": "The Wild King (Tier 1 token: Heart of Flesh, Heart of Stone)",
+"what": "tier",
+"zone": 16597
+},
+"280989": {
+"boss": true,
+"kind": "r",
+"name": "Sonya Darkhallow (Tier 1 token: A Kingly Tribute)",
+"what": "tier",
+"zone": 16871
+},
+"280990": {
+"boss": true,
+"kind": "r",
+"name": "Tracker Stillwind (Tier 1 token: The Path of Frost)",
+"what": "tier",
+"zone": 16597
+},
+"280991": {
+"boss": true,
+"kind": "r",
+"name": "Ravus and Darlissa (Tier 1 token: Blood Pact)",
+"what": "tier",
+"zone": 16871
+},
+"280992": {
+"boss": true,
+"kind": "r",
+"name": "Onyxia (Tier 1 token: The Eyes of the Spire)",
+"what": "tier",
+"zone": 2159
+},
+"280993": {
+"boss": true,
+"kind": "r",
+"name": "Kathris the Haunted (Tier 1 token: The Weight of the World)",
+"what": "tier",
+"zone": 16597
+},
+"280994": {
+"boss": true,
+"kind": "r",
+"name": "The Wild King (Tier 1 token: Heart of Flesh, Heart of Stone)",
+"what": "tier",
+"zone": 16597
+},
+"280995": {
+"boss": true,
+"kind": "r",
+"name": "Sonya Darkhallow (Tier 1 token: A Kingly Tribute)",
+"what": "tier",
+"zone": 16871
+},
+"280996": {
+"boss": true,
+"kind": "r",
+"name": "Tracker Stillwind (Tier 1 token: The Path of Frost)",
+"what": "tier",
+"zone": 16597
+},
+"280997": {
+"boss": true,
+"kind": "r",
+"name": "Ravus and Darlissa (Tier 1 token: Blood Pact)",
+"what": "tier",
+"zone": 16871
+},
+"280998": {
+"boss": true,
+"kind": "r",
+"name": "Onyxia (Tier 1 token: The Eyes of the Spire)",
+"what": "tier",
+"zone": 2159
+},
+"280999": {
+"boss": true,
+"kind": "r",
+"name": "Kathris the Haunted (Tier 1 token: The Weight of the World)",
+"what": "tier",
+"zone": 16597
+},
+"281000": {
+"boss": true,
+"kind": "r",
+"name": "The Wild King (Tier 1 token: Heart of Flesh, Heart of Stone)",
+"what": "tier",
+"zone": 16597
+},
+"281001": {
+"boss": true,
+"kind": "r",
+"name": "Sonya Darkhallow (Tier 1 token: A Kingly Tribute)",
+"what": "tier",
+"zone": 16871
+},
+"281002": {
+"boss": true,
+"kind": "r",
+"name": "Tracker Stillwind (Tier 1 token: The Path of Frost)",
+"what": "tier",
+"zone": 16597
+},
+"281003": {
+"boss": true,
+"kind": "r",
+"name": "Ravus and Darlissa (Tier 1 token: Blood Pact)",
+"what": "tier",
+"zone": 16871
+}
+}
+}
