@@ -1,0 +1,396 @@
+{
+ "about": [
+  "Loadout Lab Forever's DPS number is a formula, not a played-out fight: each ability is used as often as its cooldown and what pays for it allow, the best for its time first, against ONE enemy, at every crit's and proc's own rate. It is made to rank gear. This page keeps track of where that number differs from what the top kills of Forever's public logs show and from what other sims model, so the gaps are known and closed in order of size.",
+  "",
+  "How it is kept: the list of gaps is `tools/gaps.json`, changed in the same round that changes the model. The measured rows come from a saved report of a real character (`/ll diag` on a damage tab with a raid boss as the target, `/reload`, then `python tools/gen_gaps.py measure <saved file>`): the set's number against the best logged kill, and casts a minute spell by spell, ours beside the logs'. A row names a spec and a level, never a character.",
+  "",
+  "Read a logged number for what it is: a raid kill, fully buffed, with consumables and the raid's debuffs on the boss, often with more than one enemy in reach, and a lucky one. A gap's size is the share of the logged damage it stands for, where the logs tell it."
+ ],
+ "sims": [
+  {
+   "name": "Forever's public logs (forever.warcraftlogs.com)",
+   "what": "Real kills: the 100 best of every raid boss by spec, and ten of them a boss read spell by spell",
+   "compared": "Best / 10th / 100th kill on the target's row in game; casts a minute and share of the damage per spell in `/ll model` and in the measured rows below",
+   "checked": "2026-12-27 (20 damage specs, about 1,190 kills)"
+  },
+  {
+   "name": "WoWSims Forever (github.com/wowsims/forever)",
+   "what": "A played-out simulation, thousands of fights, every spell from the game's own tables; the engine behind every public Forever sim",
+   "compared": "Its measured rules are the reference for ours (attack table, resistance, regeneration, pets, ranks): nine of them applied 2026-12-24, Banes 2026-12-27. Numbers are not compared: it has no reading of a character as the game shows it",
+   "checked": "2026-12-27"
+  },
+  {
+   "name": "Summary sites (talentsforever.com, forevermeta.gg, kami-labs.fr)",
+   "what": "Median DPS / HPS per spec and boss, taken from the same logs",
+   "compared": "Only a range check of a spec's total; nothing about rotations, buffs or gear",
+   "checked": "2026-12-26"
+  }
+ ],
+ "all": [
+  {
+   "gap": "One enemy only: nothing lands on a second enemy (Cleave, Whirlwind, Hellfire, Hurricane, Arcane Explosion, Volley, Multi-Shot's other targets, Chain Lightning's jumps)",
+   "evidence": "Hellfire 9-16% of a warlock's logged damage; Hurricane 17% (Balance); Arcane Explosion 18% (Arcane); Cleave 5% (Fury)",
+   "size": "5-18% on fights with adds",
+   "status": "open"
+  },
+  {
+   "gap": "Debuffs on the boss that are no ticks under Natural buffs: Gift of Arthas, Judgement of the Crusader, Shadow Weaving, Shadow Vulnerability (Improved Shadow Bolt), Hemorrhage, Winter's Chill, Fire Vulnerability (Improved Scorch)",
+   "evidence": "On the boss in 65-97% of the kills (the first five); bold in every spec's kit block below",
+   "status": "open"
+  },
+  {
+   "gap": "Explosives (Goblin Sapper Charge, Dense Dynamite) are not in the number",
+   "evidence": "Sappers in 41% of the kills",
+   "size": "0.3-1.4%",
+   "status": "open"
+  },
+  {
+   "gap": "The number is the average fight; a best logged kill is a lucky one",
+   "evidence": "Swing crits of the ten best kills of one boss ran from 26% to 42%",
+   "status": "built",
+   "since": "2026-12-27 (the row sets your luckiest fight against the best kill)"
+  },
+  {
+   "gap": "Half of the number is paced by mana; the top kills are not mana-bound (potions, runes, Judgement of Wisdom)",
+   "evidence": "Enhancement bench 2026-12-27: 1,009 with mana free against 1,020-1,170 logged",
+   "status": "built",
+   "since": "2026-12-27 (Judgement of Wisdom, Dark and Demonic Runes)"
+  },
+  {
+   "gap": "Hunter's Mark on the boss",
+   "evidence": "90% of the kills",
+   "status": "built",
+   "since": "2026-12-27"
+  },
+  {
+   "gap": "Windfury Totem's extra attacks for a melee without Windfury Weapon",
+   "evidence": "6-16% of the logged damage of every melee spec",
+   "status": "built",
+   "since": "2026-12-26"
+  },
+  {
+   "gap": "Chance-on-hit procs of weapons and trinkets",
+   "evidence": "WoWSims' proc rates; Crusader on every warrior's weapon",
+   "status": "built",
+   "since": "2026-12-26"
+  },
+  {
+   "gap": "Movement, target swaps, time away from the boss",
+   "evidence": "A logged kill has them; a formula for one enemy does not",
+   "status": "wont"
+  },
+  {
+   "gap": "Consumables, weapon oils and stones, raid buffs and enchants of the top kills",
+   "evidence": "Every one the kit blocks below list is in the addon's lists (checked by tools/gen_gaps.py at each build)",
+   "status": "built",
+   "since": "2026-12-27 (Juju Power / Might, Dark and Demonic Runes added that day)"
+  }
+ ],
+ "specs": {
+  "DRUID/Balance": [
+   {
+    "gap": "Hurricane on several enemies",
+    "evidence": "17% of the logged damage at 1 cast a minute",
+    "size": "17%",
+    "status": "open"
+   },
+   {
+    "gap": "Whether Starfire / Wrath / Moonfire / Insect Swarm come out at the logs' pace",
+    "evidence": "No saved report of a Balance druid yet",
+    "status": "unchecked"
+   }
+  ],
+  "DRUID/Feral": [
+   {
+    "gap": "Powershifting for energy, Tiger's Fury",
+    "evidence": "Shifting 6.5 times a minute in the logs; our cat casts about half the logs' rate",
+    "status": "open"
+   },
+   {
+    "gap": "Combo points, finishers and bleeds",
+    "evidence": "Shred 15.6 / Rake 6.1 / Rip 3.9 / Ferocious Bite 1.9 a minute",
+    "status": "built",
+    "since": "2026-12-27"
+   }
+  ],
+  "HUNTER/BeastMastery": [
+   {
+    "gap": "Summon Hawk",
+    "evidence": "10% of the logged damage at 5.9 casts a minute",
+    "size": "10%",
+    "status": "unchecked"
+   },
+   {
+    "gap": "The pet's swings and abilities",
+    "evidence": "Pet 23% of the logged damage",
+    "status": "built",
+    "since": "2026-12-23"
+   }
+  ],
+  "HUNTER/Marksmanship": [
+   {
+    "gap": "Sniper Shot, and Volley on several enemies",
+    "evidence": "6.9% and 6.5% of the logged damage",
+    "status": "unchecked"
+   }
+  ],
+  "HUNTER/Survival": [
+   {
+    "gap": "Traps (Explosive, Immolation)",
+    "evidence": "7.1% and 3% of the logged damage",
+    "size": "10%",
+    "status": "unchecked"
+   },
+   {
+    "gap": "In and out: Raptor Strike weaving, Mongoose Bite by dodge chance",
+    "evidence": "Raptor Strike 7.4 a minute, Mongoose Bite 5.2: far more Mongoose Bite than a dodge chance gives",
+    "status": "open"
+   }
+  ],
+  "MAGE/Arcane": [
+   {
+    "gap": "Arcane Explosion on several enemies; Arcane Wrath",
+    "evidence": "18.2% and 14.9% of the logged damage",
+    "status": "unchecked"
+   },
+   {
+    "gap": "The Arcane tab casts arcane spells only; the logs' Arcane mages cast Fire Blast and Pyroblast too",
+    "evidence": "Fire Blast 13.3%, Pyroblast 12.3%",
+    "size": "26%",
+    "status": "open"
+   }
+  ],
+  "MAGE/Fire": [
+   {
+    "gap": "Ignite",
+    "evidence": "10.4% of the logged damage",
+    "size": "10%",
+    "status": "unchecked"
+   },
+   {
+    "gap": "The Fire tab casts fire spells only; the logs' Fire mages cast Arcane Explosion, Missiles and Blast too",
+    "evidence": "6.8%, 4% and 3%",
+    "size": "14%",
+    "status": "open"
+   }
+  ],
+  "MAGE/Frost": [
+   {
+    "gap": "Cone of Cold and Ice Lance beside Frostbolt",
+    "evidence": "16.5% and 8.5% of the logged damage",
+    "status": "unchecked"
+   }
+  ],
+  "PALADIN/Retribution": [
+   {
+    "gap": "Seals and judgements (Seal of Command, Judgement of Command, Seal of Righteousness)",
+    "evidence": "20.4%, 8.2% and 6.3% of the logged damage",
+    "size": "35%",
+    "status": "unchecked"
+   },
+   {
+    "gap": "Consecration, Holy Strike, Hammer of Wrath below 20% health",
+    "evidence": "12.5%, 8.8% and 3.4%",
+    "status": "unchecked"
+   }
+  ],
+  "PRIEST/Shadow": [
+   {
+    "gap": "Whether Mind Flay / Shadow Word: Pain / Mind Blast / Devouring Plague / Shadow Word: Death come out at the logs' pace",
+    "evidence": "No saved report of a shadow priest yet",
+    "status": "unchecked"
+   }
+  ],
+  "ROGUE/Assassination": [
+   {
+    "gap": "Poisons",
+    "evidence": "Deadly Poison 8.8% and Instant Poison 7.7% of the logged damage",
+    "size": "16%",
+    "status": "open"
+   },
+   {
+    "gap": "Vanish to open from stealth again",
+    "evidence": "Model's own note",
+    "status": "open"
+   },
+   {
+    "gap": "Combo points, finishers, the opener from stealth",
+    "evidence": "Mutilate 14.3 / Eviscerate 9.9 a minute; Garrote opens",
+    "status": "built",
+    "since": "2026-12-27"
+   }
+  ],
+  "ROGUE/Combat": [
+   {
+    "gap": "Poisons",
+    "evidence": "Deadly Poison 8.4% and Instant Poison 5.4% of the logged damage",
+    "size": "14%",
+    "status": "open"
+   },
+   {
+    "gap": "Combo points and finishers",
+    "evidence": "Sinister Strike 20 / Eviscerate 3.6 a minute",
+    "status": "built",
+    "since": "2026-12-27"
+   }
+  ],
+  "ROGUE/Subtlety": [
+   {
+    "gap": "Death Mark",
+    "evidence": "25.1% of the logged damage at 5.3 casts a minute",
+    "size": "25%",
+    "status": "unchecked"
+   },
+   {
+    "gap": "Poisons",
+    "evidence": "Deadly Poison 5.2% of the logged damage",
+    "size": "5%",
+    "status": "open"
+   },
+   {
+    "gap": "Openers from stealth, Premeditation, bleeds",
+    "evidence": "Garrote 8.8%, Rupture 9.8%",
+    "status": "built",
+    "since": "2026-12-27"
+   }
+  ],
+  "SHAMAN/Elemental": [
+   {
+    "gap": "Lightning Overload: a second bolt at half damage on about 3 casts in 10",
+    "evidence": "7.2% (Lightning Bolt) + 1.9% (Chain Lightning) of the logged damage",
+    "size": "9%",
+    "status": "open"
+   },
+   {
+    "gap": "Lightning Mastery / Clearcasting",
+    "evidence": "On every logged elemental shaman, about 14% of the time",
+    "status": "unchecked"
+   },
+   {
+    "gap": "Magma Totem and Fire Nova on one enemy",
+    "evidence": "7.7% and 7.1% of the logged damage",
+    "status": "built",
+    "since": "2026-12-26"
+   }
+  ],
+  "SHAMAN/Enhancement": [
+   {
+    "gap": "A Maelstrom stack won while the stacks are full is lost",
+    "evidence": "Model's own note",
+    "status": "open"
+   },
+   {
+    "gap": "Maelstrom Weapon's Lightning Bolt, Stormstrike's charge on nature damage",
+    "evidence": "Lightning Bolt 11.8% of the logged damage at 4.5 casts a minute",
+    "status": "built",
+    "since": "2026-12-26"
+   },
+   {
+    "gap": "Magma Totem, Fire Nova, Windfury Totem",
+    "evidence": "9%, 12.1% and 6.2% of the logged damage",
+    "status": "built",
+    "since": "2026-12-26"
+   }
+  ],
+  "WARLOCK/Affliction": [
+   {
+    "gap": "Shadow Trance: Shadow Bolt only when it is free and instant",
+    "evidence": "Shadow Bolt 5.7% at 2.3 casts a minute; Shadow Trance up 11% of the time",
+    "size": "6%",
+    "status": "open"
+   },
+   {
+    "gap": "Wrack as the filler, with the DoTs kept up",
+    "evidence": "Wrack 25.5% at 8.4 casts a minute; Bane of Agony 24.6%, Corruption 21.3%, Siphon Life 6.3%",
+    "status": "unchecked"
+   },
+   {
+    "gap": "One Bane on the enemy at a time",
+    "evidence": "WoWSims Forever, sim/warlock/warlock.go",
+    "status": "built",
+    "since": "2026-12-27"
+   }
+  ],
+  "WARLOCK/Demonology": [
+   {
+    "gap": "Decimation: Soul Fire made quick",
+    "evidence": "Soul Fire 3.6% of the logged damage at 1.5 casts a minute",
+    "size": "4%",
+    "status": "open"
+   },
+   {
+    "gap": "Demonic Pact / Demonic Knowledge / Demonic Brand",
+    "evidence": "On every logged demonology warlock",
+    "status": "unchecked"
+   },
+   {
+    "gap": "The demon's swings and abilities",
+    "evidence": "Pet and Succubus about 15% of the logged damage",
+    "status": "built",
+    "since": "2026-12-23"
+   }
+  ],
+  "WARLOCK/Destruction": [
+   {
+    "gap": "Incinerate / Immolate / Conflagrate / Shadowburn at the logs' pace",
+    "evidence": "34.6% (10.8 a minute), 13.7%, 11.2% (4.7), 6% (3.5)",
+    "status": "unchecked"
+   },
+   {
+    "gap": "Bane of Doom's own share of spell power (ours: a long damage-over-time spell's)",
+    "evidence": "The game's tables, unread",
+    "status": "unchecked"
+   },
+   {
+    "gap": "The Destruction tab cast no Bane",
+    "evidence": "Bane of Doom in 86% of the logged kills (7.3% of the damage), Bane of Agony in 58%",
+    "size": "7%",
+    "status": "built",
+    "since": "2026-12-27"
+   }
+  ],
+  "WARRIOR/Arms": [
+   {
+    "gap": "Execute phase: the last fifth of a fight",
+    "evidence": "Execute 8.4% of the logged damage",
+    "size": "8%",
+    "status": "open"
+   },
+   {
+    "gap": "Deep Wound",
+    "evidence": "4.1% of the logged damage",
+    "size": "4%",
+    "status": "unchecked"
+   },
+   {
+    "gap": "Overpower (after a dodge), Slam, Spearing Strike",
+    "evidence": "7.3%, 5.1% and 3.3% of the logged damage",
+    "status": "unchecked"
+   },
+   {
+    "gap": "Heroic Strike as a rage dump on the next swing",
+    "evidence": "9.1% at 6.1 casts a minute",
+    "status": "unchecked"
+   }
+  ],
+  "WARRIOR/Fury": [
+   {
+    "gap": "Execute phase: the last fifth of a fight",
+    "evidence": "Execute 11.4% of the logged damage",
+    "size": "11%",
+    "status": "open"
+   },
+   {
+    "gap": "Deep Wound",
+    "evidence": "4.2% of the logged damage",
+    "size": "4%",
+    "status": "unchecked"
+   },
+   {
+    "gap": "Heroic Strike as a rage dump on the next swing; Flurry's uptime",
+    "evidence": "Heroic Strike 13.4% at 12.1 casts a minute; Flurry up 87% of the time",
+    "status": "unchecked"
+   }
+  ]
+ }
+}

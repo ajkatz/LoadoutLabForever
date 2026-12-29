@@ -149,6 +149,17 @@ CLOSED_ITEMS = {
 }
 
 
+# ---- THROUGH A RAID (the user, 2026-12-28: "when i exclude raid gear im seeing the ony head ring reward: this
+# is a quest reward but the drop comes from raid. i want that nuance recorded"). A piece that is not a raid's
+# own loot - a quest's reward, a crafted piece - and still cannot be had without one: the list's `through`
+# table, [the raid's zone] = its pieces. Two ways into it: the row's own place is a raid (the Forging of
+# Quel'Serrar is filed under Onyxia's Lair), and THROUGH_ITEMS, kept by hand, for rows that name no place.
+ONYXIA = 2159
+THROUGH_ITEMS = {
+    18403: ONYXIA, 18404: ONYXIA, 18406: ONYXIA,  # Victory for the Horde / the Alliance: the Head of Onyxia
+}
+
+
 def behind(row):
     """The closed raid a piece waits for when its row does not say so; None for any other."""
     if row["id"] in CLOSED_ITEMS:
@@ -253,6 +264,36 @@ def load_extra():
     with open(EXTRA, encoding="utf-8") as fh:
         return {int(item): (found["kind"], found["name"], found["zone"], bool(found["boss"]))
                 for item, found in json.load(fh)["items"].items()}
+
+
+# A raid boss's chest: Wowhead names the chest (an object, with no place), the Dungeon Journal addon lists the
+# same pieces under the boss - both are said: "Sonya Darkhallow (Cache of the Warden)". Read 2026-12-27.
+CHESTS = {"Cache of the Warden": "Sonya Darkhallow", "Del'lynar's Effects": "Del'lynar Songwood",
+          "Dreambound Cache": "Nythus the Dreambound",
+          # ... and a fight that is not named after who drops the loot: Wowhead names the one it is looted from,
+          # the raid's list (and the target menu) the fight. Told by the pieces the two addons had under the
+          # fight and Wowhead now has under the name: 10 of 10, 5 of 6, 4 of 4.
+          "Valdrus Blackthorne": "The Wild King", "Mave Whisperwind": "Council of Thorns", "Lady Starsong": "Council of Thorns"}
+
+
+def with_place(found, known):
+    """A row whose source Wowhead names WITHOUT what tools/extra_sources.json knows of it, read 2026-12-27:
+    a chest with no place ("Dreambound Cache", no zone: it was a named drop of nowhere), a raid with no
+    boss, a Tier 1 piece as its class quest alone (the token is a raid boss's). Where the two addons had the
+    piece in a raid, it stays that raid's: the place, and the name where Wowhead has none - or, for a quest,
+    the addons' "boss (Tier 1 token: quest)". Wowhead's own boss or chest, where it names one in a raid or a
+    dungeon, is kept."""
+    kind, name, zone, boss = found
+    known_kind, known_name, known_zone, known_boss = known
+    if known_kind != "r" or not known_zone:
+        return found
+    if kind == "q":
+        return known
+    if kind in ("m", "w") and not zone:
+        return ("r", name or known_name, known_zone, boss or (not name and known_boss))
+    if kind == "r" and zone == known_zone and not name:
+        return (kind, known_name, zone, known_boss)
+    return found
 
 
 def load_inside():
@@ -444,21 +485,26 @@ def main():
     inside = load_inside()
     game_levels, taken_out, game_build = load_game()
     filled, levelled = Counter(), 0
+    kept_place = Counter()
     placed = Counter()
     hidden = Counter()
     rows = {}
     pages = sorted(glob.glob(os.path.join(PAGES, "armor_*.json")) + glob.glob(os.path.join(PAGES, "weapons_*.json")))
     page_zones = {}
+    # the page read LAST has the say on a row (a range read again after a game update, while the page
+    # it was once cut out of still holds the old rows): by the time each was read, not by its name
+    loaded = []
     for path in pages:
         with open(path, encoding="utf-8") as fh:
-            page = json.load(fh)
+            loaded.append(json.load(fh))
+    for page in sorted(loaded, key=lambda each: each.get("at") or ""):
         for row in page["rows"]:
             rows[row["id"]] = row
         for zone, name in (page.get("zones") or {}).items():
             page_zones[int(zone)] = name
 
     names, name_at = [], {}
-    waits = {}
+    waits, through = {}, {}
     used_zones = {}
     slots = {}
     left = Counter()
@@ -504,10 +550,16 @@ def main():
         if not found and item in extra:
             found = extra[item]
             filled[found[0]] += 1
+        elif found and item in extra and not fought:
+            found = with_place(found, extra[item])
+            if found[2] == extra[item][2] and found[0] == extra[item][0]:
+                kept_place[found[0]] += 1
         if not found:
             left["no source"] += 1
             continue
         kind, name, zone, boss = found
+        if name in CHESTS and kind in ("r", "m", "w"):
+            name, boss = "%s (%s)" % (CHESTS[name], name), True
         # a source that names no place, and the instance it is found in: the place - and so its door - is the
         # instance's (the user, 2026-12-23: a level 16 was offered the Hakkari Shroud, out of an urn in the
         # Sunken Temple). A quest stays a quest; a drop is the dungeon's or the raid's.
@@ -556,6 +608,10 @@ def main():
         raid = behind(row)
         if raid:
             waits.setdefault(raid, []).append(item)
+        by_raid = THROUGH_ITEMS.get(item) or (kind != "r" and zone and (zone in INSIDE_RAIDS or zones.get(zone, ("", ""))[1] == "r") and zone)
+        if by_raid and not raid:
+            through.setdefault(by_raid, []).append(item)
+            used_zones.setdefault(by_raid, zones.get(by_raid, (page_zones.get(by_raid, ""), ""))[0])
         kinds[kind] += 1
 
     # a hunter's ammunition and quivers: tools/ammo.json's rows, in the same shape
@@ -609,6 +665,11 @@ def main():
     for raid in sorted(waits):
         out.append("        [%d] = %s," % (raid, quoted(",".join(str(item) for item in waits[raid]))))
     out.append("    },")
+    out.append("    -- [a raid's zone] = the pieces that are not its loot and still need it (a quest that takes a raid drop)")
+    out.append("    through = {")
+    for raid in sorted(through):
+        out.append("        [%d] = %s," % (raid, quoted(",".join(str(item) for item in sorted(through[raid])))))
+    out.append("    },")
     out.append("    -- Random enchantments (\"of the Eagle\"): [a piece's tree] = the bonus ids it can roll; in game a")
     out.append("    -- suffix is that id on the item's link, and the game says what the piece then gives.")
     out.append("    trees = {")
@@ -643,7 +704,9 @@ def main():
     print("left out", dict(left))
     print("source from extra_sources.json", dict(filled), "- item level from the game, build", game_build, ":", levelled)
     print("placed inside an instance by tools/inside.json", dict(placed))
+    print("a raid's by tools/extra_sources.json though Wowhead names a source", dict(kept_place))
     print("behind a closed raid", {raid: len(items) for raid, items in waits.items()})
+    print("through a raid, not its loot", {raid: len(items) for raid, items in through.items()})
     print("a class's own by its quest or its set's twin:", sum(hidden.values()), dict(hidden), "- sets", len(set_classes))
     print("names", len(names), "zones", len(used_zones), "unnamed zones", sorted(z for z, n in used_zones.items() if not n)[:40])
     print("bytes", os.path.getsize(OUT))

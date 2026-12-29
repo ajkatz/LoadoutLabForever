@@ -13,7 +13,7 @@ Mock.realPrint = print
 Mock.errors, Mock.violations, Mock.printed, Mock.blocked = {}, {}, {}, {}
 
 local ADDON = "LoadoutLabForever"
-local FILES = { "Core", "Talents", "Rates", "Items", "Worth", "Model", "Spells", "Pet", "Pool", "Place", "Search", "Loadout", "Equip", "Window", "Upgrades", "Consumes", "WorldBuffs", "Enchants", "UpgradeList", "Feedback", "Diagnostics" }
+local FILES = { "Core", "Job", "Talents", "Rates", "Items", "Worth", "Model", "Spells", "Built", "Pet", "Pool", "Place", "Search", "Loadout", "Equip", "Window", "Upgrades", "Consumes", "WorldBuffs", "Enchants", "Prices", "Spend", "UpgradeList", "Rotation", "Logs", "Feedback", "Diagnostics" }
 
 local state, frames, registered
 
@@ -79,8 +79,8 @@ function Methods:SetEnabled(on) self.enabled = on and true or false end
 function Methods:IsEnabled() return self.enabled ~= false end
 function Methods:SetPoint(point, _, _, x, y) self.point = { point, x, y } end
 function Methods:GetPoint() return (self.point or {})[1] or "CENTER", nil, nil, (self.point or {})[2] or 0, (self.point or {})[3] or 0 end
-function Methods:Click()
-    if self.enabled ~= false and self.scripts.OnClick then self.scripts.OnClick(self, "LeftButton") end
+function Methods:Click(button)
+    if self.enabled ~= false and self.scripts.OnClick then self.scripts.OnClick(self, button or "LeftButton") end
 end
 function Methods:CreateFontString() return Mock.newFrame("FontString") end
 function Methods:CreateTexture() return Mock.newFrame("Texture") end
@@ -514,6 +514,18 @@ local function installGlobals()
                 return spell
             end
         end
+        -- spells the client knows by their id that the spellbook does not list (a spell's lower ranks)
+        for _, spell in ipairs(state.rankSpells or {}) do
+            if spell.id == id then
+                return spell
+            end
+        end
+        -- spells of ANOTHER class the client knows by their id (a built character: Built.lua)
+        for _, spell in ipairs(state.idSpells or {}) do
+            if spell.id == id then
+                return spell
+            end
+        end
     end
     -- the buffs on you (state.auras = { "Well Fed", ... })
     G.C_UnitAuras = {
@@ -547,6 +559,10 @@ local function installGlobals()
         end,
         GetSpellPowerCost = function(id)
             local spell = spellOf(id)
+            if state.costsUntold then
+                -- a free-cast state (a battleground's Preparation, say): the client says every spell costs nothing
+                return spell and { { type = spell.powerType or 0, cost = 0 } } or {}
+            end
             return spell and spell.cost and { { type = spell.powerType or 0, cost = spell.cost } } or {}
         end,
     }
@@ -671,6 +687,9 @@ local function installGlobals()
             for _, spell in ipairs(state.pet and state.pet.spells or {}) do
                 every[#every + 1] = spell
             end
+            for _, spell in ipairs(state.idSpells or {}) do
+                every[#every + 1] = spell
+            end
             for _, spell in ipairs(every) do
                 if spell.id == id then
                     local lines = { { leftText = spell.name } }
@@ -775,7 +794,25 @@ local function installGlobals()
     -- talents
     local function configOf(node) return math.floor(node / 100) end
     G.C_ClassTalents = { GetActiveConfigID = function() return state.activeConfig end }
+    -- state.tree (where a test sets one): a whole tree, bought or not - { nodes = { { id, max, group, texts =
+    -- { rank 1, rank 2, ... }, spell = { id, name, passive } }, ... }, bought = { [config] = { [node] = rank } } }
+    local function treeNode(id)
+        for _, node in ipairs(state.tree and state.tree.nodes or {}) do
+            if node.id == id then
+                return node
+            end
+        end
+    end
+    G.IsPassiveSpell = function(spell)
+        for _, node in ipairs(state.tree and state.tree.nodes or {}) do
+            if node.spell and node.spell.id == spell then
+                return node.spell.passive and true or false
+            end
+        end
+        return nil
+    end
     G.C_SpecializationInfo = {
+        GetSpecializationInfo = function() return state.specID end,
         GetActiveSpecGroup = function() return state.activeSpec end,
         GetCombatConfigIDForSpecGroup = function(group) return state.specConfigs[group] end,
     }
@@ -785,9 +822,27 @@ local function installGlobals()
         return count
     end
     G.C_Traits = {
-        GetConfigInfo = function(config) return state.talents[config] and { treeIDs = { 10 } } or nil end,
+        GetConfigInfo = function(config)
+            if state.tree then
+                return state.tree.bought[config] and { treeIDs = { 10 } } or nil
+            end
+            return state.talents[config] and { treeIDs = { 10 } } or nil
+        end,
+        GetEntryInfo = function(_, entry)
+            return treeNode(entry - 9000) and { definitionID = entry + 1000 } or nil
+        end,
+        GetDefinitionInfo = function(definition)
+            local node = treeNode(definition - 10000)
+            return node and { spellID = node.spell and node.spell.id or nil } or nil
+        end,
         GetTreeNodes = function()
             local nodes = {}
+            if state.tree then
+                for _, node in ipairs(state.tree.nodes) do
+                    nodes[#nodes + 1] = node.id
+                end
+                return nodes
+            end
             for config, list in pairs(state.talents) do
                 for index = 1, #list do
                     nodes[#nodes + 1] = config * 100 + index
@@ -797,9 +852,18 @@ local function installGlobals()
             return nodes
         end,
         GetNodeInfo = function(config, node)
+            if state.tree then
+                local held = treeNode(node)
+                return held and { ranksPurchased = (state.tree.bought[config] or {})[node] or 0, maxRanks = held.max, entryIDs = { node + 9000 },
+                    activeEntry = { entryID = node + 9000 }, groupIDs = { held.group }, type = 0 } or nil
+            end
             return { ranksPurchased = configOf(node) == config and 1 or 0, activeEntry = { entryID = node } }
         end,
-        GetTraitDescription = function(entry)
+        GetTraitDescription = function(entry, rank)
+            if state.tree then
+                local held = treeNode(entry - 9000)
+                return held and held.texts[rank or 1] or nil
+            end
             local list = state.talents[configOf(entry)]
             return list and list[entry % 100] or nil
         end,
@@ -808,6 +872,13 @@ local function installGlobals()
         end,
         GetGroupCurrencyInfo = function(config)
             local points = state.specPoints[config] or { 0, 0, 0 }
+            if state.tree then
+                points = { 0, 0, 0 }
+                for node, rank in pairs(state.tree.bought[config] or {}) do
+                    local held = treeNode(node)
+                    points[held.group] = points[held.group] + rank
+                end
+            end
             local out = {}
             for id = 1, 3 do
                 out[id] = { traitNodeGroupID = id, currencyInfos = { { spent = points[id] } } }
@@ -855,7 +926,31 @@ function Mock.install(options)
     for key, value in pairs(math) do
         if key ~= "tointeger" and key ~= "type" then mathLib[key] = value end
     end
-    local env = setmetatable({ table = tableLib, math = mathLib, unpack = table.unpack, utf8 = false }, { __index = _G, __newindex = _G })
+    -- THE GAME'S LUA IS 5.1: a coroutine cannot stop inside pcall, xpcall, table.sort's comparison or
+    -- string.gsub's function ("attempt to yield across metamethod/C-call boundary"). This Lua can - so each
+    -- of them counts how deep the coroutine that called it stands in one, and a job that stops there
+    -- (Job.Breathe -> Job.onYield) is a violation: the scenario fails.
+    local depth = setmetatable({}, { __mode = "k" })
+    local function tracked(fn)
+        return function(...)
+            local co = coroutine.running()
+            depth[co] = (depth[co] or 0) + 1
+            local results = table.pack(fn(...))
+            depth[co] = depth[co] - 1
+            return table.unpack(results, 1, results.n)
+        end
+    end
+    tableLib.sort = tracked(table.sort)
+    local stringLib = {}
+    for key, value in pairs(string) do
+        stringLib[key] = value
+    end
+    stringLib.gsub = tracked(string.gsub)
+    Mock.depth = function()
+        return depth[coroutine.running()] or 0
+    end
+    local env = setmetatable({ table = tableLib, math = mathLib, string = stringLib, unpack = table.unpack, utf8 = false,
+        pcall = tracked(pcall), xpcall = tracked(xpcall) }, { __index = _G, __newindex = _G })
     for _, file in ipairs(FILES) do
         local chunk, err = loadfile(file .. ".lua", "t", env)
         if not chunk then
@@ -864,6 +959,11 @@ function Mock.install(options)
         chunk(ADDON, ns)
     end
     Mock.ns = ns
+    ns.Job.onYield = function(job)
+        if Mock.depth() > 0 then
+            Mock.violations[#Mock.violations + 1] = "the job '" .. tostring(job.name) .. "' stopped inside a pcall, a sort or a gsub: the game's Lua 5.1 cannot"
+        end
+    end
     return ns, state
 end
 

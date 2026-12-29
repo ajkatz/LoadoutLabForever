@@ -22,12 +22,17 @@
 --     off hand costs 19% more (DUAL_WIELD_HIT_PENALTY);
 --   * its armor stops armor / (armor + 400 + 85 x your level) of physical damage, 75% at most (Classic's
 --     rule; in the game the client's own C_PaperDollInfo.GetArmorEffectiveness is asked instead);
---   * its resistance to a school, less your spell penetration, stops on average resistance x 0.75 /
---     (5 x your level) of a spell of that school, 75% at most - the rule of the client's own spell
---     penetration tooltip (PaperDollFrame_SetSpellPenetration). Every level it is above you adds 8 that
---     no penetration removes (Classic's rule);
+--   * its resistance R to a school, less your Spell Piercing, stops on average R / (R + 8 x your level
+--     + 19) of a spell of that school, 75% at most; its level adds nothing; and piercing PAST its
+--     resistance adds damage by the same rule (1% or more of it: less adds nothing). Holy meets no
+--     resistance and takes no piercing. FOREVER'S OWN RULE, as the open-source WoWSims Forever engine
+--     fitted it to combat logs (its evidence notes EV-0091 and EV-0142) - not Classic's;
 --   * Classic's rules for the rest, NOT measured on Forever: 5 / 5.5 / 6 / 6.5% of swings dodged, 10 / 20
---     / 30 / 40% glance for 95 / 95 / 85 / 70%, a spell's crit x1.5, a weapon's x2.
+--     / 30 / 40% glance for 95 / 95 / 85 / 65% (a boss's glance: 55 to 75%), a spell's crit x1.5, a
+--     weapon's x2, and a swing's or a shot's crit 1 / 2 / 3% less against a target 1 / 2 / 3 levels
+--     above - with 1.8% more off against a boss, taken from the crit that gear, talents and buffs give
+--     (WoWSims' EV-0090, counted on Classic Era logs; here taken in full, which holds for anyone with
+--     1.8% of such crit).
 -- A state without a target of its own stands against Model.TARGET: the boss, with 30% stopped by armor
 -- and no resistance.
 --
@@ -35,7 +40,8 @@
 -- of three ways to trade stamina against damage he chose "Damage before you die"): a player is your
 -- level and takes no glancing blows, and a set is measured by what you do BEFORE YOU DIE - your damage
 -- (or healing) a second times your effective health, Model.Measure. So 1% more effective health is
--- worth 1% more damage; with "survival first" health counts double (the measure is damage x health^2).
+-- worth 1% more damage. That full measure is "survival first" since 2026-12-25; the plain "A player"
+-- counts health half as much (damage x health^0.5: Loadout.TARGETS says why).
 -- Effective health = health / (1 - what your armor stops of the half of the damage that is physical):
 -- Model.Ehp. Half is a guess: a fight marked physical or magic (target.physical: 1 or 0) is all or none.
 -- Dodge, parry, block and resistances are not in it; a TANK's survival has them (Model.TankTable below).
@@ -54,7 +60,8 @@
 -- mana potions; before this the dry half of a fight spent all on Earth Shock and never struck, which
 -- took a third off what attack power, crit, hit and Expertise were worth.)
 --
--- NOT in it: procs other than Windfury and Flurry, set bonuses, trinkets you press, totems, pets, more
+-- NOT in it: procs other than Windfury (the weapon's and your own totem's), Flurry, Maelstrom Weapon and
+-- a piece's chance on hit (state.itemProcs, melee alone), trinkets you press, totems other than a fire totem that pulses (Spells.OfTotem), more
 -- than one target, the order of a rotation (every ability is used as often as its cooldown, the time
 -- and your mana, rage or energy allow - the best damage for its time first).
 local _, ns = ...
@@ -64,20 +71,22 @@ ns.Model = Model
 
 Model.TARGET = {
     offset = 3, meleeMiss = 9, dualMiss = 19, spellMiss = 17, spellMissFloor = 1,
-    dodge = 6.5, parry = 14, glance = 40, glanceHit = 0.7, armor = 0.3,
-    resist = {}, levelResist = 0, level = 60,
+    dodge = 6.5, parry = 14, glance = 40, glanceHit = 0.65, critLess = 4.8, armor = 0.3,
+    resist = {}, level = 60,
     spellCrit = 1.5, weaponCrit = 2,
     fight = 180,
 }
 -- what a target's level above yours changes ([0] = your level ... [3] = a boss)
 Model.LEVELS = {
     -- (parry: what it turns aside of a swing from the FRONT - counted only solo, state.solo; Classic's)
-    [0] = { meleeMiss = 5.0, spellMiss = 4, dodge = 5.0, parry = 5.0, glance = 10, glanceHit = 0.95 },
-    [1] = { meleeMiss = 5.2, spellMiss = 5, dodge = 5.5, parry = 5.5, glance = 20, glanceHit = 0.95 },
-    [2] = { meleeMiss = 5.4, spellMiss = 6, dodge = 6.0, parry = 6.0, glance = 30, glanceHit = 0.85 },
-    [3] = { meleeMiss = 9.0, spellMiss = 17, dodge = 6.5, parry = 14, glance = 40, glanceHit = 0.7 },
+    -- (critLess: per cents a swing's or a shot's crit loses to the target's level)
+    [0] = { meleeMiss = 5.0, spellMiss = 4, dodge = 5.0, parry = 5.0, glance = 10, glanceHit = 0.95, critLess = 0 },
+    [1] = { meleeMiss = 5.2, spellMiss = 5, dodge = 5.5, parry = 5.5, glance = 20, glanceHit = 0.95, critLess = 1 },
+    [2] = { meleeMiss = 5.4, spellMiss = 6, dodge = 6.0, parry = 6.0, glance = 30, glanceHit = 0.85, critLess = 2 },
+    [3] = { meleeMiss = 9.0, spellMiss = 17, dodge = 6.5, parry = 14, glance = 40, glanceHit = 0.65, critLess = 4.8 },
 }
-Model.RESIST_PER_LEVEL = 8
+-- resistance: R / (R + RESIST_LEVEL x your level + RESIST_BASE); piercing past it under PIERCE_LEAST adds nothing
+Model.RESIST_LEVEL, Model.RESIST_BASE, Model.PIERCE_LEAST = 8, 19, 0.01
 Model.MOST_STOPPED = 0.75
 Model.PHYSICAL_SHARE = 0.5 -- of what hits you in PvP: half is taken to be physical (a guess)
 Model.PACED_SHARE = 0.5    -- of a fight: the part where mana paces you; the rest you cast flat out
@@ -92,6 +101,9 @@ Model.UNITS = { melee = "DPS", ranged = "DPS", weave = "DPS", caster = "DPS", he
 Model.ENEMY_SWING = 2.0 -- seconds between an enemy's swings at you (Classic's usual boss: an assumption)
 Model.WEAVE_TRIP = 1.0  -- seconds of shooting a trip into melee and back costs (yours to say: '/ll trip')
 Model.GCD, Model.GCD_FLOOR, Model.GCD_ENERGY = 1.5, 1, 1
+-- What hits an area takes a third of the spell power a spell for one enemy would (Classic's rule; the
+-- game's files say the same of Fire Nova, 0.143, and of Magma Totem, 0.033 a pulse): ability.area
+Model.AREA_SHARE = 1 / 3
 Model.ENERGY_PER_SECOND = 10
 
 local SCHOOLS = { "holy", "fire", "nature", "frost", "shadow", "arcane" }
@@ -140,7 +152,6 @@ function Model.Target(spec, level, armorShare)
     for _, school in ipairs({ "holy", "fire", "nature", "frost", "shadow", "arcane" }) do
         target.resist[school] = math.max(0, type(spec.resist) == "table" and spec.resist[school] or 0)
     end
-    target.levelResist = Model.RESIST_PER_LEVEL * offset
     target.fight = clamp(type(spec.fight) == "number" and spec.fight or Model.TARGET.fight, Model.FIGHT_MIN, Model.FIGHT_MAX)
     if spec.player then
         target.player, target.glance = true, 0 -- a player takes no glancing blows
@@ -286,7 +297,7 @@ function Model.TankWeights(tank)
 end
 
 -- What a set is measured by: its damage or healing a second - and, where survival counts (`survival`:
--- 1, or 2 for "survival first"), times your effective health to that power.
+-- 0.5 against a player, 1 for "survival first"), times your effective health to that power.
 --   { total = the role's number, ehp, measure }
 function Model.Measure(roleKey, state, abilities, survival)
     local done = Model.Dps(roleKey, state, abilities)
@@ -298,7 +309,8 @@ function Model.Measure(roleKey, state, abilities, survival)
     return { total = done.total, parts = done.parts, ehp = ehp, measure = done.total * (counts and ehp ^ survival or 1) }
 end
 
--- The share of a spell of a school the target resists on average, your spell penetration counted.
+-- The share of a spell of a school the target resists on average, your Spell Piercing counted: under
+-- nothing where the piercing goes past its resistance (that share is ADDED to the spell).
 -- (and, first: what a target takes MORE of a school for a debuff on it - Buffs.Enemy's `taken`, a factor)
 function Model.Taken(state, school)
     local taken = targetOf(state).taken
@@ -309,11 +321,21 @@ function Model.Taken(state, school)
     return 1 + ((taken[school] or 0) + (school ~= "physical" and taken.all or 0)) / 100
 end
 
+local PIERCED = { fire = true, nature = true, frost = true, shadow = true, arcane = true }
 function Model.Resisted(state, school)
+    if not PIERCED[school or ""] then
+        return 0 -- (holy, a strike, a heal)
+    end
     local target = targetOf(state)
-    local own = math.max(0, (type(target.resist) == "table" and target.resist[school] or 0) - math.max(0, state.spellPen or 0))
-    local points = own + (target.levelResist or 0)
-    return math.min(Model.MOST_STOPPED, points * 0.75 / (5 * (target.level or 60)))
+    local left = math.max(0, type(target.resist) == "table" and target.resist[school] or 0) - math.max(0, state.spellPen or 0)
+    if left == 0 then
+        return 0
+    end
+    local share = left / (math.abs(left) + Model.RESIST_LEVEL * (target.level or 60) + Model.RESIST_BASE)
+    if share < 0 and share > -Model.PIERCE_LEAST then
+        return 0
+    end
+    return clamp(share, -Model.MOST_STOPPED, Model.MOST_STOPPED)
 end
 
 local function powerPerDamage()
@@ -351,7 +373,7 @@ local ADDS = {
     ap = "ap", rap = "rap", meleeCrit = "crit", meleeHit = "hit", meleeHaste = "haste",
     rangedCrit = "rangedCrit", rangedHit = "rangedHit", rangedHaste = "rangedHaste",
     healing = "healing", spellCrit = "spellCrit", spellHit = "spellHit", spellHaste = "spellHasteMore",
-    mana = "manaMax", mp5Casting = "mp5Casting", spellPen = "spellPen", health = "health", armor = "armor",
+    mana = "manaMax", mp5Casting = "mp5Casting", mp5 = "mp5Idle", spellPen = "spellPen", health = "health", armor = "armor",
     expertise = "expertise", procDps = "procDps", quiverHaste = "quiverHaste",
 }
 Model.ADDS = ADDS
@@ -413,6 +435,7 @@ function Model.StateOf(sheet, rates, worn)
         rangedHaste = sheet.rangedHaste or 0,
         spellPower = {}, healing = sheet.healing or 0, spellCrit = sheet.spellCrit or 0, spellHit = hit.spellHit or 0,
         spellHasteMore = 0, manaMax = sheet.manaMax or 0, mp5Casting = sheet.mp5Casting or 0, power = sheet.power,
+        mp5Idle = math.max(sheet.mp5Idle or 0, sheet.mp5Casting or 0),
         spellPen = sheet.spellPen or 0, health = sheet.health or 0, armor = sheet.armor or 0,
         expertise = sheet.expertise or 0,
     }
@@ -484,6 +507,9 @@ local function timeOf(state, ability)
     if (ability.cast or 0) > 0 then
         return ability.cast / faster
     end
+    if type(ability.gcd) == "number" then
+        return ability.gcd -- a global cooldown of its own (a totem's second)
+    end
     if ability.power == "energy" then
         return Model.GCD_ENERGY
     end
@@ -495,9 +521,25 @@ end
 Model.TimeOf = timeOf
 
 -- How often it can be used at most, a second: once a cooldown; what lands over time, once it has run out.
-local function ceilingOf(state, ability)
-    local own = math.max(((ability.over or 0) > 0 and ability.duration) or 0, timeOf(state, ability))
+-- (tables.maelstrom: Maelstrom Weapon's stacks a second - its spell is cast once the stacks are full)
+local function ceilingOf(state, ability, tables)
+    if type(ability.maelstrom) == "table" then
+        local stacks = type(tables) == "table" and tables.maelstrom or 0
+        return math.min(stacks / math.max(1, ability.maelstrom.stacks or 1), 1 / timeOf(state, ability),
+            type(ability.most) == "number" and ability.most or math.huge)
+    end
+    if ability.opener then
+        -- from stealth: once a fight (Vanish to open again is not counted)
+        return math.min(1 / (targetOf(state).fight or Model.TARGET.fight), type(ability.most) == "number" and ability.most or math.huge)
+    end
+    local own = math.max(((ability.over or 0) > 0 and ability.duration) or 0, ability.lasts or 0, timeOf(state, ability))
     local cooldown = ability.cooldown or 0
+    if (ability.delay or 0) > 0 then
+        -- one hit, so long after the cast (Bane of Doom): only the casts that land before the fight is over
+        local fight = targetOf(state).fight or Model.TARGET.fight
+        local every = math.max(ability.delay, cooldown, own)
+        return math.min(math.floor(fight / every + 1e-9) / fight, type(ability.most) == "number" and ability.most or math.huge)
+    end
     if cooldown > own then
         -- at once, then every time it comes back: so many uses in a fight of this length
         local fight = targetOf(state).fight or Model.TARGET.fight
@@ -505,6 +547,20 @@ local function ceilingOf(state, ability)
     end
     -- (ability.most: a pace of its own - one that answers a dodge is used as often as you dodge)
     return math.min(1 / own, type(ability.most) == "number" and ability.most or math.huge)
+end
+
+-- YOUR ROTATION (the user, 2026-12-24: "can it show me the rotation it is simming for? can i adjust/create
+-- my own rotation to sim for?" - his pick: a priority list you can edit). state.rotation =
+-- { order = { [name, lower case] = its place }, most = { [name] = uses a second at most } }: an ability
+-- with a place is used before every one without, in the order of the places; one with a cap never more
+-- often than it. With neither, the order is the model's own: the best for its time first.
+local function toldOf(state, ability)
+    local told = type(state.rotation) == "table" and state.rotation or nil
+    local name = told and type(ability.name) == "string" and string.lower(ability.name) or nil
+    if not name then
+        return nil, nil
+    end
+    return type(told.order) == "table" and told.order[name] or nil, type(told.most) == "table" and told.most[name] or nil
 end
 
 -- Spell power's share in a spell (Classic's rule): direct by the cast's seconds, over time by its length.
@@ -517,29 +573,162 @@ function Model.Coefficients(ability)
     -- by the cast's own length (Spells: baseCast), not by what haste has made of it
     local cast = math.max(ability.baseCast or ability.cast or 0, Model.GCD)
     local length = ability.duration or 15
-    return math.min(cast / 3.5, 1) * direct / total, math.min(length / 15, 1) * over / total
+    -- (ability.coef: a rank trained under level 20 takes less of it - Spells.For)
+    local scale = (type(ability.coef) == "number" and ability.coef or 1) * (ability.area and Model.AREA_SHARE or 1)
+    return math.min(cast / 3.5, 1) * direct / total * scale, math.min(length / 15, 1) * over / total * scale
 end
 
 -- What one use lands on the boss (or heals), on average: hit, crit and armor counted.
 function Model.Value(state, ability, tables)
     local target = targetOf(state)
+    -- (ability.morePower, .moreCrit, .more: what a piece does to this spell alone - Model.Mods)
+    local more = type(ability.more) == "number" and ability.more or 1
     if ability.kind == "heal" then
         local direct, over = Model.Coefficients(ability)
-        local crit = clamp(state.spellCrit or 0, 0, 100) / 100
-        return ((ability.flat or 0) + (ability.over or 0) + (direct + over) * (state.healing or 0)) * (1 + crit * (target.spellCrit - 1))
+        local crit = clamp((state.spellCrit or 0) + (ability.moreCrit or 0), 0, 100) / 100
+        return ((ability.flat or 0) + (ability.over or 0) + (direct + over) * ((state.healing or 0) + (ability.morePower or 0)))
+            * (1 + crit * (target.spellCrit - 1)) * more
     end
     if ability.school == "physical" then
         local hand = ability.ranged and "ranged" or "main"
-        local base = (ability.weapon or 0) * swing(state, hand, ability.ranged and state.rap or state.ap) + (ability.flat or 0)
+        local power = ability.ranged and state.rap or state.ap
+        -- (ability.apShare / .apOver: attack power's share in a finisher - Spells.FINISHER_AP)
+        local base = (ability.weapon or 0) * swing(state, hand, power) + (ability.flat or 0) + (ability.apShare or 0) * (power or 0)
         local lands = ability.ranged and tables.shot or tables.yellow
-        return base * lands * (1 - target.armor) * Model.Taken(state, "physical")
+        local value = base * lands * (1 - target.armor) * Model.Taken(state, "physical") * more
+        -- WHAT LANDS OVER TIME OFF A PHYSICAL ABILITY IS A BLEED (Rake, Garrote, Rupture, Rip, Rend): armor does
+        -- not lower it and it does not crit - it runs where the ability landed. (Until 2026-12-27 it was not
+        -- counted at all: a Rake was its first hit, a Rend nothing. WoWSims Forever, sim/druid/rake.go: "the
+        -- ticks are periodic physical damage, which core keeps out of armor".)
+        if (ability.over or 0) > 0 then
+            local landed = (ability.ranged and tables.shotLands or tables.yellowLands) or 1
+            value = value + ((ability.over or 0) + (ability.apOver or 0) * (power or 0)) * landed * Model.Taken(state, "physical") * more
+        end
+        -- Slice and Dice (ability.haste, .lasts): so many per cent more of your swings for as long as it lasts
+        -- (tables.whiteDps: what the swings do a second - Model's melee)
+        if (ability.haste or 0) > 0 and (ability.lasts or 0) > 0 then
+            value = value + ability.haste / 100 * (tables.whiteDps or 0) * ability.lasts
+        end
+        return value
     end
     local direct, over = Model.Coefficients(ability)
-    local power = type(state.spellPower) == "table" and state.spellPower[ability.school] or 0
-    local crit = clamp(state.spellCrit or 0, 0, 100) / 100
+    local power = (type(state.spellPower) == "table" and state.spellPower[ability.school] or 0) + (ability.morePower or 0)
+    local crit = clamp((state.spellCrit or 0) + (ability.moreCrit or 0), 0, 100) / 100
     local miss = clamp(target.spellMiss - (state.spellHit or 0), target.spellMissFloor, 100) / 100
     return ((ability.flat or 0) + (ability.over or 0) + (direct + over) * power) * (1 + crit * (target.spellCrit - 1)) * (1 - miss)
-        * (1 - Model.Resisted(state, ability.school)) * Model.Taken(state, ability.school)
+        * (1 - Model.Resisted(state, ability.school)) * Model.Taken(state, ability.school) * more
+end
+
+------------------------------------------------------------------------
+-- What pieces do to spells they name (Items: a totem's "Increases healing done by Lesser Healing Wave by
+-- up to 80"). state.spellMods = Model.Mods(the pieces' entries): by a spell's name, lower case, what all
+-- of them together do to it. "shocks" / "shock" stands for every spell of that last word.
+------------------------------------------------------------------------
+local MOD_FIELDS = { "power", "flat", "percent", "crit", "cost", "costPercent", "cast", "cooldown" }
+function Model.Mods(entries)
+    local mods, any = {}, false
+    for _, entry in ipairs(type(entries) == "table" and entries or {}) do
+        for _, name in ipairs(type(entry) == "table" and type(entry.names) == "table" and entry.names or {}) do
+            if type(name) == "string" then
+                local mod = mods[name] or {}
+                mods[name] = mod
+                for _, field in ipairs(MOD_FIELDS) do
+                    if type(entry[field]) == "number" then
+                        mod[field], any = (mod[field] or 0) + entry[field], true
+                    end
+                end
+            end
+        end
+    end
+    return any and mods or nil
+end
+
+local function modOf(mods, name)
+    local lower = string.lower(name)
+    local found = mods[lower]
+    if found then
+        return found
+    end
+    local last = string.match(lower, "(%a+)$")
+    return last and (mods[last .. "s"] or mods[last]) or nil
+end
+
+-- The abilities as the pieces' effects leave them: one a mod names is a changed copy, the rest are
+-- themselves. The copies are kept by the mods they were made for, so that the same state gives the same
+-- tables every time (the order kept through a weighing - state.hold - goes by them).
+local MODDED = setmetatable({}, { __mode = "k" })
+function Model.Modded(state, abilities)
+    local mods = type(state) == "table" and type(state.spellMods) == "table" and state.spellMods or nil
+    if not mods then
+        return abilities
+    end
+    local made = MODDED[mods]
+    if not made then
+        made = setmetatable({}, { __mode = "k" })
+        MODDED[mods] = made
+    end
+    local out = {}
+    for index, ability in ipairs(abilities) do
+        -- (a lower rank goes by "Healing Wave (Rank 5)": what names the spell names every rank of it)
+        local called = ability.spell or ability.name
+        local mod = type(called) == "string" and modOf(mods, called) or nil
+        if mod then
+            local copy = made[ability]
+            if not copy then
+                copy = {}
+                for key, value in pairs(ability) do
+                    copy[key] = value
+                end
+                if ability.school == "physical" then
+                    copy.flat = (copy.flat or 0) + (mod.power or 0) + (mod.flat or 0)
+                else
+                    copy.morePower = (copy.morePower or 0) + (mod.power or 0)
+                    copy.flat = (copy.flat or 0) + (mod.flat or 0)
+                end
+                copy.more = (copy.more or 1) * (1 + (mod.percent or 0) / 100)
+                copy.moreCrit = (copy.moreCrit or 0) + (mod.crit or 0)
+                if (copy.cost or 0) > 0 then
+                    copy.cost = math.max(0, (copy.cost - (mod.cost or 0)) * (1 - (mod.costPercent or 0) / 100))
+                end
+                if (copy.cast or 0) > 0 then
+                    copy.cast = math.max(0, copy.cast - (mod.cast or 0))
+                end
+                if (copy.cooldown or 0) > 0 then
+                    copy.cooldown = math.max(0, copy.cooldown - (mod.cooldown or 0))
+                end
+                made[ability] = copy
+            end
+            out[index] = copy
+        else
+            out[index] = ability
+        end
+    end
+    return out
+end
+
+-- What a piece's effects on spells are worth: the number with them, less the number with none at all.
+-- (Counted apart from whatever else is worn: two pieces naming one spell each get the first share.)
+function Model.ModsWorth(roleKey, state, abilities, entries, survival)
+    local mods = Model.Mods(entries)
+    if not mods or type(state) ~= "table" then
+        return 0
+    end
+    local bare, with = copy(state), copy(state)
+    bare.spellMods, with.spellMods = nil, mods
+    local less, more = Model.Dps(roleKey, bare, abilities), Model.Dps(roleKey, with, abilities)
+    return less and more and (more.total - less.total) or 0
+end
+
+-- What a piece's chances on hit are worth: the number with them alone, less the number with none.
+-- entries = Loadout.ProcsIn's (Items.Procs' with the hand).
+function Model.ProcsWorth(roleKey, state, abilities, entries)
+    if type(state) ~= "table" or type(entries) ~= "table" or #entries == 0 then
+        return 0
+    end
+    local bare, with = copy(state), copy(state)
+    bare.itemProcs, with.itemProcs = nil, entries
+    local less, more = Model.Dps(roleKey, bare, abilities), Model.Dps(roleKey, with, abilities)
+    return less and more and (more.total - less.total) or 0
 end
 
 ------------------------------------------------------------------------
@@ -548,6 +737,39 @@ end
 -- Classic's rage from damage dealt: 7.5 a point of damage over a number that grows with your level.
 local function rageDivisor(level)
     return 0.0091107836 * level * level + 3.225598133 * level + 4.2652911
+end
+
+-- MANA A HIT GIVES BACK (state.hitMana: the mana a hit that lands brings, on average - Judgement of Wisdom on
+-- the target, which half the hits roll: WorldBuffs.HIT_MANA_CHANCE). It was on the boss in 96% of 472 top
+-- kills of Forever's public logs (2026-12-27), so a raid is not the dry fight the bar alone makes it.
+-- A swing or a shot that lands brings it in whatever you cast (melee / ranged below); a use of an ability
+-- that lands pays that much of its own cost, and what is over goes into the bar. What does not roll: a
+-- miss, a dodge, what lands over time after the first hit, a totem's hits (not yours), a heal (WoWSims
+-- Forever, sim/core/buffs/paladin.go). Windfury's extra attacks are hits too and are left out: on the
+-- safe side.
+-- The share of an ability's uses that land on the enemy.
+function Model.Lands(state, ability, tables)
+    if type(ability) ~= "table" or ability.kind == "heal" or ability.totem then
+        return 0
+    end
+    if ability.school == "physical" then
+        return (ability.ranged and tables.shotLands or tables.yellowLands) or 0
+    end
+    local target = targetOf(state)
+    return 1 - clamp(target.spellMiss - (state.spellHit or 0), target.spellMissFloor, 100) / 100
+end
+
+-- What a use costs once its own hit has paid, and the mana over where the hit brings more than the cost.
+local function paidOf(state, ability, tables)
+    local cost = ability.cost or 0
+    local back = type(state.hitMana) == "number" and state.hitMana > 0 and state.hitMana * Model.Lands(state, ability, tables) or 0
+    if back <= 0 then
+        return cost, 0
+    end
+    if cost > 0 and ability.power ~= "mana" then
+        return cost, back -- paid in rage or energy: the mana is all over
+    end
+    return math.max(0, cost - back), math.max(0, back - cost)
 end
 
 -- Every ability, the best for its time first, as often as its cooldown, the time left and what pays for
@@ -562,37 +784,122 @@ end
 -- more of something is weighed with what you cast NOW, not with another rotation it would tip the sum
 -- into. (Shadow Bolt and Searing Pain do the same a second by design, so ten points of fire swapped the
 -- filler and fire came out worth more than shadow for an affliction warlock - the user, 2026-12-19.)
+-- COMBO POINTS (the user, 2026-12-27: "does it account for stuff like starters out of stealth for rogues
+-- and druids and can that be in the rotation" / "and premeditation and stuff").
+--   * An ability that awards points (ability.points) makes them where it lands; Seal Fate adds one on its
+--     crits (state.procs.combo: Spells.Combo's - the talents that feed the points).
+--   * A FINISHING MOVE (ability.finisher) is taken to be used at FIVE points (Model.FINISHER_POINTS: its
+--     words are read at five), so it takes five points made by the builders - less what Ruthlessness gives
+--     back, and Relentless Strikes pays some of its energy. It is pressed with the builders that make its
+--     points: so many of them to one of it, the time and the energy of the whole. Its place in the order
+--     is that of the whole too - a finisher worth less for its energy than the strikes alone is left.
+--   * AN OPENER (ability.opener: "must be stealthed" / "must be prowling") is used ONCE A FIGHT, before
+--     the clock runs and off the bar you start with: no time and no energy of the fight's. Only one - you
+--     leave stealth with the first - and what goes with it (ability.withOpener: Premeditation). Their
+--     points wait in the pool for the first finisher.
+-- Not counted: Vanish to open again, energy from shifting forms or Tiger's Fury, poisons, a finisher at
+-- fewer than five points.
+Model.FINISHER_POINTS = 5
+local function comboOf(state)
+    local procs = type(state.procs) == "table" and state.procs or nil
+    return procs and type(procs.combo) == "table" and procs.combo or nil
+end
+-- the points a use of an ability makes, on average
+local function givesOf(state, ability, tables)
+    local points = type(ability.points) == "number" and ability.points or 0
+    if points <= 0 or ability.finisher then
+        return 0
+    end
+    if ability.withOpener then
+        return points -- no attack: nothing to miss
+    end
+    local combo = comboOf(state)
+    local lands = Model.Lands(state, ability, tables)
+    if ability.opener and combo and type(combo.initiative) == "table" and type(combo.initiative.names) == "table"
+        and type(ability.name) == "string" and combo.initiative.names[string.lower(ability.name)] then
+        points = points + (combo.initiative.chance or 0) / 100
+    end
+    local gives = points * lands
+    -- Seal Fate: a point more where the ability crits (what only lands over time does not)
+    if combo and (combo.sealFate or 0) > 0 and ((ability.weapon or 0) > 0 or (ability.flat or 0) > 0) and not ability.ranged then
+        gives = gives + combo.sealFate / 100 * (tables.critYellow or 0)
+    end
+    return gives
+end
+
 local function spend(state, abilities, tables, budget, byCost, bonus)
     local order = {}
     local hold = type(state.hold) == "table" and state.hold or nil
     local key = (byCost and "cost" or "time") .. (state.manaFree and " free" or "") .. (budget.tap and " tap" or "")
     local kept = hold and hold[key]
     local taken = hold and not kept and {} or nil
+    local combo = comboOf(state)
+    local function costOf(entry)
+        return entry.paid > 0 and entry.ability.power and budget[entry.ability.power] and entry.paid or 0
+    end
     for _, ability in ipairs(abilities) do
         local value, time = Model.Value(state, ability, tables), timeOf(state, ability)
-        if budget.tap and (ability.cost or 0) > 0 and ability.power == "mana" then
-            time = time + ability.cost * budget.tap -- the taps that pay for it (Life Tap, below)
+        local paid, over = paidOf(state, ability, tables)
+        if budget.tap and paid > 0 and ability.power == "mana" then
+            time = time + paid * budget.tap -- the taps that pay for it (Life Tap, below)
         end
-        if value > 0 and time > 0 then
-            local pace = value / time
-            local rank = pace
-            if byCost then
-                local cost = (ability.cost or 0) > 0 and ability.power and budget[ability.power] and ability.cost or 0
-                rank = cost > 0 and (value + (bonus and bonus(ability) or 0)) / cost or math.huge
+        local gives = givesOf(state, ability, tables)
+        local needs
+        if ability.finisher then
+            needs = math.max(1, Model.FINISHER_POINTS - (combo and combo.ruthless or 0) / 100)
+            local back = combo and type(combo.relentless) == "table" and combo.relentless or nil
+            if back and ability.power == "energy" then
+                paid = math.max(0, paid - math.min(1, (back.chance or 0) / 100 * Model.FINISHER_POINTS) * (back.energy or 0))
             end
-            local was = kept and kept[ability]
-            if was then
-                rank, pace = was.rank, was.pace
-            elseif taken then
-                taken[ability] = { rank = rank, pace = pace }
+        end
+        -- (an opener that only gives points - Premeditation - does nothing itself and is used all the same)
+        if (value > 0 or (ability.opener and gives > 0)) and time > 0 then
+            order[#order + 1] = { ability = ability, value = value, time = time, first = (toldOf(state, ability)),
+                paid = paid, over = over, gives = gives, needs = needs, opens = ability.opener and true or nil, used = 0 }
+        end
+    end
+    -- its place: the best for its time (or its cost) first - a finisher with the builder that makes its points
+    local function rankOf(entry, with, each)
+        local value, time = entry.value, entry.time
+        local cost, more = costOf(entry), bonus and bonus(entry.ability) or 0
+        if with then
+            value, time = value + each * with.value, time + each * with.time
+            cost, more = cost + each * costOf(with), more + each * (bonus and bonus(with.ability) or 0)
+        end
+        local pace = value / time
+        if byCost then
+            return cost > 0 and (value + more) / cost or math.huge, pace
+        end
+        return pace, pace
+    end
+    local maker -- the builder a finisher's place is worked out with: the best of them
+    for _, entry in ipairs(order) do
+        if not entry.needs then
+            entry.rank, entry.pace = rankOf(entry)
+            if entry.gives > 0 and not entry.opens and (not maker or entry.rank > maker.rank
+                or (entry.rank == maker.rank and entry.pace > maker.pace)) then
+                maker = entry
             end
-            order[#order + 1] = { ability = ability, value = value, time = time, rank = rank, pace = pace }
+        end
+    end
+    for _, entry in ipairs(order) do
+        if entry.needs then
+            entry.rank, entry.pace = rankOf(entry, maker, maker and entry.needs / maker.gives or nil)
+        end
+        local was = kept and kept[entry.ability]
+        if was then
+            entry.rank, entry.pace = was.rank, was.pace
+        elseif taken then
+            taken[entry.ability] = { rank = entry.rank, pace = entry.pace }
         end
     end
     if taken then
         hold[key] = taken
     end
     table.sort(order, function(a, b)
+        if (a.first or math.huge) ~= (b.first or math.huge) then
+            return (a.first or math.huge) < (b.first or math.huge) -- your order, before the model's
+        end
         if a.rank ~= b.rank then
             return a.rank > b.rank
         end
@@ -601,24 +908,19 @@ local function spend(state, abilities, tables, budget, byCost, bonus)
         end
         return tostring(a.ability.name) < tostring(b.ability.name)
     end)
-    local timeLeft, parts, total, strikes, short = budget.time or 1, {}, 0, 0, false
+    local timeLeft, total, strikes, short = budget.time or 1, 0, 0, false
     local manaSpent = 0
     local groupLeft = {} -- [abilities on one cooldown] = the share of that cooldown still free
-    for _, entry in ipairs(order) do
+    local pool = 0       -- combo points a second that wait for a finisher
+    -- so many uses of an entry: the time, what pays for it, what it does
+    local function take(entry, uses)
         local ability = entry.ability
-        local uses = math.min(ceilingOf(state, ability), timeLeft / entry.time)
-        local cost, power = ability.cost or 0, ability.power
+        local cost, power = entry.paid, ability.power
         local group = (ability.cooldown or 0) > 0 and ability.group or nil
         if group then
-            uses = math.min(uses, (groupLeft[group] or 1) / ability.cooldown)
+            groupLeft[group] = (groupLeft[group] or 1) - uses * ability.cooldown
         end
-        if cost > 0 and power and budget[power] and budget[power] / cost < uses - 1e-12 then
-            uses, short = budget[power] / cost, true
-        end
-        if uses > 0 then
-            if group then
-                groupLeft[group] = (groupLeft[group] or 1) - uses * ability.cooldown
-            end
+        if not entry.opens then
             timeLeft = timeLeft - uses * entry.time
             if cost > 0 and power and budget[power] then
                 budget[power] = budget[power] - uses * cost
@@ -626,11 +928,94 @@ local function spend(state, abilities, tables, budget, byCost, bonus)
             if cost > 0 and power == "mana" then
                 manaSpent = manaSpent + uses * cost
             end
-            total = total + uses * entry.value
-            parts[#parts + 1] = { name = ability.name, amount = uses * entry.value, uses = uses, each = entry.value }
-            if ability.school == "physical" and not ability.ranged and (ability.weapon or 0) > 0 then
-                strikes = strikes + uses
+        end
+        if entry.over > 0 and type(budget.mana) == "number" then
+            budget.mana = budget.mana + uses * entry.over -- what its hits bring over its cost
+        end
+        total = total + uses * entry.value
+        entry.used = entry.used + uses
+        if ability.school == "physical" and not ability.ranged and (ability.weapon or 0) > 0 then
+            strikes = strikes + uses
+        end
+    end
+    -- how many more uses there is room for: its cooldown, your cap, the time and what pays - where a use
+    -- takes `time` and costs `cost` (its own, or a finisher's with its builders'). Second: held back by what pays.
+    local function room(entry, time, cost)
+        local ability = entry.ability
+        local _, cap = toldOf(state, ability)
+        local uses = math.min(ceilingOf(state, ability, tables), type(cap) == "number" and cap or math.huge) - entry.used
+        if entry.opens then
+            return math.max(0, uses), false
+        end
+        uses = math.min(uses, timeLeft / (time or entry.time))
+        local group = (ability.cooldown or 0) > 0 and ability.group or nil
+        if group then
+            uses = math.min(uses, (groupLeft[group] or 1) / ability.cooldown)
+        end
+        local power = ability.power
+        cost = cost or entry.paid
+        if cost > 0 and power and budget[power] and budget[power] / cost < uses - 1e-12 then
+            return math.max(0, budget[power] / cost), true
+        end
+        return math.max(0, uses), false
+    end
+    -- THE OPENERS, before the clock: the first that breaks stealth, and what goes with it
+    local opened = false
+    for _, entry in ipairs(order) do
+        if entry.opens and (entry.ability.withOpener or not opened) then
+            local uses = room(entry)
+            if uses > 0 then
+                take(entry, uses)
+                pool = pool + uses * entry.gives
+                opened = opened or not entry.ability.withOpener
             end
+        end
+    end
+    for _, entry in ipairs(order) do
+        if entry.opens then
+            -- (done above)
+        elseif entry.needs then
+            -- A FINISHER: the points in the pool first, then with the builders that make them
+            local uses, held = room(entry)
+            local free = math.min(uses, pool / entry.needs)
+            if free > 1e-12 then
+                take(entry, free)
+                pool = pool - free * entry.needs
+                entry.spent = (entry.spent or 0) + free * entry.needs
+            end
+            short = short or (held and free >= uses - 1e-12)
+            for _, with in ipairs(order) do
+                if with.gives > 0 and not with.opens and not with.needs then
+                    local each = entry.needs / with.gives -- so many of the builder to one of this
+                    local same = with.ability.power == entry.ability.power
+                    local mine, heldMine = room(entry, entry.time + each * with.time, same and (entry.paid + each * with.paid) or nil)
+                    local theirs, heldTheirs = room(with, with.time + entry.time / each, same and (with.paid + entry.paid / each) or nil)
+                    local both = math.min(mine, theirs / each)
+                    if both > 1e-12 then
+                        take(with, both * each)
+                        take(entry, both)
+                        entry.spent = (entry.spent or 0) + both * entry.needs
+                    end
+                    short = short or heldMine or heldTheirs
+                end
+            end
+        else
+            local uses, held = room(entry)
+            short = short or held
+            if uses > 0 then
+                take(entry, uses)
+                pool = pool + uses * entry.gives -- (points nobody asked for yet: for a finisher further down)
+            end
+        end
+    end
+    local parts = {}
+    for place, entry in ipairs(order) do
+        if entry.used > 0 then
+            local ability = entry.ability
+            local cost, power = entry.paid, ability.power
+            parts[#parts + 1] = { name = ability.name, amount = entry.used * entry.value, uses = entry.used, each = entry.value,
+                paid = cost > 0 and power == "mana" or nil, rank = place, cost = cost > 0 and cost or nil,
+                points = entry.gives > 0 and entry.used * entry.gives or nil, spends = entry.spent, opens = entry.opens }
         end
     end
     return total, parts, strikes, short, manaSpent
@@ -640,24 +1025,208 @@ end
 -- for it, the best for its cost first. `whole(used, parts, strikes)` says what a plan comes to with all
 -- that follows from it; the plan that comes to more is the one. (Neither is the best mix there can be:
 -- the better of the two is what a player short of mana does - the cheap and good first.)
-local function plan(state, abilities, tables, budgetOf, bonus, whole)
+--
+-- THE FIVE-SECOND RULE (Model.RULE). For five seconds after a spell that costs mana only the share of your
+-- regeneration that "continues while casting" runs (state.mp5Casting); the rest of the time all of it
+-- does (state.mp5Idle). Flat out you never leave the rule. Short of mana you cast less often than you
+-- could, and the wait between two casts is partly outside it: with c casts a second, evenly spread - the
+-- least time outside there can be - a share 1 - 5c of the fight. What comes back there pays for more
+-- casts, which shorten the wait: the plan is the one whose extra mana is what its own pace leaves.
+-- (The user, 2026-12-24: "stormstout being recommended over the 20 spirit option" - until then Spirit
+-- counted for the 8% his totem lets through, and for nothing else.)
+Model.RULE = 5
+
+-- THE MIX (a healer's: state.priced - the user, 2026-12-24: "Add lower ranks"). With many heals to choose
+-- from - every rank of each - neither "the best for its time first" nor "the best for its mana first" is
+-- what a healer short of mana does: the first runs dry, the second leaves mana unspent. The most healing
+-- that a second's time AND its mana allow is a mix of two ways of casting. It is found with a price on
+-- mana: at a price every heal is worth what it heals less what its mana costs, and the time is filled
+-- with the best of them for their time. No price: the flat-out plan, and too much mana. A price high
+-- enough: within the mana. Between the lowest price that keeps within it and the one just under, the two
+-- plans are mixed so that the mana is spent to the last point.
+-- mana: what a second has. Returns total, parts, or nil where it does not apply (an ability on a shared
+-- cooldown, your own order of casting).
+local function priced(state, abilities, tables, mana)
+    local told = type(state.rotation) == "table" and type(state.rotation.order) == "table" and next(state.rotation.order) ~= nil
+    if told then
+        return nil
+    end
+    local entries = {}
+    for _, ability in ipairs(abilities) do
+        if ability.group then
+            return nil
+        end
+        local value, time = Model.Value(state, ability, tables), timeOf(state, ability)
+        if value > 0 and time > 0 then
+            local _, cap = toldOf(state, ability)
+            entries[#entries + 1] = { ability = ability, value = value, time = time,
+                cost = (ability.cost or 0) > 0 and ability.power == "mana" and ability.cost or 0,
+                most = math.min(ceilingOf(state, ability, tables), type(cap) == "number" and cap or math.huge) }
+        end
+    end
+    local function fill(price)
+        for _, entry in ipairs(entries) do
+            entry.net = (entry.value - price * entry.cost) / entry.time
+        end
+        table.sort(entries, function(a, b)
+            if a.net ~= b.net then
+                return a.net > b.net
+            end
+            if a.cost ~= b.cost then
+                return a.cost < b.cost
+            end
+            return tostring(a.ability.name) < tostring(b.ability.name)
+        end)
+        local timeLeft, total, spent, uses = 1, 0, 0, {}
+        for place, entry in ipairs(entries) do
+            if entry.net > 0 and timeLeft > 1e-12 then
+                local each = math.min(entry.most, timeLeft / entry.time)
+                uses[entry.ability] = { uses = each, place = place, entry = entry }
+                timeLeft, total, spent = timeLeft - each * entry.time, total + each * entry.value, spent + each * entry.cost
+            end
+        end
+        return { total = total, spent = spent, uses = uses }
+    end
+    local low = fill(0)
+    if low.spent <= mana + 1e-9 then
+        return nil -- flat out is paid for: nothing to mix
+    end
+    local top = 0
+    for _, entry in ipairs(entries) do
+        if entry.cost > 0 then
+            top = math.max(top, entry.value / entry.cost)
+        end
+    end
+    local lowPrice, highPrice = 0, top * 1.000001 + 1e-9
+    local high = fill(highPrice)
+    for _ = 1, 24 do
+        local middle = (lowPrice + highPrice) / 2
+        local plan = fill(middle)
+        if plan.spent > mana + 1e-9 then
+            lowPrice, low = middle, plan
+        else
+            highPrice, high = middle, plan
+        end
+    end
+    local share = (low.spent - high.spent) > 1e-12 and math.max(0, math.min(1, (mana - high.spent) / (low.spent - high.spent))) or 0
+    local parts, total, seen = {}, 0, {}
+    for _, plan in ipairs({ { low, share }, { high, 1 - share } }) do
+        for ability, used in pairs(plan[1].uses) do
+            local part = seen[ability]
+            if not part then
+                part = { name = ability.name, amount = 0, uses = 0, each = used.entry.value, rank = used.place,
+                    paid = used.entry.cost > 0 or nil, cost = used.entry.cost > 0 and used.entry.cost or nil }
+                seen[ability] = part
+                parts[#parts + 1] = part
+            end
+            part.uses = part.uses + used.uses * plan[2]
+            part.amount = part.amount + used.uses * plan[2] * used.entry.value
+            total = total + used.uses * plan[2] * used.entry.value
+        end
+    end
+    local kept = {}
+    for _, part in ipairs(parts) do
+        if part.uses > 1e-12 then
+            kept[#kept + 1] = part
+        end
+    end
+    table.sort(kept, function(a, b)
+        if a.rank ~= b.rank then
+            return a.rank < b.rank
+        end
+        return tostring(a.name) < tostring(b.name)
+    end)
+    return total, kept
+end
+
+local function planOnce(state, abilities, tables, budgetOf, bonus, whole)
     local used, parts, strikes, short = spend(state, abilities, tables, budgetOf(), false, bonus)
     local total = whole and whole(used, parts, strikes) or used
     if short then
         local used2, parts2, strikes2 = spend(state, abilities, tables, budgetOf(), true, bonus)
         local total2 = whole and whole(used2, parts2, strikes2) or used2
         if total2 > total + 1e-9 then
-            return used2, parts2, strikes2
+            used, parts, strikes, total = used2, parts2, strikes2, total2
+        end
+        if state.priced then
+            local budget = budgetOf()
+            local used3, parts3 = priced(state, abilities, tables, type(budget.mana) == "number" and budget.mana or 0)
+            local total3 = used3 and (whole and whole(used3, parts3, 0) or used3) or nil
+            if total3 and total3 > total + 1e-9 then
+                used, parts, strikes = used3, parts3, 0
+            end
+        end
+    end
+    return used, parts, strikes, short
+end
+
+local function plan(state, abilities, tables, budgetOf, bonus, whole)
+    local used, parts, strikes, short = planOnce(state, abilities, tables, budgetOf, bonus, whole)
+    local gap = state.manaFree and 0 or math.max(0, (state.mp5Idle or 0) - (state.mp5Casting or 0)) / 5
+    if not short or gap <= 1e-9 then
+        return used, parts, strikes
+    end
+    -- mana a second that comes back outside the rule, at a plan's own pace
+    local function outside(of)
+        local casts = 0
+        for _, part in ipairs(of) do
+            if part.paid then
+                casts = casts + (part.uses or 0)
+            end
+        end
+        return math.max(0, 1 - Model.RULE * casts) * gap
+    end
+    local function with(extra)
+        return planOnce(state, abilities, tables, function()
+            local budget = budgetOf()
+            if type(budget.mana) == "number" then
+                budget.mana = budget.mana + extra
+            end
+            return budget
+        end, bonus, whole)
+    end
+    local low, high = 0, outside(parts)
+    if high <= 1e-9 then
+        return used, parts, strikes
+    end
+    -- what the top of the range leaves (less than it took: more mana, more casts)
+    local usedHigh, partsHigh, strikesHigh = with(high)
+    local leftHigh = outside(partsHigh)
+    if leftHigh >= high - 1e-9 then
+        return usedHigh, partsHigh, strikesHigh -- still outside the rule all that time: all of it is yours
+    end
+    -- a straight line between the two ends first (it is one, as long as the same abilities are short)
+    local guess = high * high / (2 * high - leftHigh)
+    local usedAt, partsAt, strikesAt = with(guess)
+    local leftAt = outside(partsAt)
+    if math.abs(leftAt - guess) <= 1e-9 then
+        return usedAt, partsAt, strikesAt
+    end
+    if leftAt >= guess then
+        low, used, parts, strikes = guess, usedAt, partsAt, strikesAt
+    else
+        high = guess
+    end
+    for _ = 1, 12 do
+        local middle = (low + high) / 2
+        local usedMid, partsMid, strikesMid = with(middle)
+        if outside(partsMid) >= middle then
+            low, used, parts, strikes = middle, usedMid, partsMid, strikesMid
+        else
+            high = middle
         end
     end
     return used, parts, strikes
 end
 
-local function manaASecond(state)
+-- (hits: the swings or shots that land a second whatever you cast - each brings state.hitMana)
+local function manaASecond(state, hits)
     if state.manaFree then
         return math.huge -- the flat-out half: mana is no object
     end
-    return math.max(0, (state.manaMax or 0) / (targetOf(state).fight or Model.TARGET.fight) + (state.mp5Casting or 0) / 5 + (state.potionMana or 0))
+    local back = type(state.hitMana) == "number" and state.hitMana > 0 and state.hitMana * (hits or 0) or 0
+    return math.max(0, (state.manaMax or 0) / (targetOf(state).fight or Model.TARGET.fight) + (state.mp5Casting or 0) / 5 + (state.potionMana or 0)
+        + back)
 end
 
 -- How many potions a fight has room for: one once the first of the bar is spent (Model.POTION_LEAD
@@ -680,19 +1249,20 @@ function Model.Tables(state)
     if state.solo and not target.player then
         dodge = dodge + math.max(0, (target.parry or 0) - math.max(0, expertise - target.dodge)) / 100
     end
-    local crit = clamp(state.crit or 0, 0, 100) / 100
+    local critLess = target.critLess or 0
+    local crit = clamp((state.crit or 0) - critLess, 0, 100) / 100
     local missWhite = clamp(target.meleeMiss + (state.off and target.dualMiss or 0) - (state.hit or 0), 0, 100) / 100
     local missYellow = clamp(target.meleeMiss - (state.hit or 0), 0, 100) / 100
     local critWhite = math.min(crit, math.max(0, 1 - missWhite - dodge - glance))
     local landsYellow = math.max(0, 1 - missYellow - dodge)
-    local rangedCrit = clamp(state.rangedCrit or 0, 0, 100) / 100
+    local rangedCrit = clamp((state.rangedCrit or 0) - critLess, 0, 100) / 100
     local missShot = clamp(target.meleeMiss - (state.rangedHit or 0), 0, 100) / 100
     local bonus = target.weaponCrit - 1
     return {
         white = math.max(0, 1 - missWhite - dodge - glance * (1 - target.glanceHit)) + critWhite * bonus,
         whiteLands = math.max(0, 1 - missWhite - dodge), critWhite = critWhite,
-        yellow = landsYellow + math.min(crit, landsYellow) * bonus, yellowLands = landsYellow,
-        shot = (1 - missShot) + math.min(rangedCrit, 1 - missShot) * bonus,
+        yellow = landsYellow + math.min(crit, landsYellow) * bonus, yellowLands = landsYellow, critYellow = math.min(crit, landsYellow),
+        shot = (1 - missShot) + math.min(rangedCrit, 1 - missShot) * bonus, shotLands = 1 - missShot,
     }
 end
 
@@ -707,10 +1277,11 @@ local function melee(state, abilities)
         local swings = math.max(1, procs.flurry.swings or 3)
         haste = haste * (1 + (procs.flurry.haste or 0) / 100 * (1 - (1 - tables.critWhite) ^ swings))
     end
-    local white = 0
+    local white, swingsLand = 0, 0
     for _, hand in ipairs({ "main", "off" }) do
         if state[hand] then
             local amount = swing(state, hand, state.ap) * tables.white * haste / state[hand].speed * armor
+            swingsLand = swingsLand + haste / state[hand].speed * tables.whiteLands
             white = white + amount
             total = total + amount
             parts[#parts + 1] = { name = hand == "main" and "Swings" or "Off-hand swings", amount = amount }
@@ -724,16 +1295,81 @@ local function melee(state, abilities)
     local function furyOf(strikes)
         return state.main and fury * (haste / state.main.speed * tables.whiteLands + strikes * tables.yellowLands) or 0
     end
+    -- Your own Windfury TOTEM (procs.totemFury): an attack more, with more attack power, on a hit of the
+    -- main hand - a swing or a strike. Windfury Weapon's extra attacks are no such hits, nor the totem's
+    -- for the weapon, and the totem's attack gives Maelstrom Weapon no stack (WoWSims Forever's EV-0009).
+    local totemFury = type(procs.totemFury) == "table" and state.main
+        and (procs.totemFury.chance or 0) / 100 * (procs.totemFury.attacks or 1) * swing(state, "main", state.ap, procs.totemFury.ap or 0)
+            * tables.white * armor or 0
+    local function totemOf(strikes)
+        return state.main and totemFury * (haste / state.main.speed * tables.whiteLands + strikes * tables.yellowLands) or 0
+    end
     local function isStrike(ability)
         return ability.school == "physical" and not ability.ranged and (ability.weapon or 0) > 0
     end
-    local used, usedParts, strikes = plan(state, abilities, tables, function()
-        return { mana = manaASecond(state), energy = Model.ENERGY_PER_SECOND, rage = 7.5 * white / rageDivisor(level) }
-    end, function(ability)
-        return isStrike(ability) and fury * tables.yellowLands or 0 -- a strike is a chance of Windfury too
-    end, function(amount, _, struck)
-        return amount + furyOf(struck)
-    end)
+    -- MAELSTROM WEAPON: a stack from a melee hit that lands, at a rate a minute - so a hit of a hand gives
+    -- one by its speed x the rate / 60 (one a hit at most). The hits: each hand's swings; the main hand's
+    -- strikes and, where Windfury Weapon is on it, the extra attacks (a Windfury TOTEM's give none). The
+    -- spell is cast as the stacks fill - a stack won while they are full is lost, which is not counted.
+    local maelstrom = type(procs.maelstrom) == "table" and type(procs.maelstrom.ppm) == "number" and procs.maelstrom or nil
+    local function stacksOf(strikes)
+        local stacks = 0
+        for _, hand in ipairs({ "main", "off" }) do
+            if state[hand] then
+                local hits = haste / state[hand].speed * tables.whiteLands
+                if hand == "main" then
+                    hits = hits + strikes * tables.yellowLands
+                    if type(procs.windfury) == "table" then
+                        hits = hits * (1 + (procs.windfury.chance or 0) / 100 * (procs.windfury.attacks or 2) * tables.whiteLands)
+                    end
+                end
+                stacks = stacks + math.min(1, maelstrom.ppm * state[hand].speed / 60) * hits
+            end
+        end
+        return stacks
+    end
+    tables.maelstrom = maelstrom and stacksOf(0) or nil
+    tables.whiteDps = white -- (what a per cent more attack speed adds: Slice and Dice)
+    local function planned()
+        return plan(state, abilities, tables, function()
+            return { mana = manaASecond(state, swingsLand), energy = Model.ENERGY_PER_SECOND, rage = 7.5 * white / rageDivisor(level) }
+        end, function(ability)
+            return isStrike(ability) and (fury + totemFury) * tables.yellowLands or 0 -- a strike is a chance of Windfury too
+        end, function(amount, _, struck)
+            return amount + furyOf(struck) + totemOf(struck)
+        end)
+    end
+    local used, usedParts, strikes = planned()
+    if maelstrom and strikes > 0 then
+        -- the strikes are hits too: once more, with the stacks they give
+        tables.maelstrom = stacksOf(strikes)
+        used, usedParts, strikes = planned()
+    end
+    -- A CHARGE ON THE TARGET (Stormstrike's: procs.next): each use of its ability that lands raises the
+    -- next of the spells it names. So many of their casts as there are charges have it - shared among
+    -- them by how often each is cast, for the next one is whichever comes.
+    local charge = type(procs.next) == "table" and type(procs.next.spells) == "table" and procs.next or nil
+    if charge then
+        local charges, casts = 0, 0
+        for _, part in ipairs(usedParts) do
+            if part.name == charge.by then
+                charges = charges + (part.uses or 0) * tables.yellowLands
+            elseif type(part.name) == "string" and charge.spells[string.lower(part.name)] then
+                casts = casts + (part.uses or 0)
+            end
+        end
+        if charges > 0 and casts > 0 then
+            local more = (charge.percent or 0) / 100 * math.min(1, charges / casts)
+            for _, part in ipairs(usedParts) do
+                if part.name ~= charge.by and type(part.name) == "string" and charge.spells[string.lower(part.name)] and (part.uses or 0) > 0 then
+                    used = used + part.amount * more
+                    part.amount = part.amount * (1 + more)
+                    part.each = part.amount / part.uses
+                    part.charged = more
+                end
+            end
+        end
+    end
     total = total + used
     for _, part in ipairs(usedParts) do
         parts[#parts + 1] = part
@@ -742,6 +1378,56 @@ local function melee(state, abilities)
     if amount > 0 then
         total = total + amount
         parts[#parts + 1] = { name = "Windfury", amount = amount }
+    end
+    amount = totemOf(strikes)
+    if amount > 0 then
+        total = total + amount
+        parts[#parts + 1] = { name = "Windfury Totem", amount = amount }
+    end
+    -- A PIECE'S CHANCE ON HIT (state.itemProcs: Items.Procs' entries, a weapon's with its hand). It goes off
+    -- on a hit that lands - a swing, a strike, an extra attack of Windfury's (the weapon's or the totem's):
+    --   "ppm":    so many times a minute at one hit a swing-time - a hit's chance is rate x speed / 60
+    --   "chance": a per cent of the hits; icd: never two within so many seconds
+    -- A weapon's on the hits of its own hand, any other piece's on every hit of both. What it lands: an
+    -- amount (a spell without spell power: crit, the target's miss and resistance; physical: its armor, and
+    -- what lands over time passes that too) or extra attacks (each one more swing of the main hand).
+    -- (WoWSims Forever's sim gives the same count: 142 hits in three minutes, each 1.95 x 3.7 / 60 a chance.)
+    if type(state.itemProcs) == "table" and #state.itemProcs > 0 then
+        local windy = (type(procs.windfury) == "table" and (procs.windfury.chance or 0) / 100 * (procs.windfury.attacks or 2) or 0)
+            + (type(procs.totemFury) == "table" and (procs.totemFury.chance or 0) / 100 * (procs.totemFury.attacks or 1) or 0)
+        local hits = {}
+        if state.main then
+            hits.main = (haste / state.main.speed * tables.whiteLands + strikes * tables.yellowLands) * (1 + windy * tables.whiteLands)
+        end
+        if state.off then
+            hits.off = haste / state.off.speed * tables.whiteLands
+        end
+        local crit = clamp(state.spellCrit or 0, 0, 100) / 100
+        local miss = clamp(target.spellMiss - (state.spellHit or 0), target.spellMissFloor, 100) / 100
+        for _, proc in ipairs(state.itemProcs) do
+            local often = 0
+            for _, hand in ipairs({ "main", "off" }) do
+                if hits[hand] and (proc.hand == nil or proc.hand == hand) then
+                    often = often + hits[hand] * (proc.kind == "ppm" and (proc.rate or 0) * state[hand].speed / 60 or (proc.rate or 0) / 100)
+                end
+            end
+            if often > 0 and (proc.icd or 0) > 0 then
+                often = 1 / (proc.icd + 1 / often)
+            end
+            local each = 0
+            if (proc.attacks or 0) > 0 then
+                each = proc.attacks * swing(state, "main", state.ap) * tables.white * armor
+            elseif proc.school == "physical" then
+                each = ((proc.flat or 0) * armor + (proc.over or 0)) * Model.Taken(state, "physical")
+            else
+                each = ((proc.flat or 0) + (proc.over or 0)) * (1 + crit * (target.spellCrit - 1)) * (1 - miss)
+                    * (1 - Model.Resisted(state, proc.school)) * Model.Taken(state, proc.school)
+            end
+            if often > 0 and each > 0 then
+                total = total + often * each
+                parts[#parts + 1] = { name = proc.name or "A chance on hit", amount = often * each, uses = often, each = each }
+            end
+        end
     end
     -- what a weapon's enchant lands by chance, as Enchants.lua counts it (Fiery Weapon)
     if (state.procDps or 0) > 0 then
@@ -755,14 +1441,16 @@ local function ranged(state, abilities)
     local tables = Model.Tables(state)
     local armor = 1 - targetOf(state).armor
     local parts, total = {}, 0
+    local shotsLand = 0
     if state.ranged then
         local haste = shotHaste(state)
         local amount = swing(state, "ranged", state.rap) * tables.shot * haste / state.ranged.speed * armor
+        shotsLand = haste / state.ranged.speed * tables.shotLands
         total = total + amount
         parts[#parts + 1] = { name = "Shots", amount = amount }
     end
     local used, usedParts = plan(state, abilities, tables, function()
-        return { mana = manaASecond(state) }
+        return { mana = manaASecond(state, shotsLand) }
     end)
     for _, part in ipairs(usedParts) do
         parts[#parts + 1] = part
@@ -779,8 +1467,10 @@ end
 local function weave(state, abilities)
     local tables = Model.Tables(state)
     local armor = 1 - targetOf(state).armor
+    -- (the shots that land bring mana as at range: the trips' share of them is not taken off here)
+    local shotsLand = state.ranged and shotHaste(state) / state.ranged.speed * tables.shotLands or 0
     local used, usedParts = plan(state, abilities, tables, function()
-        return { mana = manaASecond(state) }
+        return { mana = manaASecond(state, shotsLand) }
     end)
     local strikes, trips = {}, 0
     for _, ability in ipairs(abilities) do
@@ -818,8 +1508,45 @@ end
 -- takes its own time and the taps that pay for it, and the mana you have and get back is time given
 -- back. The health a tap takes is not counted against you (a healer's, or a drain's, to make good).
 local TAP = { school = "shadow", cast = 0 }
+
+-- ONE OF A PLACE (ability.slot: a warlock's Banes - "Only one Bane per Warlock can be active on any one
+-- target", WoWSims Forever): of the abilities that hold one place on the enemy, the one that does the most
+-- a second where it is kept up in a fight of this length; the one you put first in your own rotation
+-- before that. The others are left out.
+local function oneOfASlot(state, abilities, tables)
+    local best
+    for _, ability in ipairs(abilities) do
+        if ability.slot then
+            local place = toldOf(state, ability)
+            local pace = Model.Value(state, ability, tables) * ceilingOf(state, ability, tables)
+            local was = best and best[ability.slot]
+            local wins = not was
+            if was and (place or math.huge) ~= (was.place or math.huge) then
+                wins = (place or math.huge) < (was.place or math.huge)
+            elseif was then
+                wins = pace > was.pace
+            end
+            if wins then
+                best = best or {}
+                best[ability.slot] = { ability = ability, place = place, pace = pace }
+            end
+        end
+    end
+    if not best then
+        return abilities
+    end
+    local out = {}
+    for _, ability in ipairs(abilities) do
+        if not ability.slot or best[ability.slot].ability == ability then
+            out[#out + 1] = ability
+        end
+    end
+    return out
+end
+
 local function caster(state, abilities)
     local tables = Model.Tables(state)
+    abilities = oneOfASlot(state, abilities, tables)
     local used, parts = plan(state, abilities, tables, function()
         return { mana = manaASecond(state) }
     end)
@@ -854,6 +1581,7 @@ function Model.PetDps(state)
     local shares = type(pet.shares) == "table" and pet.shares or {}
     local grown = (ns.Pet and ns.Pet.OwnerOf(state, pet.ownerKey) or 0) - (pet.ownerAt or 0)
     local moreAp, moreCast = (shares.ap or 0) * grown, (shares.spell or 0) * grown
+    local unpierced = { target = state.target, spellPen = 0 } -- (a pet's cast takes none of your Spell Piercing)
     local lands = math.max(0, 1 - target.meleeMiss / 100 - target.dodge / 100)
     local strike = lands + math.min(clamp(pet.crit or 0, 0, 100) / 100, lands) * (target.weaponCrit - 1)
     local spellLands = 1 - clamp(target.spellMiss, target.spellMissFloor, 100) / 100
@@ -888,7 +1616,7 @@ function Model.PetDps(state)
         if spell.school == "physical" then
             each = ((spell.weapon or 0) * average + (spell.flat or 0) + (spell.over or 0)) * strike * armor
         else
-            each = ((spell.flat or 0) + (spell.over or 0) + moreCast) * spellLands * (1 - Model.Resisted(state, spell.school))
+            each = ((spell.flat or 0) + (spell.over or 0) + moreCast) * spellLands * (1 - Model.Resisted(unpierced, spell.school))
                 * Model.Taken(state, spell.school)
         end
         local rate
@@ -919,7 +1647,11 @@ function Model.Dps(roleKey, state, abilities)
     if not how or type(state) ~= "table" then
         return nil
     end
-    abilities = type(abilities) == "table" and abilities or {}
+    abilities = Model.Modded(state, type(abilities) == "table" and abilities or {})
+    if Model.UNITS[roleKey] == "HPS" and not state.priced then
+        state = copy(state)
+        state.priced = true -- a healer short of mana mixes its heals (the plan's `priced`)
+    end
     local total, parts = how(state, abilities)
     -- half paced by mana, half flat out: each part's amount and pace the two halves' mean
     local paced = clamp(Model.PACED_SHARE, 0, 1)
@@ -930,18 +1662,27 @@ function Model.Dps(roleKey, state, abilities)
         if math.abs(freeTotal - total) > 1e-9 then
             local byName, merged = {}, {}
             for _, part in ipairs(parts) do
-                local entry = { name = part.name, amount = part.amount * paced, uses = part.uses and part.uses * paced or nil, each = part.each }
+                local entry = { name = part.name, amount = part.amount * paced, uses = part.uses and part.uses * paced or nil, each = part.each,
+                    rank = part.rank, paid = part.paid, cost = part.cost, opens = part.opens,
+                    points = part.points and part.points * paced or nil, spends = part.spends and part.spends * paced or nil }
                 byName[part.name], merged[#merged + 1] = entry, entry
             end
             for _, part in ipairs(freeParts) do
                 local entry = byName[part.name]
                 if not entry then
-                    entry = { name = part.name, amount = 0, uses = part.uses and 0 or nil, each = part.each }
+                    entry = { name = part.name, amount = 0, uses = part.uses and 0 or nil, each = part.each,
+                        rank = part.rank, paid = part.paid, cost = part.cost, opens = part.opens }
                     byName[part.name], merged[#merged + 1] = entry, entry
                 end
                 entry.amount = entry.amount + part.amount * (1 - paced)
                 if part.uses then
                     entry.uses = (entry.uses or 0) + part.uses * (1 - paced)
+                end
+                if part.points then
+                    entry.points = (entry.points or 0) + part.points * (1 - paced)
+                end
+                if part.spends then
+                    entry.spends = (entry.spends or 0) + part.spends * (1 - paced)
                 end
             end
             total, parts = total * paced + freeTotal * (1 - paced), {}
@@ -984,16 +1725,16 @@ end
 -- the outputs a role's number moves with, and the step each is tried at
 local STEPS = {
     melee = { ap = 10, meleeCrit = 1, meleeHit = 1, meleeHaste = 1, expertise = 1, spellDamage = 10, spellCrit = 1, spellHit = 1, spellPen = 10,
-        mana = 100, mp5Casting = 5, procDps = 1 },
-    ranged = { rap = 10, rangedCrit = 1, rangedHit = 1, rangedHaste = 1, mana = 100, mp5Casting = 5, ammoDps = 1, quiverHaste = 1 },
+        mana = 100, mp5Casting = 5, mp5 = 5, procDps = 1 },
+    ranged = { rap = 10, rangedCrit = 1, rangedHit = 1, rangedHaste = 1, mana = 100, mp5Casting = 5, mp5 = 5, ammoDps = 1, quiverHaste = 1 },
     weave = { rap = 10, rangedCrit = 1, rangedHit = 1, rangedHaste = 1, ap = 10, meleeCrit = 1, meleeHit = 1, expertise = 1,
-        mana = 100, mp5Casting = 5, ammoDps = 1, quiverHaste = 1 },
-    caster = { spellDamage = 10, spellCrit = 1, spellHit = 1, spellHaste = 1, spellPen = 10, mana = 100, mp5Casting = 5, tapMana = 10 },
-    healer = { healing = 10, spellCrit = 1, spellHaste = 1, mana = 100, mp5Casting = 5 },
+        mana = 100, mp5Casting = 5, mp5 = 5, ammoDps = 1, quiverHaste = 1 },
+    caster = { spellDamage = 10, spellCrit = 1, spellHit = 1, spellHaste = 1, spellPen = 10, mana = 100, mp5Casting = 5, mp5 = 5, tapMana = 10 },
+    healer = { healing = 10, spellCrit = 1, spellHaste = 1, mana = 100, mp5Casting = 5, mp5 = 5 },
 }
 -- a chance to hit stops counting at the cap: at the cap one more point adds nothing, yet the points you
 -- have are worth what the last of them added - so these are weighed by the better of one more and one less
-local CAPPED = { meleeHit = true, rangedHit = true, spellHit = true, spellPen = true, expertise = true }
+local CAPPED = { meleeHit = true, rangedHit = true, spellHit = true, expertise = true }
 Model.STEPS = STEPS
 -- a spec's way of playing (Worth.STYLES) is worked out by the model of its base
 for key, style in pairs(type(ns.Worth) == "table" and type(ns.Worth.STYLES) == "table" and ns.Worth.STYLES or {}) do
@@ -1002,7 +1743,7 @@ end
 
 -- One point of each output, in the role's unit, at this state - and the number itself:
 --   { unit, total, parts, weights = { [output] = a point } }
--- `survival` (1, or 2 for "survival first"): health and armor get a weight too - what a point adds to
+-- `survival` (0.5, or 1 for "survival first"): health and armor get a weight too - what a point adds to
 -- your effective health, said in the role's unit: 1% more effective health = `survival`% more of the number.
 function Model.Weights(roleKey, state, abilities, survival)
     if type(state) == "table" then
@@ -1074,4 +1815,204 @@ function Model.WeaponWorth(roleKey, state, abilities, hand, dps, speed)
     local with = Model.Dps(roleKey, Model.Apply(state, nil, { [hand] = { dps = dps, speed = speed } }), abilities).total
     local without = Model.Dps(roleKey, Model.Apply(state, nil, { [hand] = false }), abilities).total
     return with - without
+end
+
+------------------------------------------------------------------------
+-- Luck
+------------------------------------------------------------------------
+-- The number is the AVERAGE fight: every crit and every proc at its own rate. A real fight has only so
+-- many rolls, and comes out above or below. (The user, 2026-12-27: "for procs and crits we need to model a
+-- standard proc rate but also establish how 'lucky' someone got" / "sim to 50th percentile of luck but also
+-- be able to achieve 100th (based on data not 100% crit rate)". The ten best logged enhancement kills of
+-- one three-minute boss crit on 26% to 42% of their swings; of a ninety-second one, 17% to 47%.)
+--
+-- How far out: something that happens with chance p on each of n rolls happens on a share p of them, give
+-- or take sqrt(p (1 - p) / n) - one SPREAD. Each gamble on its own is moved a spread up and a spread
+-- down and the number worked out both ways: half the difference is what that gamble's luck is worth.
+-- The gambles know nothing of each other, so the whole is the root of the sum of their squares.
+-- The gambles (his pick: crits and procs - a miss, a dodge, a glancing blow stay at their average):
+--   crit   swings of both hands and strikes: state.crit            (Windfury's extra attacks are not counted as rolls)
+--   shot   shots and what is fired with the weapon: state.rangedCrit
+--   spell  casts that land at once (damage, or a healer's heals): state.spellCrit - what lands over time has no crit
+--   windfury, totemFury   a hit of the main hand that lands, by the chance its words give
+--   maelstrom             a hit that lands, by its rate a minute
+--   a piece's chance on hit, each on its own (state.itemProcs)
+-- A pet's own crits are not in it. A fight's length is the target's: a short fight swings wider.
+-- One fight in ten is luckier than ONE_IN_TEN spreads above the average, one in ten unluckier than as
+-- many below (his pick). How lucky the luckiest LOGGED kill was is the logs' to say (Logs.lua).
+Model.ONE_IN_TEN = 1.2816
+
+local LUCK_NAMES = {
+    crit = "crits of swings and strikes", shot = "crits of shots", spell = "crits of spells", heal = "crits of heals",
+    windfury = "Windfury Weapon", totemFury = "Windfury Totem", maelstrom = "Maelstrom Weapon",
+}
+
+-- -> { average, sd (of the number, one spread of all the gambles together), fight (seconds),
+--      sources = { { key, name, chance (a roll's), trials (rolls in the fight), spread (of the share), sd (of the number) }, ... } }
+-- the biggest gamble first. `done`: Model.Dps's answer for this state, where it is at hand. Nil for a
+-- role the model does not speak for.
+function Model.Luck(roleKey, state, abilities, done)
+    local how = BY_ROLE[roleKey]
+    if not how or type(state) ~= "table" then
+        return nil
+    end
+    abilities = type(abilities) == "table" and abilities or {}
+    done = type(done) == "table" and type(done.parts) == "table" and done or Model.Dps(roleKey, state, abilities)
+    if not done then
+        return nil
+    end
+    local target, tables = targetOf(state), Model.Tables(state)
+    local fight = target.fight or Model.TARGET.fight
+    local used = {}
+    for _, part in ipairs(done.parts) do
+        if type(part.name) == "string" and type(part.uses) == "number" then
+            used[part.name] = (used[part.name] or 0) + part.uses
+        end
+    end
+    -- the rolls a second: strikes (and those that land), what is fired, casts that land at once
+    local strikes, strikesLand, fired, casts = 0, 0, 0, 0
+    for _, ability in ipairs(abilities) do
+        local uses = type(ability.name) == "string" and used[ability.name] or 0
+        if uses > 0 and not ability.totem then
+            if ability.school == "physical" then
+                if (ability.weapon or 0) > 0 or (ability.flat or 0) > 0 then
+                    if ability.ranged then
+                        fired = fired + uses
+                    else
+                        strikes, strikesLand = strikes + uses, strikesLand + uses * tables.yellowLands
+                    end
+                end
+            elseif (ability.flat or 0) > 0 then
+                casts = casts + uses
+            end
+        end
+    end
+    local haste = 1 + math.max(-50, state.haste or 0) / 100
+    local swings, mainSwings = 0, 0
+    if how == melee then
+        for _, hand in ipairs({ "main", "off" }) do
+            if state[hand] then
+                swings = swings + haste / state[hand].speed
+            end
+        end
+        mainSwings = state.main and haste / state.main.speed or 0
+    end
+    local sources = {}
+    -- one gamble: a chance p on n rolls, and how the state is with the chance moved by `by` (a share)
+    local function gamble(key, name, p, n, with)
+        if p <= 0 or p >= 1 or n < 1 then
+            return
+        end
+        local spread = math.sqrt(p * (1 - p) / n)
+        local up, down = math.min(spread, 1 - p), math.min(spread, p)
+        local high, low = Model.Dps(roleKey, with(up), abilities), Model.Dps(roleKey, with(-down), abilities)
+        local sd = high and low and (high.total - low.total) / 2 or 0
+        if sd > 1e-9 then
+            sources[#sources + 1] = { key = key, name = name or LUCK_NAMES[key] or key, chance = p, trials = n, spread = spread, sd = sd }
+        end
+    end
+    local function stateWith(field, by)
+        local out = copy(state)
+        out[field] = (state[field] or 0) + by * 100
+        return out
+    end
+    local critLess = target.critLess or 0
+    -- crits
+    if how == melee or (how == weave and strikes > 0) then
+        gamble("crit", nil, clamp((state.crit or 0) - critLess, 0, 100) / 100, (swings + strikes) * fight, function(by)
+            return stateWith("crit", by)
+        end)
+    end
+    if (how == ranged or how == weave) and state.ranged then
+        gamble("shot", nil, clamp((state.rangedCrit or 0) - critLess, 0, 100) / 100, (shotHaste(state) / state.ranged.speed + fired) * fight, function(by)
+            return stateWith("rangedCrit", by)
+        end)
+    end
+    gamble(Model.UNITS[roleKey] == "HPS" and "heal" or "spell", nil, clamp(state.spellCrit or 0, 0, 100) / 100, casts * fight, function(by)
+        return stateWith("spellCrit", by)
+    end)
+    -- what goes off by chance on a hit (melee)
+    if how == melee and state.main then
+        local procs = type(state.procs) == "table" and state.procs or {}
+        local mainLands = mainSwings * tables.whiteLands + strikesLand
+        local allLands = swings * tables.whiteLands + strikesLand
+        local function procWith(key, change)
+            local out = copy(state)
+            out.procs = {}
+            for name, value in pairs(procs) do
+                out.procs[name] = value
+            end
+            local moved = {}
+            for name, value in pairs(procs[key]) do
+                moved[name] = value
+            end
+            change(moved)
+            out.procs[key] = moved
+            return out
+        end
+        for _, key in ipairs({ "windfury", "totemFury" }) do
+            if type(procs[key]) == "table" and type(procs[key].chance) == "number" then
+                gamble(key, nil, procs[key].chance / 100, mainLands * fight, function(by)
+                    return procWith(key, function(moved)
+                        moved.chance = procs[key].chance + by * 100
+                    end)
+                end)
+            end
+        end
+        if type(procs.maelstrom) == "table" and type(procs.maelstrom.ppm) == "number" and procs.maelstrom.ppm > 0 then
+            local each = math.min(1, procs.maelstrom.ppm * state.main.speed / 60)
+            gamble("maelstrom", nil, each, allLands * fight, function(by)
+                return procWith("maelstrom", function(moved)
+                    moved.ppm = procs.maelstrom.ppm * (each + by) / each
+                end)
+            end)
+        end
+        -- a piece's chance on hit: by the hits of the hand it is in (a trinket's: of both)
+        for index, proc in ipairs(type(state.itemProcs) == "table" and state.itemProcs or {}) do
+            local lands, each = 0, 0
+            for _, hand in ipairs({ "main", "off" }) do
+                if state[hand] and (proc.hand == nil or proc.hand == hand) then
+                    local hits = haste / state[hand].speed * tables.whiteLands + (hand == "main" and strikesLand or 0)
+                    lands = lands + hits
+                    each = each + hits * (proc.kind == "ppm" and math.min(1, (proc.rate or 0) * state[hand].speed / 60) or (proc.rate or 0) / 100)
+                end
+            end
+            each = lands > 0 and each / lands or 0
+            if each > 0 and (proc.rate or 0) > 0 then
+                gamble("item" .. index, proc.name or "A chance on hit", each, lands * fight, function(by)
+                    local out = copy(state)
+                    out.itemProcs = {}
+                    for at, other in ipairs(state.itemProcs) do
+                        out.itemProcs[at] = other
+                    end
+                    local moved = {}
+                    for name, value in pairs(proc) do
+                        moved[name] = value
+                    end
+                    moved.rate = proc.rate * (each + by) / each
+                    out.itemProcs[index] = moved
+                    return out
+                end)
+            end
+        end
+    end
+    local sum = 0
+    for _, source in ipairs(sources) do
+        sum = sum + source.sd * source.sd
+    end
+    table.sort(sources, function(a, b)
+        if a.sd ~= b.sd then
+            return a.sd > b.sd
+        end
+        return a.key < b.key
+    end)
+    return { average = done.total, sd = math.sqrt(sum), fight = fight, sources = sources }
+end
+
+-- The number a fight comes out at that is so many spreads lucky (below nothing: unlucky) - nil without luck
+function Model.LuckAt(luck, spreads)
+    if type(luck) ~= "table" or type(luck.average) ~= "number" or type(spreads) ~= "number" then
+        return nil
+    end
+    return luck.average + spreads * (luck.sd or 0)
 end

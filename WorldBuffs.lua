@@ -97,7 +97,10 @@ local function armor(points)
     return { armor = points }
 end
 -- auras: the buff's other names on you; talent: the caster's improving talent, per cent (Classic's);
--- enemy: a debuff on the target; group: one of the group stands at a time
+-- enemy: a debuff on the target; group: one of the group stands at a time; shares: the debuffs of one
+-- such word do not add up - the larger counts (Faerie Fire beside Curse of Recklessness: both stay on
+-- the target and its armor drops as under one of them - WoWSims Forever's evidence note EV-0256, which
+-- also read 505 armor for the top rank of each)
 Buffs.NATURAL = {
     { key = "fort", short = "Fort", name = "Power Word: Fortitude", auras = { "Prayer of Fortitude" }, talent = 30,
         ranks = { rank(1, 1243, gives("sta", 3)), rank(12, 1244, gives("sta", 8)), rank(24, 1245, gives("sta", 20)),
@@ -145,14 +148,25 @@ Buffs.NATURAL = {
     { key = "expose", short = "Expose", name = "Expose Armor", enemy = true, group = "armor",
         ranks = { rank(14, 8647, armor(400)), rank(26, 8649, armor(725)), rank(36, 8650, armor(1050)), rank(46, 11197, armor(1375)),
             rank(56, 11198, armor(1700)) } },
-    { key = "ff", short = "Faerie Fire", name = "Faerie Fire", enemy = true,
+    { key = "ff", short = "Faerie Fire", name = "Faerie Fire", enemy = true, shares = "lesserArmor",
         ranks = { rank(18, 770, armor(175)), rank(30, 778, armor(285)), rank(42, 9749, armor(395)), rank(54, 9907, armor(505)) } },
-    { key = "reck", short = "Recklessness", name = "Curse of Recklessness", enemy = true,
-        ranks = { rank(14, 704, armor(140)), rank(28, 7658, armor(290)), rank(42, 7659, armor(465)), rank(56, 11717, armor(640)) } },
+    { key = "reck", short = "Recklessness", name = "Curse of Recklessness", enemy = true, shares = "lesserArmor",
+        ranks = { rank(14, 704, armor(140)), rank(28, 7658, armor(290)), rank(42, 7659, armor(465)), rank(56, 11717, armor(505)) } },
     -- (new spells in Forever: Classic's amounts are another spell's - the game's words or nothing)
     { key = "elements", short = "Elements", name = "Curse of the Elements", enemy = true,
         ranks = { rank(20, 440892), rank(30, 1311676), rank(40, 1311677), rank(50, 1311680) } },
+    -- What the top kills of Forever's public logs have on the boss beside those (472 kills of eight specs,
+    -- 2026-12-27): Judgement of Wisdom in 96% of them, Hunter's Mark in 90%. Classic's amounts by rank.
+    -- (Judgement of Wisdom: the mana a hit that lands may bring - Buffs.HIT_MANA_CHANCE; the model's
+    -- state.hitMana. Hunter's Mark: ranged attack power for whoever shoots at the target.)
+    { key = "jow", short = "Wisdom judgement", name = "Judgement of Wisdom", enemy = true,
+        ranks = { rank(38, 20186, { mana = 33 }), rank(48, 20354, { mana = 46 }), rank(58, 20355, { mana = 59 }) } },
+    { key = "hmark", short = "Hunter's Mark", name = "Hunter's Mark", enemy = true,
+        ranks = { rank(6, 1130, { rap = 20 }), rank(22, 14323, { rap = 45 }), rank(40, 14324, { rap = 75 }), rank(58, 14325, { rap = 110 }) } },
 }
+-- Half the hits that land on a judged target bring the mana (WoWSims Forever's evidence note EV-0212: 51.2%
+-- of 9,141 swings at rank 3, 51.0% at rank 2 - a flat chance, not a rate a minute)
+Buffs.HIT_MANA_CHANCE = 0.5
 -- every buff there is: the world's, then the natural ones
 local ALL = {}
 for _, buff in ipairs(Buffs.LIST) do
@@ -176,7 +190,7 @@ Buffs.ALL = ALL
 
 -- your level (a rank is chosen by it)
 function Buffs.Level()
-    local level = ns.Number(_G.UnitLevel, "player")
+    local level = ns.Level()
     return level and level > 0 and level or 60
 end
 
@@ -234,6 +248,16 @@ function Buffs.ParseEnemy(text)
             sentence = string.gsub(sentence, "resistances? by " .. N, into(out.resist))
             sentence = string.gsub(sentence, "damage taken[^%%#]- by " .. N .. "%%", into(out.taken))
             sentence = string.gsub(sentence, "taking " .. N .. "%% increased", into(out.taken))
+            -- "... have a chance of restoring 59 mana to the attacker" (a judgement); not "to the caster"
+            local mana = not string.find(sentence, "to the caster", 1, true) and number(string.match(sentence, "restor%a* " .. N .. " mana"))
+            if mana then
+                out.mana, found = math.max(out.mana or 0, mana), true
+            end
+            -- "increasing the ranged attack power of all attackers against that target by 110"
+            local shots = number(string.match(sentence, "ranged attack power of all attackers.- by " .. N))
+            if shots then
+                out.rap, found = (out.rap or 0) + shots, true
+            end
             local points = number(string.match(sentence, "armor.- by " .. N))
             if points then
                 out.armor, found = out.armor + points * times, true
@@ -640,19 +664,27 @@ end
 -- off }, taken = { [school | "all"] = per cent more }, rows = { { key, short, name, from, effects, unread } } }
 function Buffs.Enemy()
     local picked = Buffs.Picked()
-    local out = { armor = 0, resist = {}, taken = {}, rows = {} }
+    local out = { armor = 0, resist = {}, taken = {}, mana = 0, rap = 0, rows = {} }
+    local shared = {}
     for _, buff in ipairs(Buffs.NATURAL) do
         if buff.enemy and picked[buff.key] then
             local known = Buffs.Known(buff)
             local effects = known.effects
             if effects then
-                out.armor = out.armor + (effects.armor or 0)
+                local armor = effects.armor or 0
+                if buff.shares then
+                    -- (the larger of the ones that share: what this one adds over the one counted so far)
+                    armor, shared[buff.shares] = math.max(0, armor - (shared[buff.shares] or 0)), math.max(armor, shared[buff.shares] or 0)
+                end
+                out.armor = out.armor + armor
                 for school, points in pairs(effects.resist or {}) do
                     out.resist[school] = (out.resist[school] or 0) + points
                 end
                 for school, share in pairs(effects.taken or {}) do
                     out.taken[school] = (out.taken[school] or 0) + share
                 end
+                out.mana = math.max(out.mana, effects.mana or 0) -- (one judgement pays at a time: the larger)
+                out.rap = out.rap + (effects.rap or 0)
             end
             out.rows[#out.rows + 1] = { key = buff.key, short = buff.short, name = buff.name, from = known.from, effects = effects,
                 level = known.level, unread = (not effects) or nil, text = known.from ~= "game" and known.text or nil }

@@ -9,8 +9,10 @@
 --   * a bonus that counts only in one kind of place ("Strength increased by 6 in Mountainous areas",
 --     "... This effect is doubled in Snowy areas"): kept apart as piece.boosts, counted only where the
 --     place counts (Place.lua);
---   * what is NOT counted: a "Use:" or "Chance on hit:" line, an "Equip:" line nothing here reads -
---     piece.uncounted says so, and the window says so on the row.
+--   * what is NOT counted: a "Use:" line, an "Equip:" line nothing here reads - piece.uncounted says
+--     so, and the window says so on the row;
+--   * a chance on YOUR hit (a weapon's "Chance on hit:" line, a trinket's "Chance to strike your melee
+--     target ..."): piece.procs, where the rate table (Data\Procs.lua) has the item - Items.Procs.
 --
 -- The reading of the stat table, the lines and the enchant is AKForeverTooltip's (its Stats.Read,
 -- Stats.ReadLines, Stats.ReadEnchant), copied so this addon stands alone.
@@ -296,8 +298,84 @@ local function isRed(color)
     return r > 0.9 and g < 0.25 and b < 0.25
 end
 
+-- WHAT A PIECE DOES TO SPELLS IT NAMES (a shaman's totem, a druid's idol, a paladin's libram; the user,
+-- 2026-12-24: "it is not doing any analysis on my totem slot (shaman) - this needs to be simmed as well").
+-- A sentence -> { names = { "lesser healing wave", ... }, <field> = amount } | nil. The fields:
+--   power        spell power on those spells alone ("by up to 80")      percent      per cent more of them
+--   flat         damage on each use ("damage dealt by ... by 30")       crit         per cent crit on them
+--   cost         mana off each cast          costPercent  per cent off  cast, cooldown   seconds off
+-- The model counts them (Model.Mods); a spell it does not know by that name moves no number.
+local SPELL_TEXTS = {
+    { "^increases healing done by (.+) by up to ([%d%.]+)$", "power" },
+    { "^increases damage done by (.+) by up to ([%d%.]+)$", "power" },
+    { "^increases damage dealt by (.+) by up to ([%d%.]+)$", "power" },
+    { "^increases damage and healing done by (.+) by up to ([%d%.]+)$", "power" },
+    { "^increases healing done by (.+) by ([%d%.]+)%%$", "percent" },
+    { "^increases damage done by (.+) by ([%d%.]+)%%$", "percent" },
+    { "^increases damage dealt by (.+) by ([%d%.]+)%%$", "percent" },
+    { "^increases damage of (.+) by ([%d%.]+)%%$", "percent" },
+    { "^increases damage dealt by (.+) by ([%d%.]+)$", "flat" },
+    { "^increases damage done by (.+) by ([%d%.]+)$", "flat" },
+    { "^reduces base mana cost of (.+) by ([%d%.]+)%%$", "costPercent" },
+    { "^reduces mana cost of (.+) by ([%d%.]+)%%$", "costPercent" },
+    { "^reduces base mana cost of (.+) by ([%d%.]+)$", "cost" },
+    { "^reduces mana cost of (.+) by ([%d%.]+)$", "cost" },
+    { "^reduces cast time of (.+) by ([%d%.]+) sec", "cast" },
+    { "^reduces casting time of (.+) by ([%d%.]+) sec", "cast" },
+    { "^reduces cooldown of (.+) by ([%d%.]+) sec", "cooldown" },
+    { "^reduces cooldown of (.+) by ([%d%.]+) min", "cooldown", 60 },
+    { "^increases critical strike chance of (.+) by ([%d%.]+)%%$", "crit" },
+    { "^increases critical hit chance of (.+) by ([%d%.]+)%%$", "crit" },
+}
+-- words that name no spell of yours: a school, everything
+local NO_SPELL = { "spells and effects", "magical", "all spells", "all attacks", "melee", "ranged", "attacks", "undead", "demons",
+    "beasts", "dragonkin", "elementals", "giants", "humanoids", "critters", "mechanical" }
+local function spellNames(words)
+    for _, no in ipairs(NO_SPELL) do
+        if string.find(words, no, 1, true) then
+            return nil
+        end
+    end
+    local names = {}
+    words = string.gsub(words, ",? and ", ",")
+    words = string.gsub(words, ",? or ", ",")
+    for name in string.gmatch(words, "[^,]+") do
+        name = string.gsub(string.gsub(name, "^%s+", ""), "%s+$", "")
+        name = string.gsub(name, "^your ", "")
+        name = string.gsub(name, "^the ", "")
+        name = string.gsub(name, " spells?$", "")
+        name = string.gsub(name, " abilit[yi]e?s?$", "")
+        if name == "" or SCHOOL_FIELD[name] or string.find(name, "%d") then
+            return nil
+        end
+        names[#names + 1] = name
+    end
+    return #names > 0 and names or nil
+end
+local function readSpells(sentence)
+    local plain = string.gsub(sentence, "[%s%.]+$", "")
+    plain = string.gsub(plain, "^increases the ", "increases ")
+    plain = string.gsub(plain, "^reduces the ", "reduces ")
+    for _, pattern in ipairs(SPELL_TEXTS) do
+        local words, amount = string.match(plain, pattern[1])
+        amount = tonumber(amount)
+        local names = words and amount and spellNames(words)
+        if names then
+            return { names = names, [pattern[2]] = amount * (pattern[3] or 1) }
+        end
+    end
+    return nil
+end
+Items.ReadSpells = readSpells
+
 -- one plain sentence's numbers, added to `into` ({ percent = {}, flat = {} }); false when nothing read
 local function readPlain(sentence, into)
+    -- "Allows 8% of your Mana regeneration to continue while casting."
+    local share = tonumber((string.match(sentence, "^allows ([%d%.]+)%% of your mana regeneration to continue while casting")))
+    if share then
+        into.percent.castingShare = (into.percent.castingShare or 0) + share
+        return true
+    end
     -- "Increases healing done by up to 21 and damage done by up to 7 for all magical spells and effects."
     local heals, hurts = string.match(sentence, "healing done by up to ([%d%.]+) and damage done by up to ([%d%.]+) for all magical spells")
     if heals then
@@ -330,6 +408,13 @@ local function readPlain(sentence, into)
             into.flat[pattern[2]] = (into.flat[pattern[2]] or 0) + amount
             return true
         end
+    end
+    -- what it does to spells it names (a totem's line)
+    local spell = readSpells(sentence)
+    if spell then
+        into.spells = into.spells or {}
+        into.spells[#into.spells + 1] = spell
+        return true
     end
     -- "Healing increased by 11", "Increases your Strength by 6": a name and an amount
     local name, amount = string.match(sentence, "^(.-) increased by ([%d%.]+)%.?$")
@@ -482,7 +567,8 @@ function Items.ReadLines(lines)
         return found
     end
     local types = type(Enum) == "table" and Enum.TooltipDataLineType
-    local enchantType = type(types) == "table" and types.ItemEnchantmentPermanent or ENCHANT_LINE
+    local enchantType = type(types) == "table" and types.ItemEnchantmentPermanent or ENCHANT_LINE
+    local setListing = false -- between a set's header and its first bonus: the pieces it names
     for index, line in ipairs(lines) do
         if not ns.IsSecret(line) and type(line) == "table" then
             local left, right = textOf(line.leftText), textOf(line.rightText)
@@ -511,16 +597,29 @@ function Items.ReadLines(lines)
             end
             if string.find(lower, "^unique%-equipped") then
                 found.unique = true
+                -- "Unique-Equipped: Argent Dawn Trinket (1)": a family, and how many of it go on at once
+                local family, most = string.match(lower, "^unique%-equipped:%s*(.-)%s*%((%d+)%)%s*$")
+                if family and family ~= "" then
+                    found.family, found.familyMost = family, tonumber(most)
+                end
+                found.uniqueText = left
             end
             -- a set: its name and count, then its bonuses
             local setName, have, total = string.match(left or "", "^(.+) %((%d+)/(%d+)%)$")
             local need, words = string.match(left or "", "^%((%d+)%) Set: (.+)$")
             local on = not need and string.match(left or "", "^Set: (.+)$") or nil
             if setName and index > 1 then
-                found.set = { name = setName, have = tonumber(have), total = tonumber(total), bonuses = {} }
+                -- `header`: the line as the game wrote it. On Forever the number after the slash is NOT the set's
+                -- size (the user, 2026-12-28: "seeing 2/0 set bonus ... and 1/1 for a set of 5" - The Five
+                -- Thunders read (2/0), the Defias set (1/1)). `listed`: the pieces the tooltip names under it.
+                found.set = { name = setName, have = tonumber(have), total = tonumber(total), bonuses = {}, header = left, listed = 0 }
+                setListing = true
             elseif found.set and (need or on) then
+                setListing = false
                 found.set.bonuses[#found.set.bonuses + 1] = { need = tonumber(need), text = need and words or on, on = on ~= nil or nil,
                     adds = readBonus(need and words or on) }
+            elseif found.set and setListing and left and string.find(left, "%S") then
+                found.set.listed = found.set.listed + 1 -- a piece of the set, named under its header
             end
             local lineType = not ns.IsSecret(line.type) and line.type or nil
             if left and lineType == enchantType then
@@ -544,6 +643,11 @@ function Items.ReadLines(lines)
                 end
                 for field, amount in pairs(base.flat) do
                     found.flat[field] = (found.flat[field] or 0) + amount
+                end
+                for _, spell in ipairs(base.spells or {}) do
+                    spell.text = left
+                    found.spells = found.spells or {}
+                    found.spells[#found.spells + 1] = spell
                 end
                 for _, entry in ipairs(versus or {}) do
                     entry.text = left
@@ -588,6 +692,11 @@ end
 ------------------------------------------------------------------------
 -- The piece
 ------------------------------------------------------------------------
+-- Pieces of which one goes on at a time though each is another item, where the tooltip's "Unique-Equipped"
+-- may name no family. The Argent Dawn's trinkets (the user, 2026-12-24: "it recommends a seal of the dawn
+-- + rune of the dawn which is impossible, you can only have one").
+Items.FAMILIES = { [12846] = "argent dawn trinket", [13209] = "argent dawn trinket", [19812] = "argent dawn trinket" }
+
 local RANGED_LOCS = { INVTYPE_RANGED = true, INVTYPE_RANGEDRIGHT = true, INVTYPE_THROWN = true }
 
 -- info = { name, quality, level, minLevel, equipLoc, classID, subclassID, icon }; raw = the stat table;
@@ -600,6 +709,8 @@ function Items.Build(info, raw, lines)
         flat = stats.flat, rating = stats.rating, resist = stats.resist,
         textPercent = said.percent, enchantPercent = {},
         speed = said.speed, unusable = said.unusable, red = said.red, unique = said.unique,
+        family = said.family, familyMost = said.familyMost, uniqueText = said.uniqueText,
+        spellMods = said.spells,
         boosts = said.boosts, uncounted = said.uncounted, versus = said.versus, set = said.set,
         ranged = RANGED_LOCS[info.equipLoc or ""] == true,
         noStats = type(raw) ~= "table" or nil,
@@ -745,6 +856,102 @@ local function shooting(piece, lines)
     piece.unread = found == nil or nil -- its words are not there (yet): it counts for nothing
 end
 
+-- A PIECE'S CHANCE ON HIT (the user, 2026-12-26: "Add item procs"). A tooltip says what the effect does
+-- and never how often: the rate is WoWSims Forever's, by item (Data\Procs.lua: so many times a minute, or
+-- a per cent a hit, and the seconds between two). The effect is the line's own words:
+--   an amount of damage  -> piece.procs = { { name, kind = "ppm" | "chance", rate, icd, sure, flat, over,
+--                           school, weapon = true (a weapon's: its own hits alone) } }   the model counts it
+--   extra attacks        -> the same, with attacks = how many
+--   a stat for a while   -> its share of the fight at that rate, added to the piece's stats - an estimate
+--                           (piece.procEstimate), as Crusader's is
+-- No rate for the item, or words nothing here reads: the line stays "not counted". Not read: what answers
+-- a hit you take, what a spell cast sets off, a ranged weapon's, "N times as much damage to" a kind of enemy.
+local ON_HIT = { "your melee target", "melee and ranged attacks have a chance", "chance on melee hit", "chance on hit",
+    "attacks have a chance", "harmful spell or attack", "successful melee attack", "chance on striking the enemy" }
+local WEAPON_LOCS = { INVTYPE_WEAPON = true, INVTYPE_2HWEAPON = true, INVTYPE_WEAPONMAINHAND = true, INVTYPE_WEAPONOFFHAND = true }
+local ATTACK_WORDS = { an = 1, a = 1, one = 1, two = 2, three = 3 }
+
+-- the effect's words -> { attacks } | { flat, over, school } | { adds, seconds } | nil
+local function readProc(body)
+    local first = string.match(string.gsub(body, "%.%s+", "\n"), "^%s*([^\n]+)") or ""
+    local lower = string.lower(first)
+    local count = string.match(lower, "(%w+) extra attacks?")
+    local attacks = tonumber(count) or ATTACK_WORDS[count or ""]
+    if attacks then
+        return { attacks = attacks }
+    end
+    local name, amount, seconds = string.match(lower, "increases? y?o?u?r? ?(.-) by (%d+)[^%.]- for (%d+) sec")
+    local adds = name and Items.ReadAdds("+" .. amount .. " " .. name) or nil
+    if adds then
+        return { adds = adds, seconds = tonumber(seconds) }
+    end
+    -- ("Steals 56 life from target enemy": life stolen is health taken - damage, as a drain's is)
+    first = string.gsub(first, "(%d) life ", "%1 health ")
+    local parsed = ns.Spells and ns.Spells.Parse(first) or nil
+    local damage = parsed and not parsed.heal and parsed.damage or nil
+    if damage and (damage.flat or 0) + (damage.over or 0) > 0 then
+        return { flat = damage.flat or 0, over = damage.over or 0, school = damage.school or (damage.drained and "shadow") or "physical" }
+    end
+    return nil
+end
+
+function Items.Procs(piece, lines)
+    local row = type(ns.ProcData) == "table" and piece.id and ns.ProcData[piece.id] or nil
+    if type(row) ~= "table" or ns.IsSecret(lines) or type(lines) ~= "table" then
+        return
+    end
+    local kind = (row[1] == 1 and "ppm") or (row[1] == 2 and "chance") or nil
+    local rate = row[2]
+    if not kind or type(rate) ~= "number" or rate <= 0 then
+        return
+    end
+    for _, line in ipairs(lines) do
+        local left = not ns.IsSecret(line) and type(line) == "table" and textOf(line.leftText) or nil
+        local lower = left and string.lower(left) or ""
+        local body
+        if string.sub(lower, 1, 14) == "chance on hit:" then
+            body = string.sub(left, 15)
+        elseif string.sub(lower, 1, 6) == "equip:" then
+            for _, words in ipairs(ON_HIT) do
+                if string.find(lower, words, 1, true) then
+                    body = string.sub(left, 7)
+                    break
+                end
+            end
+        end
+        local read = body and readProc(body) or nil
+        local counted = false
+        if read and read.adds then
+            -- up for a share of the fight: going off `rate` times a minute, each for `seconds`
+            if kind == "ppm" then
+                local share = 1 - math.exp(-read.seconds * rate / 60)
+                for field, amount in pairs(read.adds.flat) do
+                    piece.flat[field] = (piece.flat[field] or 0) + amount * share
+                end
+                for key, amount in pairs(read.adds.rating) do
+                    piece.rating[key] = (piece.rating[key] or 0) + amount * share
+                end
+                piece.procEstimate, counted = true, true
+            end
+        elseif read then
+            piece.procs = piece.procs or {}
+            piece.procs[#piece.procs + 1] = { name = piece.name, kind = kind, rate = rate, icd = type(row[3]) == "number" and row[3] or 0,
+                sure = row[4], flat = read.flat, over = read.over, school = read.school, attacks = read.attacks,
+                weapon = WEAPON_LOCS[piece.equipLoc or ""] or nil }
+            counted = true
+        end
+        if counted and type(piece.uncounted) == "table" then
+            local kept = {}
+            for _, words in ipairs(piece.uncounted) do
+                if words ~= left then
+                    kept[#kept + 1] = words
+                end
+            end
+            piece.uncounted = kept
+        end
+    end
+end
+
 function Items.Read(link, lines)
     local api = type(C_Item) == "table" and C_Item or nil
     local id = Items.IdOf(link)
@@ -793,8 +1000,13 @@ function Items.Read(link, lines)
         equipLoc = equipLoc, classID = instant[6], subclassID = instant[7], icon = instant[5],
     }, raw, lines)
     piece.id, piece.link, piece.lines = id, link, lines
+    -- a family the game's line did not name
+    if not piece.family and Items.FAMILIES[id] then
+        piece.family, piece.familyMost, piece.unique = Items.FAMILIES[id], 1, true
+    end
     piece.subType = type(instant[3]) == "string" and instant[3] or nil
     shooting(piece, lines)
+    Items.Procs(piece, lines)
     local told, bind = pcall(function()
         return (select(14, api.GetItemInfo(link)))
     end)

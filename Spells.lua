@@ -17,6 +17,8 @@
 -- Not every spell with a number is something to press on a boss. LEFT OUT, each with its reason
 -- ('/ll model' lists them): what hits everything around, a totem's or a pet's damage, what answers a
 -- hit you take, a number the words do not give. Never a guess.
+-- (Two that ARE pressed on one enemy, Spells.OfTotem: a fire totem whose words give its pace - Magma
+-- Totem - and Fire Nova, which bursts from the fire totem that stands.)
 --
 -- Two effects that are not abilities are read too: Windfury Weapon's extra attacks (the imbue's words)
 -- and Flurry (the talent's words).
@@ -25,6 +27,7 @@ local _, ns = ...
 local Spells = {}
 ns.Spells = Spells
 Spells.stats = { reads = 0, spells = 0, empty = 0 }
+Spells.COST_RETRY = 30 -- seconds until a list read with a cost untold is read again
 
 local function number(text)
     return tonumber((string.gsub(text or "", ",", "")))
@@ -37,7 +40,15 @@ local SCHOOL_WORDS = { holy = true, fire = true, nature = true, frost = true, sh
 
 -- after an amount, how many times it lands and for how long: "each second for 3 sec", "every 2 sec for
 -- 10 sec", "every 1 sec. Lasts 5 sec" -> times, seconds
-local function ticks(after)
+-- (before: the words ahead of the amount, lower case - a totem's "for 20 sec that causes 73 Fire damage
+-- to creatures within 8 yards every 2 seconds" names its length there, in the same sentence)
+local function ticks(after, before)
+    -- the pace is this amount's only where no other amount stands between: in "50 to 150 damage and deals
+    -- an additional 13 damage every 1 sec for 10 sec" it is the 13's
+    local gap = string.match(after, "^([^%.]-)each second") or string.match(after, "^([^%.]-)every ")
+    if gap and string.find(string.lower(gap), "damage", 1, true) then
+        return 1, nil
+    end
     local duration = string.match(after, "^[^%.]-each second for (%d+) sec")
     if duration then
         return tonumber(duration), tonumber(duration)
@@ -49,6 +60,9 @@ local function ticks(after)
     end
     if every then
         local lasts = string.match(rest, "^[^%d]-for (%d+) sec") or string.match(rest, "^[^%d]-[Ll]asts (%d+) sec")
+        if not lasts and type(before) == "string" then
+            lasts = string.match(before, "for (%d+) sec[^%.]*$")
+        end
         if lasts and tonumber(every) > 0 then
             return tonumber(lasts) / tonumber(every), tonumber(lasts)
         end
@@ -125,10 +139,15 @@ function Spells.Parse(text)
         if kind and amount then
             local stop = e + (damageWords and #damageWords or 0)
             local rest = string.sub(text, stop + 1, stop + 80)
-            local times, seconds = ticks(rest)
+            local times, seconds = ticks(rest, before)
             local over = string.match(string.lower(rest), "^%s*over (%d+) sec")
             local entry = found[kind] or { flat = 0, over = 0 }
             found[kind] = entry
+            -- "causing 3200 Shadow damage after 1 min": it lands once, that much later (Bane of Doom)
+            local wait, unit = string.match(string.lower(rest), "^%s*after (%d+) (%a+)")
+            if kind == "damage" and wait and (unit == "min" or unit == "sec") then
+                entry.delay = tonumber(wait) * (unit == "min" and 60 or 1)
+            end
             if times > 1 or over then
                 entry.over = entry.over + amount * times
                 entry.duration = math.max(entry.duration or 0, seconds or tonumber(over) or 0)
@@ -150,6 +169,15 @@ function Spells.Parse(text)
     local share = tonumber(string.match(lower, "(%d+)%% weapon damage") or string.match(lower, "(%d+)%% of weapon damage")
         or string.match(lower, "(%d+)%% of your weapon damage"))
     local plus = number(string.match(lower, "weapon damage plus (%d[%d,]*)"))
+    if not share and not plus then
+        -- a cat's strike names no weapon - its claws are one: "causing 200% damage plus 80 to the target"
+        -- (Shred, Ravage), "for 140% normal damage plus 115" (Claw)
+        local of, more = string.match(lower, "(%d+)%% damage plus (%d[%d,]*)")
+        if not of then
+            of, more = string.match(lower, "(%d+)%% normal damage plus (%d[%d,]*)")
+        end
+        share, plus = tonumber(of), number(more)
+    end
     -- "causes 68 damage in addition to your normal weapon damage": the swing, and the amount read above
     local beside = string.find(lower, "in addition to your normal weapon damage", 1, true) or string.find(lower, "in addition to weapon damage", 1, true)
     if share or plus or beside then
@@ -168,6 +196,11 @@ function Spells.Parse(text)
     end
     return found
 end
+
+-- a warlock's Banes (Classic's names beside Forever's): one of them on an enemy at a time
+Spells.BANES = { ["Bane of Agony"] = true, ["Bane of Doom"] = true, ["Curse of Agony"] = true, ["Curse of Doom"] = true }
+-- from so many seconds on, a hit that comes "after" is one that lands at the end of a long wait
+Spells.DELAY_FROM = 15
 
 -- Life Tap's words: "Converts 300 Health into 300 Mana for you. Spirit increases the amount converted."
 -- -> { health, mana, spirit = true (its last sentence: a point of Spirit is a point more) } - nil for
@@ -206,6 +239,29 @@ function Spells.Skip(text)
     return nil
 end
 
+-- A SHAMAN'S FIRE ON ONE ENEMY (field report 2026-12-26: the best set's DPS read far under what
+-- enhancement shamans do; in the open-source WoWSims Forever sim a ninth of a raid shaman's damage is
+-- Magma Totem and Fire Nova). Two spells whose words Spells.Skip would leave out are pressed all the same:
+--   "totem": a totem its words give a pace for - "for 20 sec that causes 73 Fire damage to creatures
+--            within 8 yards every 2 seconds" - lands that as long as it stands, set again as it runs out;
+--   "nova":  "Instantly inflicts 232 to 259 fire damage to enemies within 10 yd of your active Fire totem."
+-- Both hit an area (ability.area: a third of the spell power - Model.AREA_SHARE). A totem whose words
+-- give no pace (Searing Totem "repeatedly attacks") stays out: never a guess. damage = Spells.Parse's.
+Spells.TOTEM_GCD = 1 -- seconds: a totem's global cooldown (the game's files; Classic's too)
+function Spells.OfTotem(text, damage)
+    local lower = string.lower(type(text) == "string" and text or "")
+    if type(damage) ~= "table" then
+        return nil
+    end
+    if string.find(lower, "^summons an? [%a' ]-totem") and (damage.over or 0) > 0 and (damage.duration or 0) > 0 then
+        return "totem"
+    end
+    if string.find(lower, "your active fire totem", 1, true) and (damage.flat or 0) > 0 then
+        return "nova"
+    end
+    return nil
+end
+
 -- What a spell tooltip's own lines say: { cooldown, cast, instant, channel } - lines = { "left", ... }
 function Spells.Facts(lines)
     local facts = {}
@@ -235,12 +291,14 @@ local WORD_NUMBERS = { one = 1, two = 2, three = 3, four = 4, an = 1, a = 1 }
 
 -- Windfury Weapon's words: "Each hit has a 20% chance of dealing additional damage equal to two extra
 -- attacks with 333 extra attack power." -> { chance, attacks, ap }; nil when a number is missing.
+-- Windfury TOTEM's read the same: "Each main hand hit has a 20% chance of granting the attacker 1 extra
+-- attack with 315 extra melee attack power."
 function Spells.Windfury(text)
     local lower = string.lower(type(text) == "string" and text or "")
     local chance = tonumber(string.match(lower, "(%d+)%% chance"))
     local count = string.match(lower, "(%w+) extra attacks?")
     local attacks = tonumber(count) or WORD_NUMBERS[count or ""]
-    local ap = number(string.match(lower, "(%d[%d,]*) extra attack power"))
+    local ap = number(string.match(lower, "(%d[%d,]*) extra attack power") or string.match(lower, "(%d[%d,]*) extra melee attack power"))
     if not chance or not attacks or not ap then
         return nil
     end
@@ -258,15 +316,220 @@ function Spells.Flurry(text)
     return { haste = tonumber(haste), swings = tonumber(swings) }
 end
 
--- The effects that are no abilities: { windfury = { chance, attacks, ap }, flurry = { haste, swings } }.
--- spells = the list of Spells.Known(); talentTexts = the words of the talents bought.
-function Spells.Procs(spells, talentTexts)
+-- the names in "a, b, or c" / "a, b and c", lower case: { [name] = true }
+local function listed(list)
+    local names = {}
+    list = string.gsub(string.gsub(list, ",? and ", ","), ",? or ", ",")
+    for name in string.gmatch(list, "[^,]+") do
+        name = string.gsub(string.gsub(name, "^%s+", ""), "%s+$", "")
+        if name ~= "" then
+            names[name] = true
+        end
+    end
+    return names
+end
+
+-- MAELSTROM WEAPON (the user, 2026-12-25: "i'm not seeing ll model maelstrom weapon and lightning bolt").
+-- The talent's words: "... when you deal damage with a melee attack, you have a 50% chance (based on
+-- weapon speed) to reduce the cast time and Mana cost of your next Lightning Bolt spell by 20% and to
+-- increase its damage by 15%. Stacks up to 5 times. Lasts 30 sec."
+--   -> { chance, spell = "lightning bolt", per = 20, damage = 15, stacks = 5, ppm }
+-- The chance is the client's sum for the weapon in your main hand: its speed x a rate a minute / 60. So
+-- with that weapon's speed (`speed`) the rate a minute is chance x 60 / (100 x speed) - `ppm`, the same
+-- for every weapon; without the speed there is no rate, and never a guess. Nil for any other words.
+-- (How it works on Forever is the open-source WoWSims Forever engine's reading of combat logs: a stack
+-- from any melee hit that lands, Windfury Weapon's extra attacks too, at the rate a minute; the bolt
+-- takes all the stacks and keeps their bonus - its evidence notes EV-0009, EV-0180, EV-0264.)
+function Spells.Maelstrom(text, speed)
+    local lower = string.lower(type(text) == "string" and text or "")
+    local chance = tonumber((string.match(lower, "([%d%.]+)%% chance %(based on weapon speed%)")))
+    local spell, per = string.match(lower, "cast time and mana cost of your next (.-) spells? by ([%d%.]+)%%")
+    per = tonumber(per)
+    if not chance or chance <= 0 or not spell or not per or per <= 0 then
+        return nil
+    end
+    local read = { chance = chance, spell = spell, per = per,
+        damage = tonumber((string.match(lower, "increase its damage by ([%d%.]+)%%"))) or 0,
+        stacks = tonumber((string.match(lower, "stacks up to (%d+) times"))) or 1 }
+    if type(speed) == "number" and speed > 0 then
+        read.ppm = chance * 60 / (100 * speed)
+    end
+    return read
+end
+
+-- A CHARGE ON THE TARGET (the user, 2026-12-25: "is it getting the stormstrike buff on lightning
+-- damage?"). Stormstrike's words on Forever: "... and increase the damage you deal to the target with
+-- your next Lightning Bolt, Chain Lightning, or Earth Shock spell by 20% for 12 sec."
+--   -> { spells = { ["lightning bolt"] = true, ... }, percent = 20 } - nil for any other words.
+-- One charge a strike: the next of those spells to land has it (WoWSims Forever, sim/shaman/stormstrike.go).
+function Spells.Next(text)
+    local lower = string.lower(type(text) == "string" and text or "")
+    local spells, percent = string.match(lower, "increase the damage you deal to the target with your next (.-) spells? by ([%d%.]+)%%")
+    percent = tonumber(percent)
+    if not spells or not percent or percent <= 0 then
+        return nil
+    end
+    return { spells = listed(spells), percent = percent }
+end
+
+------------------------------------------------------------------------
+-- STEALTH, COMBO POINTS AND FINISHING MOVES (the user, 2026-12-27: "does it account for stuff like starters
+-- out of stealth for rogues and druids and can that be in the rotation" / "and premeditation and stuff").
+-- Until then an Ambush was a strike like any other, pressed for as long as there was energy, and a
+-- finishing move's five lines were read as five amounts added up.
+------------------------------------------------------------------------
+-- A finishing move's words at FIVE POINTS (the model takes every finisher to be used at five):
+--   "Finishing move that causes damage per combo point ...: ... 5 points: 1005-1125 damage"  -> { flat = 1065 }
+--   "... 5 points: 551 damage over 16 secs" / "5 points: 1,071 damage over 12 sec."           -> { over, duration }
+--   "Finishing move that increases melee attack speed by 30%. ... 5 points: 21 seconds"      -> { haste = 30, lasts = 21 }
+--   "... 5 points: 1700 armor"                                                               -> { flat = 0, over = 0 }: no damage of yours
+-- Nil: no finishing move, or one without a five-point line.
+function Spells.Finisher(text)
+    if type(text) ~= "string" then
+        return nil
+    end
+    local lower = string.lower(text)
+    if not string.find(lower, "^%s*finishing move") then
+        return nil
+    end
+    local line = string.match(lower, "5 points%s*:%s*([^\r\n]*)")
+    if not line then
+        return nil
+    end
+    local read = { flat = 0, over = 0 }
+    local amount, seconds = string.match(line, "^(%d[%d,]*) damage over (%d+) sec")
+    local low, high = string.match(line, "^(%d[%d,]*)%s*%-%s*(%d[%d,]*) damage")
+    if not low then
+        low, high = string.match(line, "^(%d[%d,]*) to (%d[%d,]*) damage")
+    end
+    local single = string.match(line, "^(%d[%d,]*) damage")
+    if amount then
+        read.over, read.duration = number(amount), tonumber(seconds)
+    elseif low then
+        read.flat = (number(low) + number(high)) / 2
+    elseif single then
+        read.flat = number(single)
+    end
+    local haste = tonumber((string.match(lower, "attack speed by (%d+)%%")))
+    local lasts = tonumber((string.match(line, "^([%d%.]+) sec")))
+    if haste and lasts and lasts > 0 then
+        read.haste, read.lasts = haste, lasts
+    end
+    return read
+end
+
+-- The combo points an ability awards: "Awards 1 combo point." / "Awards 2 combo points." / "Adds 2 Combo
+-- Points to your target" (Premeditation). Nil: none - a finishing move spends them.
+function Spells.Points(text)
+    if type(text) ~= "string" then
+        return nil
+    end
+    local lower = string.lower(text)
+    if string.find(lower, "^%s*finishing move") then
+        return nil
+    end
+    local points = tonumber((string.match(lower, "awards (%d+) combo point"))) or tonumber((string.match(lower, "adds (%d+) combo point")))
+    return points and points > 0 and points or nil
+end
+
+-- Is it pressed from stealth alone ("Must be stealthed", a cat's "Must be prowling")? Then it is an
+-- OPENER: once a fight, and only one of them - you leave stealth with the first.
+function Spells.Opener(text)
+    local lower = string.lower(type(text) == "string" and text or "")
+    return string.find(lower, "must be stealthed", 1, true) ~= nil or string.find(lower, "must be prowling", 1, true) ~= nil
+        or string.find(lower, "requires stealth", 1, true) ~= nil
+end
+-- Premeditation's words say nothing of stealth and the game's files make it stealth-only: by name. It
+-- breaks no stealth, so it goes WITH the opener.
+Spells.WITH_OPENER = { ["Premeditation"] = true }
+
+-- ATTACK POWER'S SHARE IN A FINISHER at five points, AND IN A BLEED. The tooltip's lines are the base alone
+-- ("increased by Attack Power" is all they say), so the share is the open-source WoWSims Forever engine's,
+-- each fitted to combat logs:
+--   Eviscerate      0.029 x 1.113 a point, on the hit                 (sim/rogue/eviscerate.go, evidence EV-0086)
+--   Rupture         0.03 x 1.175 a tick at five points, eight ticks   (sim/rogue/rupture.go, EV-0086)
+--   Garrote         0.0291 x 1.185 a tick, six ticks                  (sim/rogue/garrote.go, EV-0086)
+--   Ferocious Bite  0.037 a point, on the hit                         (evidence EV-0036)
+--   Rip             0.0114 a tick a point up to FOUR, six ticks       (sim/druid/rip.go, EV-0210)
+--   Rake            0.065 on the hit and on each of three ticks       (EV-0036)
+--   Pounce          0.025 a tick of its bleed, six ticks              (EV-0036)
+-- A finisher that is not here takes none, and '/ll model' says so (ability.noShare): never a guess.
+Spells.AP_SHARE = {
+    ["eviscerate"] = { flat = 5 * 0.029 * 1.113 },
+    ["rupture"] = { over = 8 * 0.03 * 1.175 },
+    ["garrote"] = { over = 6 * 0.0291 * 1.185 },
+    ["ferocious bite"] = { flat = 5 * 0.037 },
+    ["rip"] = { over = 6 * 4 * 0.0114 },
+    ["rake"] = { flat = 0.065, over = 3 * 0.065 },
+    ["pounce"] = { over = 6 * 0.025 },
+}
+
+-- The talents that feed the points, where their words are plain (talentTexts: the words of the talents bought):
+--   { relentless = { chance (a point), energy }, ruthless = per cent, sealFate = per cent,
+--     initiative = { chance, names = { [an opener's name, lower case] = true } } } - nil when none is there.
+--   "Your finishing moves have a 20% chance per Combo Point to restore 25 Energy."             (Relentless Strikes)
+--   "Gives your finishing moves a 60% chance to add a Combo Point to your target."             (Ruthlessness)
+--   "Your critical strikes from abilities that add Combo Points have a 100% chance to add an additional Combo Point."  (Seal Fate)
+--   "Gives you a 75% chance to add an additional combo point to your target when using your Ambush, Garrote, or
+--    Cheap Shot ability."                                                                      (Initiative)
+function Spells.Combo(talentTexts)
+    local combo, any = {}, false
+    for _, text in ipairs(type(talentTexts) == "table" and talentTexts or {}) do
+        local lower = string.lower(type(text) == "string" and text or "")
+        local chance, energy = string.match(lower, "finishing moves have an? ([%d%.]+)%% chance per combo point to restore (%d+) energy")
+        if chance and not combo.relentless then
+            combo.relentless, any = { chance = tonumber(chance), energy = tonumber(energy) }, true
+        end
+        local ruthless = tonumber((string.match(lower, "finishing moves an? ([%d%.]+)%% chance to add a combo point")))
+        if ruthless and not combo.ruthless then
+            combo.ruthless, any = ruthless, true
+        end
+        -- (a cat's talent says "from Cat Form abilities that add combo points": Classic's wording - WoWSims Forever
+        -- reads the same rule off Forever's Blood Frenzy, sim/druid/talents_feral_combat.go)
+        local seal = tonumber((string.match(lower, "critical strikes from [%a ]-abilities that add combo points have an? ([%d%.]+)%% chance to add an additional combo point")))
+        if seal and not combo.sealFate then
+            combo.sealFate, any = seal, true
+        end
+        local more, names = string.match(lower, "([%d%.]+)%% chance to add an additional combo point to your target when using your (.-) abilit")
+        if more and not combo.initiative then
+            combo.initiative, any = { chance = tonumber(more), names = listed(names) }, true
+        end
+    end
+    return any and combo or nil
+end
+
+-- The effects that are no abilities: { windfury = { chance, attacks, ap }, flurry = { haste, swings },
+-- maelstrom = Spells.Maelstrom's (only with its rate a minute), next = Spells.Next's with `by`, the
+-- ability that gives the charge, totemFury = { chance, attacks, ap } - your own Windfury Totem's,
+-- combo = Spells.Combo's - the talents that feed the combo points }.
+-- spells = the list of Spells.Known(); talentTexts = the words of the talents bought; mainSpeed = the
+-- speed of the weapon in your main hand as you stand (what Maelstrom Weapon's chance was summed with).
+function Spells.Procs(spells, talentTexts, mainSpeed)
     local procs = {}
+    for _, spell in ipairs(type(spells) == "table" and spells or {}) do
+        local rule = not procs.next and type(spell.name) == "string" and Spells.Next(spell.text) or nil
+        if rule then
+            rule.by = spell.name
+            procs.next = rule
+        end
+    end
+    for _, text in ipairs(type(talentTexts) == "table" and talentTexts or {}) do
+        local read = not procs.maelstrom and Spells.Maelstrom(text, mainSpeed) or nil
+        if read and read.ppm then
+            procs.maelstrom = read
+        end
+    end
     for _, spell in ipairs(type(spells) == "table" and spells or {}) do
         if type(spell.name) == "string" and string.find(spell.name, "^Windfury Weapon") then
             local read = Spells.Windfury(spell.text)
             if read and (not procs.windfury or read.ap > procs.windfury.ap) then
                 procs.windfury = read
+            end
+        elseif type(spell.name) == "string" and string.find(spell.name, "^Windfury Totem") then
+            -- a shaman's own totem stands beside the imbue: an attack more on a hit of the main hand
+            local read = Spells.Windfury(spell.text)
+            if read and (not procs.totemFury or read.ap > procs.totemFury.ap) then
+                procs.totemFury = read
             end
         end
     end
@@ -278,6 +541,7 @@ function Spells.Procs(spells, talentTexts)
             procs.windfury.ap, procs.windfury.raised = procs.windfury.ap * (1 + more / 100), more
         end
     end
+    procs.combo = Spells.Combo(talentTexts)
     return procs
 end
 
@@ -289,8 +553,41 @@ end
 --   off     { [name] = true } - the ones you switched off ('/ll ability <name> off')
 --   talentTexts  the words of the talents bought (optional): a talent that raises spells it names for
 --                each of your effects on the target is counted (Spells.PerEffect)
+Spells.FULL_LEVEL, Spells.LEVEL_LOSS = 20, 0.0375
+-- FOREVER'S RULE for a priest's and a druid's heals, as the open-source WoWSims Forever engine fitted it
+-- to combat logs (its evidence notes EV-0243: every priest heal; EV-0274: Regrowth): a rank keeps
+-- (31 + the level its NEXT rank is trained at - your level) / 20 of your healing, a tenth at least, all
+-- of it at most; the last rank keeps all. A shaman's follow it too - field report 2026-12-24: eight
+-- Healing Wave (Rank 5) with healing gear on landed for 389 to 427, the rank's base alone, where Classic's
+-- rule would have added 85% of the healing - and a paladin's are taken to (three classes of four seen:
+-- nobody has measured a paladin's). Any other class keeps Classic's rule for a rank trained under 20.
+Spells.RANK_RULE = { PRIEST = true, DRUID = true, SHAMAN = true, PALADIN = true }
+Spells.RANK_HEAD, Spells.RANK_SPAN, Spells.RANK_LEAST = 31, 20, 0.1
+
+-- The share of your healing a rank takes: class, your level, the level the rank is trained at, the
+-- level its next rank is trained at (nil: it is the last).
+function Spells.RankShare(class, level, trained, nextLevel)
+    if Spells.RANK_RULE[class or ""] then
+        if type(nextLevel) ~= "number" then
+            return 1
+        end
+        return math.max(Spells.RANK_LEAST, math.min(1, (Spells.RANK_HEAD + nextLevel - (level or 60)) / Spells.RANK_SPAN))
+    end
+    if type(trained) == "number" and trained < Spells.FULL_LEVEL then
+        return 1 - (Spells.FULL_LEVEL - trained) * Spells.LEVEL_LOSS
+    end
+    return 1
+end
 function Spells.For(roleKey, spells, off, talentTexts)
     local used, skipped = {}, {}
+    -- Maelstrom Weapon: the spell its stacks make instant (only where all of them leave no cast)
+    local maelstrom
+    for _, text in ipairs(type(talentTexts) == "table" and talentTexts or {}) do
+        maelstrom = maelstrom or Spells.Maelstrom(text)
+    end
+    if maelstrom and maelstrom.per * maelstrom.stacks < 100 then
+        maelstrom = nil
+    end
     -- a spec's way of playing: its base's rules, and only the spells the spec plays (Worth.STYLES)
     local style = roleKey
     roleKey = ns.Worth and ns.Worth.BaseOf(roleKey) or roleKey
@@ -300,14 +597,40 @@ function Spells.For(roleKey, spells, off, talentTexts)
     for _, spell in ipairs(type(spells) == "table" and spells or {}) do
         local parsed = spell.parsed
         local wanted = parsed and ((roleKey == "healer" and parsed.heal) or (roleKey ~= "healer" and (parsed.damage or parsed.weapon)))
+        -- at arm's length: a finishing move (its five-point line, not the sum of all five), the combo points
+        -- an ability awards, and what is pressed from stealth alone (Spells.Finisher, .Points, .Opener)
+        local finisher = roleKey == "melee" and Spells.Finisher(spell.text) or nil
+        local points = roleKey == "melee" and Spells.Points(spell.text) or nil
+        local opens = roleKey == "melee" and (Spells.Opener(spell.text) or (Spells.WITH_OPENER[spell.name or ""] and points ~= nil)) or false
+        if finisher or (opens and points and Spells.WITH_OPENER[spell.name or ""]) then
+            wanted = true
+            parsed = parsed or {}
+        end
         if wanted then
             local cast, cooldown, cost = spell.cast or 0, spell.cooldown or 0, spell.cost or 0
             local why = Spells.Skip(spell.text)
+            -- a fire totem that pulses, and Fire Nova: pressed on one enemy all the same (Spells.OfTotem)
+            local fire = roleKey ~= "healer" and Spells.OfTotem(spell.text, parsed.damage) or nil
+            if fire then
+                why = nil
+            end
             local ability = { id = spell.id, name = spell.name, cast = cast, cooldown = cooldown, cost = cost, power = spell.power,
-                baseCast = spell.baseCast }
+                baseCast = spell.baseCast, spell = spell.spell, rank = spell.rank }
+            -- a lower rank: less of your healing goes into it (Spells.RankShare)
+            if type(spell.level) == "number" then
+                local share = Spells.RankShare(ns.class, ns.Level() or 60, spell.level, spell.next)
+                if share < 1 then
+                    ability.coef = share
+                end
+            end
             -- a shaman's shocks share one cooldown: one of them every six seconds, not one of each
             if type(spell.name) == "string" and string.find(spell.name, "^%a+ Shock$") then
                 ability.group = "shock"
+            end
+            -- a warlock's Banes hold one place on the enemy: a Bane landing takes the others off it
+            -- (WoWSims Forever, sim/warlock/warlock.go) - Model keeps the one that does more
+            if Spells.BANES[spell.name or ""] then
+                ability.slot = "bane"
             end
             if roleKey == "healer" then
                 ability.kind, ability.flat, ability.over, ability.duration = "heal", parsed.heal.flat, parsed.heal.over, parsed.heal.duration
@@ -317,12 +640,59 @@ function Spells.For(roleKey, spells, off, talentTexts)
                 -- health drained from the target (Drain Life, Siphon Life) is a spell, and a shadow one:
                 -- it was left out as "a strike, not a spell" (his warlock's saved file, 2026-12-19)
                 ability.school = damage.school or (damage.drained and "shadow") or "physical"
+                -- one hit, a long while after the cast (Bane of Doom: "after 1 min"): the game's own tables
+                -- have it as what lands over time with one tick at its end (WoWSims Forever, sim/warlock/
+                -- doom.go), so spell power goes by its length, and it is cast again once it has landed.
+                -- It lands only where the fight lasts that long (Model's ceiling).
+                if (damage.delay or 0) >= Spells.DELAY_FROM and (damage.over or 0) <= 0 and (damage.flat or 0) > 0 then
+                    ability.flat, ability.over, ability.duration, ability.delay = 0, damage.flat, damage.delay, damage.delay
+                end
                 if parsed.weapon then
                     ability.school, ability.weapon, ability.ranged = "physical", parsed.weapon, parsed.ranged
                     ability.flat = ability.flat + (parsed.weaponPlus or 0)
                 end
+                if finisher then
+                    -- its five-point line stands for the words; attack power's share where it was measured
+                    ability.finisher, ability.school, ability.weapon, ability.ranged = true, "physical", nil, nil
+                    ability.flat, ability.over, ability.duration = finisher.flat, finisher.over, finisher.duration
+                    ability.haste, ability.lasts = finisher.haste, finisher.lasts
+                    if finisher.flat + finisher.over > 0 and not Spells.AP_SHARE[string.lower(tostring(spell.name))] then
+                        ability.noShare = true
+                    end
+                    if finisher.flat + finisher.over <= 0 and not finisher.haste then
+                        why = "a finishing move that does no damage"
+                    end
+                else
+                    ability.points = points
+                end
+                -- attack power's share where it was measured: a finisher's at five points, a bleed's (Spells.AP_SHARE)
+                local share = roleKey == "melee" and Spells.AP_SHARE[string.lower(tostring(spell.name))] or nil
+                if share then
+                    ability.apShare, ability.apOver = share.flat, share.over
+                end
+                if opens then
+                    ability.opener = true
+                    ability.withOpener = Spells.WITH_OPENER[spell.name or ""] and true or nil
+                end
             end
-            local paced = cooldown > 0 or (cost > 0 and (spell.power == "rage" or spell.power == "energy"))
+            local paced = cooldown > 0 or (cost > 0 and (spell.power == "rage" or spell.power == "energy")) or ability.opener == true
+            if fire then
+                ability.area = true
+                if fire == "totem" then
+                    -- its length paces it: set again when it has run out
+                    ability.totem, ability.gcd, paced = true, Spells.TOTEM_GCD, true
+                end
+            end
+            -- at arm's length Maelstrom Weapon's spell is cast when the stacks are full: no cast, no cost,
+            -- and what the stacks add; the stacks pace it (Model's melee). Spell power goes by its own
+            -- cast - the longest the client ever told, for the stacks you hold shorten what it tells.
+            if roleKey == "melee" and maelstrom and not parsed.weapon and string.lower(tostring(spell.name)) == maelstrom.spell then
+                ability.maelstrom = { stacks = maelstrom.stacks }
+                ability.baseCast = math.max(spell.fullCast or 0, spell.baseCast or 0, cast)
+                ability.cast, ability.cost = 0, 0
+                ability.more = 1 + maelstrom.damage * maelstrom.stacks / 100
+                cast, cost, paced = 0, 0, true
+            end
             -- a hunter's two kinds: a shot (never from arm's length: Classic's minimum range, the user's word
             -- for Forever, 2026-12-23), and a strike that needs the enemy at arm's length - its words say
             -- "melee", or that it answers a dodge (Mongoose Bite: then only as often as you dodge)
@@ -487,10 +857,48 @@ local function textsOf(shown)
     return out
 end
 
-local function readOne(id, name)
+-- THE COST THE GAME DOES NOT TELL (field report 2026-12-25: a healer's set against a player went to
+-- Stamina - every spell's cost had come back as nothing, so healing was free and mana worth nothing).
+-- The client says a spell costs nothing where casting is free for a while (a battleground before its
+-- gates open), and may hide the number. A spell that once told a cost keeps the last one it told, with
+-- the character (cdb.spellCosts[id] = { cost, power }); the list is then read again a little later.
+local untold = { kept = 0, told = 0 }
+local function keptCosts()
+    local cdb = ns.cdb
+    if type(cdb) ~= "table" then
+        return {}
+    end
+    if type(cdb.spellCosts) ~= "table" then
+        cdb.spellCosts = {}
+    end
+    return cdb.spellCosts
+end
+
+-- The longest cast (haste taken out) the client told of each spell, kept with the character: what it tells
+-- is shorter while a buff shortens it (Maelstrom Weapon's stacks), and the model wants the spell's own.
+-- Kept for one set of talents: other talents, other casts.
+local function keptCasts()
+    local cdb = ns.cdb
+    if type(cdb) ~= "table" then
+        return {}
+    end
+    local specs = ns.Talents and ns.Talents.Specs() or nil
+    local spec = type(specs) == "table" and specs[specs.active] or nil
+    local key = tostring(type(spec) == "table" and spec.points or "")
+    if type(cdb.spellCasts) ~= "table" or cdb.spellCasts.key ~= key then
+        cdb.spellCasts = { key = key }
+    end
+    return cdb.spellCasts
+end
+
+-- `bare`: a spell that is not your character's (another class's, for a built character - Built.lua):
+-- read the same way, but nothing of it is kept with your own casts and costs, nor counted as yours.
+local function readOne(id, name, bare)
     local text = ns.First(C_Spell.GetSpellDescription, id)
     if type(text) ~= "string" or text == "" then
-        Spells.stats.empty = Spells.stats.empty + 1
+        if not bare then
+            Spells.stats.empty = Spells.stats.empty + 1
+        end
         return nil
     end
     local spell = { id = id, name = name, text = text, parsed = Spells.Parse(text) }
@@ -505,6 +913,15 @@ local function readOne(id, name)
     -- the cast the client tells is what haste has made of it; spell power's share goes by its own length
     local haste = ns.Number(_G.UnitSpellHaste, "player")
     spell.baseCast = spell.cast * (1 + math.max(0, haste or 0) / 100)
+    if bare then
+        spell.fullCast = spell.baseCast
+    else
+        local casts = keptCasts()
+        if spell.baseCast > (type(casts[id]) == "number" and casts[id] or 0) then
+            casts[id] = spell.baseCast
+        end
+        spell.fullCast = type(casts[id]) == "number" and casts[id] or spell.baseCast
+    end
     if facts.channel then
         -- a channel takes as long as its words say it lasts
         local parsed = spell.parsed
@@ -522,6 +939,20 @@ local function readOne(id, name)
             end
         end
     end
+    if bare then
+        return spell
+    end
+    local kept = keptCosts()
+    if spell.cost then
+        kept[id] = { spell.cost, spell.power }
+        untold.told = untold.told + 1
+    else
+        local was = kept[id]
+        if type(was) == "table" and type(was[1]) == "number" and was[1] > 0 and type(was[2]) == "string" then
+            spell.cost, spell.power, spell.costKept = was[1], was[2], true
+            untold.kept = untold.kept + 1
+        end
+    end
     return spell
 end
 
@@ -530,11 +961,16 @@ Spells.ReadOne = readOne -- (a pet's spells are read the same way: Pet.lua)
 -- Your spells: { { id, name, text, parsed, cast, cooldown, cost, power }, ... } - of each name the rank
 -- that promises the most. Read once, until the spellbook or the talents change. An empty list when the
 -- client does not tell (then the model has no abilities, and says so).
+local cacheUntil -- set where a cost was not told: the list is read again after it
 function Spells.Known()
+    if cache and cacheUntil and (ns.Number(_G.GetTime) or 0) >= cacheUntil then
+        cache = nil
+    end
     if cache then
         return cache
     end
     Spells.stats.reads = Spells.stats.reads + 1
+    untold.kept, untold.told = 0, 0
     local list = {}
     if type(C_SpellBook) ~= "table" or type(C_Spell) ~= "table" or type(C_Spell.GetSpellDescription) ~= "function" then
         Spells.why = "no spellbook API"
@@ -544,6 +980,16 @@ function Spells.Known()
     local isSpell = type(Enum) == "table" and type(Enum.SpellBookItemType) == "table" and Enum.SpellBookItemType.Spell or 1
     local lines = ns.Number(C_SpellBook.GetNumSpellBookSkillLines) or 0
     local byName, pending = {}, false
+    -- A BUILT CHARACTER (Built.lua): not your spellbook - the spells its class has trained by its level
+    if ns.as and ns.Built then
+        local spells, waiting = ns.Built.Spells()
+        pending = waiting
+        for _, spell in ipairs(spells) do
+            byName[spell.name] = spell
+            list[#list + 1] = spell
+        end
+        lines = 0
+    end
     for index = 1, lines do
         local line = ns.First(C_SpellBook.GetSpellBookSkillLineInfo, index)
         local first, count = type(line) == "table" and line.itemIndexOffset, type(line) == "table" and line.numSpellBookItems
@@ -569,6 +1015,11 @@ function Spells.Known()
                                 end
                             end
                             local tap = Spells.LifeTap(entry.text)
+                            -- (a finishing move: its five-point line, or how long it lasts - Slice and Dice has no amount)
+                            local finisher = Spells.Finisher(entry.text)
+                            if finisher then
+                                sum = finisher.flat + finisher.over + (finisher.lasts or 0)
+                            end
                             return sum + (parsed and parsed.weapon or 0) + (tap and tap.mana or 0)
                         end
                         local was = byName[item.name]
@@ -584,15 +1035,75 @@ function Spells.Known()
             end
         end
     end
+    -- THE LOWER RANKS OF A HEAL (the user, 2026-12-24: "Add lower ranks"). The spellbook gives a spell's
+    -- highest rank; a healer short of mana casts a lower one. The ranks under yours are asked of the game
+    -- by their ids (Data\Ranks.lua): a rank is taken when the game names that id as the spell and has
+    -- its words. It goes by "Healing Wave (Rank 5)", with the spell's own name as `spell`.
+    local data = type(ns.RankData) == "table" and ns.RankData[ns.class or ""] or nil
+    local stats = { asked = 0, read = 0, other = 0 }
+    Spells.stats.ranks = stats
+    for index = 1, data and #list or 0 do
+        local top = list[index]
+        local ranks = data[top.name]
+        if type(ranks) == "table" and top.parsed and top.parsed.heal then
+            for at = 1, #ranks, 3 do
+                if ranks[at + 1] == top.id then
+                    top.rank, top.level, top.next = ranks[at], ranks[at + 2], ranks[at + 5]
+                end
+            end
+            if not top.rank and type(C_Spell.GetSpellSubtext) == "function" then
+                -- a rank the list does not hold (one from a book): its tooltip's "Rank 10"
+                top.rank = tonumber((string.match(ns.ReadableString(ns.First(C_Spell.GetSpellSubtext, top.id)) or "", "(%d+)")))
+            end
+            for at = 1, top.rank and #ranks or 0, 3 do
+                local rank, id, level = ranks[at], ranks[at + 1], ranks[at + 2]
+                if rank < top.rank then
+                    stats.asked = stats.asked + 1
+                    local info = ns.First(C_Spell.GetSpellInfo, id)
+                    local told = type(C_Spell.GetSpellName) == "function" and ns.ReadableString(ns.First(C_Spell.GetSpellName, id))
+                        or (type(info) == "table" and ns.ReadableString(info.name)) or nil
+                    local lower = told == top.name and readOne(id, top.name .. " (Rank " .. rank .. ")") or nil
+                    if lower and lower.parsed and lower.parsed.heal then
+                        lower.rank, lower.spell, lower.level, lower.next, lower.line = rank, top.name, level, ranks[at + 5], top.line
+                        list[#list + 1] = lower
+                        stats.read = stats.read + 1
+                    else
+                        stats.other = stats.other + 1 -- another spell's id, or no words for it
+                    end
+                end
+            end
+        end
+    end
     Spells.stats.spells = #list
     Spells.why = #list == 0 and "the spellbook told no spell" or nil
     -- a spell whose words were not loaded yet: read again when the client says they are (SPELL_TEXT_UPDATE),
     -- a few times at most - then the list stands as it is
     Spells.pending = pending and retries < RETRIES_MOST
+    -- costs: how many stand on the last one told, and whether none was ever told
+    Spells.stats.costs = { kept = untold.kept, told = untold.told, none = #list > 0 and untold.kept == 0 and untold.told == 0 }
+    local again = Spells.stats.costs.kept > 0 or Spells.stats.costs.none
+    cacheUntil = again and ((ns.Number(_G.GetTime) or 0) + Spells.COST_RETRY) or nil
     if #list > 0 and not Spells.pending then
         cache = list
     end
     return list
+end
+
+-- For '/ll model': what to know about the costs, when the game did not tell them all.
+function Spells.CostLines()
+    local told = Spells.stats.costs
+    if type(told) ~= "table" then
+        return {}
+    end
+    if told.none then
+        return { "Costs: the game told no spell's cost, so every spell is taken as free and mana counts for nothing. "
+            .. "It does that where casting is free (a battleground before the gates open): open the window again afterwards." }
+    end
+    if told.kept > 0 then
+        return { "Costs: the game told no cost for " .. told.kept .. (told.kept == 1 and " spell" or " spells")
+            .. " just now - the last " .. (told.kept == 1 and "one" or "ones") .. " it told " .. (told.kept == 1 and "is" or "are") .. " used." }
+    end
+    return {}
 end
 
 function Spells.Forget()
@@ -629,7 +1140,8 @@ end
 
 -- for '/ll diag': every spell read, with what its words gave
 function Spells.Report()
-    local out = { why = Spells.why, reads = Spells.stats.reads, empty = Spells.stats.empty, spells = {} }
+    local out = { why = Spells.why, reads = Spells.stats.reads, empty = Spells.stats.empty, spells = {}, ranks = Spells.stats.ranks,
+        costs = Spells.stats.costs }
     for index, spell in ipairs(cache or {}) do
         if index > 80 then
             break
@@ -637,7 +1149,8 @@ function Spells.Report()
         local parsed = spell.parsed
         if parsed or string.find(spell.name, "Weapon", 1, true) then
             out.spells[#out.spells + 1] = {
-                id = spell.id, name = spell.name, text = string.sub(spell.text, 1, 300), cast = spell.cast, cooldown = spell.cooldown,
+                id = spell.id, name = spell.name, rank = spell.rank, level = spell.level, next = spell.next,
+                text = string.sub(spell.text, 1, 300), cast = spell.cast, cooldown = spell.cooldown,
                 cost = spell.cost, power = spell.power, skip = Spells.Skip(spell.text),
                 damage = parsed and parsed.damage or nil, heal = parsed and parsed.heal or nil, weapon = parsed and parsed.weapon or nil,
                 weaponPlus = parsed and parsed.weaponPlus or nil,

@@ -124,6 +124,9 @@ function Upgrades.SourceAllowed(entry, piece)
     if source and off[source] then
         return false
     end
+    if off.raid and Upgrades.Through(entry) then
+        return false -- a quest's reward that takes a raid drop goes with the raids as well as with the quests
+    end
     local bind = BIND_OF[type(piece) == "table" and piece.bind or 0]
     return not (bind and off[bind])
 end
@@ -238,13 +241,17 @@ local CLASS_BIT = {
 -- The data
 ------------------------------------------------------------------------
 local parsed = {}
+local through -- [item id] = the raid's zone: pieces that are not a raid's loot and still take one (data.through)
 local behind -- [item id] = the closed raid's zone: pieces whose source names another place (data.behind)
 
 local function waitsFor(id)
     if not behind then
         behind = {}
         -- gear's, and the consumables' (a recipe sold for a standing a closed raid alone gives)
-        for _, data in ipairs({ ns.GearData or false, ns.ConsumeData or false }) do
+        -- and the recipes' (Data\Crafts.lua): a crafted piece one of whose materials only a closed raid gives - the
+        -- user, 2026-12-28: "sulfuron hammer is my bis in game although there are materials to craft it not
+        -- currently available afaik"
+        for _, data in ipairs({ ns.GearData or false, ns.ConsumeData or false, ns.CraftData or false }) do
             for zone, ids in pairs(type(data) == "table" and type(data.behind) == "table" and data.behind or {}) do
                 for item in string.gmatch(ids, "%d+") do
                     behind[tonumber(item)] = zone
@@ -340,7 +347,7 @@ ns:On("SKILL_LINES_CHANGED", function()
 end)
 
 function Upgrades.Forget()
-    parsed, behind, professions = {}, nil, nil
+    parsed, behind, professions, through = {}, nil, nil, nil
     Upgrades.places = nil
     rolls, variants, shapes = {}, {}, {}
     doors = nil
@@ -453,7 +460,39 @@ function Upgrades.Source(entry)
     else
         words = name or zone or ""
     end
+    local raid, raidName = Upgrades.Through(entry)
+    if raid and raid == entry.zone then
+        words = words .. " (takes the raid)"
+    elseif raid then
+        words = (words ~= "" and (words .. "; ") or "") .. "takes a raid drop: " .. raidName
+    end
     return Upgrades.KINDS[entry.kind] or "Other", words
+end
+
+-- THROUGH A RAID (the user, 2026-12-28: "when i exclude raid gear im seeing the ony head ring reward: this is
+-- a quest reward but the drop comes from raid. i want that nuance recorded"). A piece that is not a raid's
+-- own loot and cannot be had without one - the ring for Onyxia's head, the blade forged in her breath: the
+-- gear data's `through` table (tools/gen_gear.py), [the raid's zone] = its pieces. Its source says so, and
+-- it is left out with Raids unticked (Upgrades.SourceAllowed) as well as with its own kind.
+-- -> the raid's zone id and its name; nil for any other piece.
+function Upgrades.Through(entry)
+    if type(entry) ~= "table" then
+        return nil
+    end
+    local data = type(ns.GearData) == "table" and ns.GearData or {}
+    if not through then
+        through = {}
+        for zone, ids in pairs(type(data.through) == "table" and data.through or {}) do
+            for item in string.gmatch(ids, "%d+") do
+                through[tonumber(item)] = zone
+            end
+        end
+    end
+    local zone = through[entry.id]
+    if not zone then
+        return nil
+    end
+    return zone, type(data.zones) == "table" and data.zones[zone] or "a raid"
 end
 
 -- The place's name when an entry's source lies in a raid that is not open yet, or needs one; nil otherwise.
@@ -740,7 +779,7 @@ end
 Upgrades.CLASS_BIT = CLASS_BIT
 
 local function who(view)
-    local side = ns.First(_G.UnitFactionGroup, "player")
+    local side = ns.Faction()
     local level = type(view.level) == "number" and view.level or 60
     local highest = ns.Number(_G.GetMaxPlayerLevel) or HIGHEST
     return {
@@ -749,6 +788,7 @@ local function who(view)
         -- else five levels on
         reach = math.max(level, math.min(ns.Loadout and ns.Loadout.MaxLevel() or (level + LEVELS_AHEAD), highest)),
         class = ns.class,
+        built = ns.as and ns.Built or nil, -- a built character: what it can hold and wear is by its class's rules
         shoots = view.shoots, -- what the set's ranged weapon shoots, once the set is worked out
         bit = CLASS_BIT[ns.class or ""],
         side = side == "Alliance" and 1 or (side == "Horde" and 2 or nil),
@@ -767,6 +807,17 @@ local function fits(entry, me)
     end
     if entry.class == 4 and ARMOR[entry.sub] and not ARMOR[entry.sub][me.class or ""] then
         return false
+    end
+    -- A BUILT CHARACTER (Built.lua): no tooltip is red for it, so what it can hold is by its class's rules -
+    -- the kinds of weapon it can train, and mail or plate only from the level it opens at
+    if me.built then
+        if entry.class == 2 and not me.built.CanWield(me.class or "", entry.sub) then
+            return false
+        end
+        local from = entry.class == 4 and me.built.ArmorFrom(me.class or "", entry.sub) or nil
+        if from and me.level < from then
+            return false
+        end
     end
     -- a hunter can hold a thrown weapon, and it fires no Auto Shot: not one to offer
     if me.class == "HUNTER" and entry.invType == THROWN then
@@ -825,10 +876,13 @@ function Upgrades.Needs(piece, entry, reach)
         local level = tonumber(string.match(words, "^Requires Level (%d+)$"))
         if not (level and reach and level <= reach) then
             local need = earnable(words, entry)
-            if not need then
+            if need then
+                needs[#needs + 1] = need
+            elseif level or not ns.as then
                 return nil
             end
-            needs[#needs + 1] = need
+            -- (a built character: a line that is red because of what YOU are - "Plate", "Classes: Rogue",
+            -- a weapon skill - says nothing of it; the list's own class and kind rules decided: fits)
         end
     end
     return table.concat(needs, ", ")
@@ -1391,6 +1445,12 @@ function Upgrades.List(view, slotId, filterKey, withLower, only)
     Upgrades.last = list
     local filter = Upgrades.Filter(filterKey, slotId)
     list.filter = filter.key
+    -- a ring or a trinket that cannot be worn beside the pick of the pair's other slot (Search.Clash: one
+    -- Unique-Equipped family, one name) is no upgrade for this one
+    local function clashes(piece)
+        local other = TWIN[slotId] and type(view) == "table" and type(view.result) == "table" and view.result.slots[TWIN[slotId]] or nil
+        return other ~= nil and ns.Search.Clash(piece, other.candidate.piece)
+    end
     if not view or not view.ready or type(view.worth) ~= "function" then
         list.why = "The set has not been worked out yet."
         return list
@@ -1556,6 +1616,8 @@ function Upgrades.List(view, slotId, filterKey, withLower, only)
             list.waiting = list.waiting + 1
         elseif options == false then
             list.waiting = list.waiting + 1 -- its suffixes are read on the next pass
+        elseif piece and clashes(piece) then
+            list.clash = (list.clash or 0) + 1 -- one of its family is in the other slot of the pair
         elseif piece and needsOf(piece, entry, me) then
             if not worth then
                 with = lent(piece)
@@ -1652,6 +1714,7 @@ function Upgrades.List(view, slotId, filterKey, withLower, only)
                     needs = needsOf(piece, { kind = "own" }, me) or false
                 end
                 if needs ~= false and goesIn(piece, slotId, view.dualWield) and not seen[piece.link or ""] and not (piece.unique and worn[piece.id or 0])
+                    and not clashes(piece)
                     and (not filter.shield or piece.equipLoc == "INVTYPE_SHIELD") then
                     local isTwo = piece.equipLoc == "INVTYPE_2HWEAPON"
                     local plain = view.worth(candidate, HAND[slotId]).score
@@ -1791,6 +1854,7 @@ function Upgrades.Here(view, here)
     local last, seen = Upgrades.last, {}
     for _, slot in ipairs(ns.Pool.Slots()) do
         if FITS[slot.id] then
+            ns.Job.Breathe() -- (a job: a slot's list is a piece of the sum)
             local list = Upgrades.List(view, slot.id, nil, false, here)
             out.waiting = out.waiting + list.waiting
             for _, row in ipairs(list.rows) do

@@ -24,6 +24,7 @@ end
 
 local function scenario(name, fn)
     local ok, err = xpcall(fn, debug.traceback)
+    _G.debugprofilestop = nil -- (a clock a scenario set and did not take back would cut every later sum into slices)
     if ok and #Mock.errors > 0 then
         ok, err = false, "the addon raised an error: " .. tostring(Mock.errors[1])
     end
@@ -78,8 +79,10 @@ local function rowOf(ns, slotName)
     error("no row " .. slotName, 2)
 end
 
+-- (the window is up at once; the set is worked out on the next frame - Window.Opened)
 local function open()
     Mock.slash("")
+    Mock.frame()
 end
 
 -- a stand-in for AKForeverBiomes' public table
@@ -308,7 +311,8 @@ end)
 -- The search
 ------------------------------------------------------------------------
 local function candidate(key, equipLoc, score, more)
-    local entry = { key = key, source = "bags", piece = { equipLoc = equipLoc, id = more and more.id or key, name = key, unique = more and more.unique }, score = score }
+    local entry = { key = key, source = "bags", piece = { equipLoc = equipLoc, id = more and more.id or key, name = more and more.name or key, unique = more and more.unique,
+            family = more and more.family, familyMost = more and more.familyMost }, score = score }
     if more and more.worn then
         entry.source, entry.invSlot = "worn", more.worn
     end
@@ -940,28 +944,74 @@ scenario("without AKForeverBiomes the search still runs and a piece with a place
     check(printed("places need the addon AKForeverBiomes"), "the command says what is missing")
 end)
 
-scenario("a better piece seen in the bank is named on the row while the bank is closed, and picked while it is open", function()
+-- (the user, 2026-12-28: "when its showing 'mine' is it including stuff in bank? can it be sure to show if
+-- something is in the bank when selected" - asked whether Mine should use the bank's pieces with the bank closed:
+-- "Include bank pieces")
+scenario("the bank's pieces are in the set with the bank closed too: marked 'in your bank', and put on only once it stands open", function()
     local ns = start(nil, function(state)
         item(state, 1001, "Old Helm", "INVTYPE_HEAD", { [STR] = 10 })
         item(state, 1002, "Banked Helm", "INVTYPE_HEAD", { [STR] = 25 })
+        item(state, 1011, "Old Gloves", "INVTYPE_HAND", { [STR] = 5 })
+        item(state, 1012, "Bag Gloves", "INVTYPE_HAND", { [STR] = 9 })
         Mock.wear(1, 1001)
+        Mock.wear(10, 1011)
+        Mock.carry(0, 1, 1012)
         Mock.carry(20, 1, 1002)
     end)
+    open()
+    local row = rowOf(ns, "Head")
+    equal(row.changed, false, "a bank never looked into: nothing is known of it")
     Mock.fire("BANKFRAME_OPENED")
     Mock.fire("BANKFRAME_CLOSED")
+    Mock.frame()
     equal(#ns.cdb.bank.links, 1, "kept with the character")
-    open()
-    local row, _, _, note = rowOf(ns, "Head")
-    equal(row.changed, false)
-    equal(note, "in the bank: Banked Helm (+30)")
+    equal(ns.Pool.bankOpen, false)
+    -- the bank is closed: its helm is the set's all the same
+    local what, gain, where
+    row, what, gain, where = rowOf(ns, "Head")
+    equal(row.changed, true)
+    equal(row.pick.source, "bank")
+    equal(what, "Banked Helm")
+    equal(gain, "+30")
+    equal(Mock.plain(where), "in your bank", "said first on its line")
+    check(where:sub(1, 10) == "|cffffd100", "in gold")
+    equal(ns.Window.slots[1].inBank, true)
+    equal(ns.Window.slots[1].bank:IsShown(), true, "and 'bank' stands on its picture")
+    equal(row.bank, nil, "no second note of the same piece")
+    -- the gloves from the bags are no bank piece
+    local hands = ns.Window.slots[10]
+    for index, slot in ipairs(ns.Pool.SLOTS) do
+        if slot.name == "Hands" then
+            hands = ns.Window.slots[index]
+        end
+    end
+    equal(hands.inBank, false)
+    equal(hands.bank:IsShown(), false)
+    -- Equip puts on what is with you, and leaves the bank's piece: it says so
+    equal(_G.LoadoutLabForeverEquip:GetText(), "Equip 1", "one of the two changes can be made now")
+    Mock.printed = {}
+    _G.LoadoutLabForeverEquip:Click()
+    equal(Mock.wornId(10), 1012, "the gloves from the bags are on")
+    equal(Mock.wornId(1), 1001, "the helm is still in the bank")
+    check(printed("Put on 1 of 2."), table.concat(Mock.printed, " / "))
+    check(printed("Skipped: Head (in the bank)"), table.concat(Mock.printed, " / "))
+    Mock.fire("BAG_UPDATE_DELAYED")
+    Mock.fire("PLAYER_EQUIPMENT_CHANGED")
+    Mock.frame()
+    row, what = rowOf(ns, "Head")
+    equal(what, "Banked Helm", "still the set's")
+    equal(_G.LoadoutLabForeverEquip:IsEnabled(), false, "nothing more can be put on with the bank closed")
+    -- the bank opens: now it goes on
     Mock.fire("BANKFRAME_OPENED")
     Mock.frame()
-    local _, what, gain = rowOf(ns, "Head")
-    equal(what, "Banked Helm (bank)")
-    equal(gain, "+30")
+    row, what, gain, where = rowOf(ns, "Head")
+    equal(what, "Banked Helm")
+    equal(Mock.plain(where), "in your bank")
+    equal(ns.Window.slots[1].bank:IsShown(), true)
     _G.LoadoutLabForeverEquip:Click()
     equal(Mock.wornId(1), 1002)
     equal(Mock.bagId(20, 1), 1001)
+    equal(next(ns.errors), nil)
 end)
 
 scenario("a right-click on a slot puts that slot's pick on, and only that one", function()
@@ -3270,10 +3320,22 @@ scenario("the shipped list leaves out what waits behind a closed raid, and piece
     from(280950, "Spiritcaller Breastplate", "Raid", "The Wild King (Tier 1 token: Heart of Flesh, Heart of Stone), Hyjal Summit", 64)
     from(280455, "Manaflare Crown", "Raid", "Onyxia (Tier 1 token: The Eyes of the Spire), Onyxia's Lair", 128)
     from(278224, "Yjn'raathma, Sword of the Still Wind", "Raid", "Tracker Stillwind, Hyjal Summit", 0)
-    from(278441, "Dreamless Sky Epaulets: two addons, two bosses", "Raid", "Hyjal Summit", 0)
+    -- (two addons had two bosses for it and it was the raid's alone; read again 2026-12-27, Wowhead names its
+    -- chest - and the chest is said with the boss it is the chest of)
+    from(278441, "Dreamless Sky Epaulets: Wowhead's chest, with its boss", "Raid", "Nythus the Dreambound (Dreambound Cache), Hyjal Summit", 0)
+    from(278655, "Felclaw Gauntlets: one addon's list alone", "Raid", "The Barrow Deeps", 0)
+    -- Umbrinoth's loot (the user, 2026-12-27: "i don't see umbrinoth's heart in the healer options - is umbrinoth
+    -- loot modeled?" - the pages were older than Wowhead's word on four of the raid's bosses)
+    from(278913, "Umbrinoth's Heart", "Raid", "Umbrinoth, The Barrow Deeps", 0)
+    from(278990, "Left Tusk of Umbrinoth: his by its name", "Raid", "Umbrinoth, The Barrow Deeps", 0)
+    from(278981, "Signet of Darkhallow: a boss's chest that Wowhead names without a place", "Raid", "Sonya Darkhallow (Cache of the Warden), The Barrow Deeps", 0)
+    from(278941, "Songwood Grasps", "Raid", "Del'lynar Songwood (Del'lynar's Effects), The Barrow Deeps", 0)
+    from(278488, "Thaloruun: the fight, and who it is looted from", "Raid", "The Wild King (Valdrus Blackthorne), Hyjal Summit", 0)
+    from(278475, "Gorget of Remorse: Wowhead names the raid alone, the boss is the addons'", "Raid", "Nythus the Dreambound, Hyjal Summit", 0)
     from(275981, "Warden's Signet of Ferocity", "Vendor", "The Watchers - Exalted", 0)
     equal(byId[278224].boss, true)
-    equal(byId[278441].boss, false)
+    equal(byId[278441].boss, true)
+    equal(byId[278655].boss, false)
     equal(byId[266153], nil, "Taldramir: a legendary whose chain nobody has to its end")
     -- item levels are the game's, where its table has the piece; what it took out is not listed
     equal(byId[278537].level, 70, "Great-Horn Gauntlets: 65 on Wowhead's page")
@@ -3336,7 +3398,7 @@ end)
 ------------------------------------------------------------------------
 local function modelState(more)
     local state = {
-        level = 60, ap = 1400, crit = 20, hit = 9, haste = 0,
+        level = 60, ap = 1400, crit = 24.8, hit = 9, haste = 0, -- (crit: 20% against the boss, which takes 4.8 off)
         main = { dps = 50, speed = 3, extra = 0, mod = 1 },
         rap = 0, rangedCrit = 0, rangedHit = 0, rangedHaste = 0,
         spellPower = { holy = 200, fire = 200, nature = 200, frost = 200, shadow = 200, arcane = 200 },
@@ -3363,27 +3425,27 @@ end
 scenario("a boss lets a swing, a strike and a shot land by the client's own table: 9% miss, 19% more with two weapons", function()
     local ns = start()
     local tables = ns.Model.Tables(modelState({ hit = 0 }))
-    near(tables.white, 0.925, "1 - 9% miss - 6.5% dodge - 40% glancing at 70% + 20% crit")
+    near(tables.white, 0.905, "1 - 9% miss - 6.5% dodge - 40% glancing at 65% + 20% crit")
     near(tables.yellow, 1.045, "a strike does not glance")
-    near(ns.Model.Tables(modelState({ hit = 0, off = { dps = 30, speed = 2, extra = 0, mod = 1 } })).white, 0.735, "a second weapon: 19% more miss")
+    near(ns.Model.Tables(modelState({ hit = 0, off = { dps = 30, speed = 2, extra = 0, mod = 1 } })).white, 0.715, "a second weapon: 19% more miss")
     tables = ns.Model.Tables(modelState())
-    near(tables.white, 1.015, "9% hit: no swing misses")
+    near(tables.white, 0.995, "9% hit: no swing misses")
     near(tables.yellow, 1.135)
-    near(ns.Model.Tables(modelState({ hit = 30 })).white, 1.015, "hit over the cap adds nothing")
-    near(ns.Model.Tables(modelState({ hit = 0, crit = 60 })).white, 1.17, "crit past what the table has room for is lost: 44.5% of 60%")
-    near(ns.Model.Tables(modelState({ rangedHit = 4, rangedCrit = 10 })).shot, 1.05, "a shot: 5% miss left, 10% crit")
+    near(ns.Model.Tables(modelState({ hit = 30 })).white, 0.995, "hit over the cap adds nothing")
+    near(ns.Model.Tables(modelState({ hit = 0, crit = 60 })).white, 1.15, "crit past what the table has room for is lost: 44.5% of 60%")
+    near(ns.Model.Tables(modelState({ rangedHit = 4, rangedCrit = 14.8 })).shot, 1.05, "a shot: 5% miss left, 10% crit left of 14.8")
 end)
 
 scenario("white damage a second is the swing over its speed, the boss's table and armor counted", function()
     local ns = start()
     local result = ns.Model.Dps("melee", modelState(), {})
-    near(result.total, 106.575, "(50 + 1400 / 14) x 3 a swing, x 1.015, every 3 sec, 30% stopped by armor")
+    near(result.total, 104.475, "(50 + 1400 / 14) x 3 a swing, x 0.995, every 3 sec, 30% stopped by armor")
     equal(result.parts[1].name, "Swings")
-    near(ns.Model.Dps("melee", modelState({ haste = 10 }), {}).total, 106.575 * 1.1, "10% haste: 10% more swings")
+    near(ns.Model.Dps("melee", modelState({ haste = 10 }), {}).total, 104.475 * 1.1, "10% haste: 10% more swings")
     equal(ns.Model.Dps("tank", modelState(), {}), nil, "no model for a tank")
     -- an off hand swings for half
     local dual = ns.Model.Dps("melee", modelState({ hit = 28, off = { dps = 50, speed = 2, extra = 0, mod = 1 } }), {})
-    near(partOf(dual, "Off-hand swings").amount, (50 + 100) * 2 * 0.5 * 1.015 / 2 * 0.7)
+    near(partOf(dual, "Off-hand swings").amount, (50 + 100) * 2 * 0.5 * 0.995 / 2 * 0.7)
 end)
 
 scenario("a strike off the weapon is used every cooldown, and Windfury and Flurry ride on the hits", function()
@@ -3392,15 +3454,15 @@ scenario("a strike off the weapon is used every cooldown, and Windfury and Flurr
     local strike = partOf(result, "Stormstrike")
     near(strike.each, 536.2875, "150% of a 450 swing, x 1.135, x 0.7")
     near(strike.uses, 0.1, "every 10 sec")
-    near(result.total, 106.575 + 53.62875)
+    near(result.total, 104.475 + 53.62875)
 
     local windy = ns.Model.Dps("melee", modelState({ procs = { windfury = { chance = 20, attacks = 2, ap = 333 } } }), { STORMSTRIKE })
-    near(partOf(windy, "Windfury").amount, 0.2 * (0.935 / 3 + 0.1 * 0.935) * 2 * (50 + 1733 / 14) * 3 * 1.015 * 0.7,
+    near(partOf(windy, "Windfury").amount, 0.2 * (0.935 / 3 + 0.1 * 0.935) * 2 * (50 + 1733 / 14) * 3 * 0.995 * 0.7,
         "20% of the hits that land (swings and strikes): two attacks with 333 more attack power")
     near(windy.total, result.total + partOf(windy, "Windfury").amount)
 
     local fast = ns.Model.Dps("melee", modelState({ procs = { flurry = { haste = 30, swings = 3 } } }), {})
-    near(fast.total, 106.575 * (1 + 0.3 * (1 - 0.8 ^ 3)), "30% faster while one of the last three swings was a crit")
+    near(fast.total, 104.475 * (1 + 0.3 * (1 - 0.8 ^ 3)), "30% faster while one of the last three swings was a crit")
 end)
 
 scenario("a spell adds spell power by its cast time, crits for half more, misses a boss 17 times in a hundred - and mana paces it", function()
@@ -3413,7 +3475,7 @@ scenario("a spell adds spell power by its cast time, crits for half more, misses
     near(partOf(thin, "Earth Shock").uses, 0.1, "1800 mana over a three-minute fight pays for one every 10 sec")
     local rich = ns.Model.Dps("melee", modelState({ manaMax = 18000 }), { EARTH_SHOCK })
     near(partOf(rich, "Earth Shock").uses, 1 / 6, "mana to spare: every cooldown")
-    near(rich.total, 106.575 + value / 6)
+    near(rich.total, 104.475 + value / 6)
     near(partOf(ns.Model.Dps("melee", modelState({ manaMax = 900, mp5Casting = 25 }), { EARTH_SHOCK }), "Earth Shock").uses, 0.1,
         "what comes back while casting pays too: 5 a second from the bar, 5 from regen")
     near(ns.Model.Value(modelState({ spellHit = 30 }), EARTH_SHOCK, ns.Model.Tables(modelState())), (500 + 1.5 / 3.5 * 200) * 1.05 * 0.99,
@@ -3436,7 +3498,7 @@ scenario("short of mana, it goes where it does the most a point: a strike before
     local result = ns.Model.Dps("melee", modelState({ manaMax = 3600 }), { strike(1), shock })
     near(partOf(result, "Stormstrike").uses, every)
     near(partOf(result, "Earth Shock").uses, left)
-    local shockFirst = 106.575 + 20 / 248 * 625.9029 -- the plan that shocks first: less
+    local shockFirst = 104.475 + 20 / 248 * 625.9029 -- the plan that shocks first: less
     check(result.total > shockFirst + 5, "more than shocking first: " .. result.total .. " against " .. shockFirst)
     -- half the strike: now the shock does more a point of mana, and takes all of it
     local weak = ns.Model.Dps("melee", modelState({ manaMax = 3600 }), { strike(0.5), shock })
@@ -3447,7 +3509,7 @@ scenario("short of mana, it goes where it does the most a point: a strike before
         { strike(0.5), shock })
     near(partOf(windy, "Stormstrike").uses, every)
     near(partOf(windy, "Earth Shock").uses, left)
-    local each = 2 * (50 + 1733 / 14) * 3 * 1.015 * 0.7
+    local each = 2 * (50 + 1733 / 14) * 3 * 0.995 * 0.7
     near(partOf(windy, "Windfury").amount, 0.2 * (0.935 / 3 + 0.935 * every) * each)
     -- mana to spare: everything on its cooldown, as before
     local rich = ns.Model.Dps("melee", modelState({ manaMax = 18000 }), { strike(1), shock })
@@ -3466,11 +3528,13 @@ scenario("a healer short of mana casts what heals the most a point of mana", fun
     near(partOf(result, "Small Heal").uses, 50 / 150, "all of the mana, a third of the time")
     equal(partOf(result, "Big Heal"), nil)
     near(result.total, 300, "not the 200 of casting the big one until the mana is gone")
-    -- only a little short (190 a second, where the big one all the time takes 200): the big one as often as
-    -- the mana pays - the cheap one all the time would heal less than half of that
+    -- only a little short (190 a second, where the big one all the time takes 200): the big one nearly all
+    -- the time and the small one in what is left, so that the time and the mana are both spent (until
+    -- 2026-12-24: the big one as often as the mana paid, 760, and the rest of the time idle)
     local nearly = ns.Model.Dps("healer", modelState({ manaMax = 34200, healing = 0, spellCrit = 0 }), { big, small })
-    near(partOf(nearly, "Big Heal").uses, 190 / 500)
-    near(nearly.total, 760)
+    near(partOf(nearly, "Big Heal").uses, 130 / 350)
+    near(partOf(nearly, "Small Heal").uses, 0.4 - 130 / 350)
+    near(nearly.total, 2000 * 130 / 350 + 900 * (0.4 - 130 / 350))
     -- mana to spare: the big one, all the time
     local rich = ns.Model.Dps("healer", modelState({ manaMax = 90000, healing = 0, spellCrit = 0 }), { big, small })
     near(partOf(rich, "Big Heal").uses, 1 / 2.5)
@@ -3524,7 +3588,7 @@ scenario("energy and rage pace what costs them", function()
     near(partOf(both, "Small").uses, 4 / 60, "the 4 left pay for the other, less often")
     local mortal = { name = "Mortal Strike", kind = "damage", school = "physical", weapon = 1, flat = 160, over = 0, cast = 0, cooldown = 6, cost = 30, power = "rage" }
     local divisor = 0.0091107836 * 3600 + 3.225598133 * 60 + 4.2652911
-    near(partOf(ns.Model.Dps("melee", modelState(), { mortal }), "Mortal Strike").uses, 7.5 * 106.575 / divisor / 30,
+    near(partOf(ns.Model.Dps("melee", modelState(), { mortal }), "Mortal Strike").uses, 7.5 * 104.475 / divisor / 30,
         "rage comes from the white damage dealt")
 end)
 
@@ -3532,8 +3596,8 @@ scenario("a point's worth is what it adds to the number; a chance to hit counts 
     local ns = start()
     local found = ns.Model.Weights("melee", modelState(), { STORMSTRIKE })
     equal(found.unit, "DPS")
-    near(found.total, 106.575 + 53.62875)
-    near(found.weights.ap, 1 / 14 * 1.015 * 0.7 + 1.5 * 3 / 14 * 1.135 * 0.7 * 0.1, "attack power: in the swings and in the strike")
+    near(found.total, 104.475 + 53.62875)
+    near(found.weights.ap, 1 / 14 * 0.995 * 0.7 + 1.5 * 3 / 14 * 1.135 * 0.7 * 0.1, "attack power: in the swings and in the strike")
     near(found.weights.meleeCrit, 450 / 3 * 0.7 * 0.01 + 1.5 * 450 * 0.7 * 0.1 * 0.01)
     check(found.weights.meleeHit > 1, "at the cap: the points you have are worth what the last one added")
     near(ns.Model.Weights("melee", modelState({ hit = 12 }), {}).weights.meleeHit, 0, "well over the cap: nothing")
@@ -3548,15 +3612,15 @@ end)
 scenario("a weapon is worth its damage - and a slow one more where a strike lands off it", function()
     local ns = start()
     local state = modelState()
-    near(ns.Model.WeaponWorth("melee", state, {}, "main", 50, 3), 106.575, "against an empty hand: all the white damage")
-    near(ns.Model.WeaponWorth("melee", state, {}, "main", 50, 2), 106.575, "white damage does not care for speed")
+    near(ns.Model.WeaponWorth("melee", state, {}, "main", 50, 3), 104.475, "against an empty hand: all the white damage")
+    near(ns.Model.WeaponWorth("melee", state, {}, "main", 50, 2), 104.475, "white damage does not care for speed")
     local slow = ns.Model.WeaponWorth("melee", state, { STORMSTRIKE }, "main", 50, 3)
     local fast = ns.Model.WeaponWorth("melee", state, { STORMSTRIKE }, "main", 50, 2)
     near(slow - fast, 1.5 * 150 * 1 * 1.135 * 0.7 * 0.1, "the strike hits for a second more of the weapon")
     equal(ns.Model.WeaponWorth("melee", state, {}, "main", 0, 3), 0, "no damage of its own: nothing")
     equal(ns.Model.WeaponWorth("tank", state, {}, "main", 50, 3), 0)
     near(ns.Model.WeaponWorth("melee", modelState({ hit = 0 }), {}, "off", 5, 2),
-        150 * 0.735 * 0.7 + (5 + 100) * 2 * 0.5 / 2 * 0.735 * 0.7 - 150 * 0.925 * 0.7,
+        150 * 0.715 * 0.7 + (5 + 100) * 2 * 0.5 / 2 * 0.715 * 0.7 - 150 * 0.905 * 0.7,
         "an off hand: its own swings, less what the main hand now misses")
     equal(ns.Model.HitCap("meleeHit", modelState()), 9)
     equal(ns.Model.HitCap("meleeHit", modelState({ off = { dps = 5, speed = 2 } })), 28)
@@ -3570,7 +3634,7 @@ scenario("the state takes a piece's outputs and a hand's new weapon; the sheet's
     local with = ns.Model.Apply(state, { ap = 40, meleeCrit = 2, meleeHit = 1, spellDamage = 30, healing = 20, mana = 300, mp5Casting = 4, armor = 500 },
         { main = { dps = 60, speed = 3.6 } })
     equal(with.ap, 1440)
-    equal(with.crit, 22)
+    equal(with.crit, 26.8)
     equal(with.hit, 10)
     equal(with.spellPower.nature, 230)
     equal(with.spellPower.fire, 230)
@@ -3752,12 +3816,12 @@ local AP = "ITEM_MOD_ATTACK_POWER_SHORT"
 -- the target the window starts on, a boss of level 63 against a level 60: its 3731 armor lets K of a
 -- physical hit through, the 24 resistance of its three levels lets R of a spell through
 local K = 1 - 3731 / (3731 + 400 + 85 * 60)
-local R = 1 - 24 * 0.75 / (5 * 60)
+local R = 1 -- (of a spell lands past a boss's resistance: its level resists nothing on Forever)
 local MAUL_LINES = { { leftText = "400 - 500 Damage", rightText = "Speed 3.00" } }
 
 -- an enhancement shaman the sheet and the spellbook tell everything about
 local function enhancement(state, more)
-    state.model = { ap = 1400, crit = 20, haste = 0, spellPower = 200, healing = 300, spellCrit = 10, manaMax = 18000, regenCasting = 0 }
+    state.model = { ap = 1400, crit = 24.8, haste = 0, spellPower = 200, healing = 300, spellCrit = 10, manaMax = 18000, regenCasting = 0 }
     for key, value in pairs(more or {}) do
         state.model[key] = value
     end
@@ -3789,13 +3853,13 @@ scenario("where the sheet and the spellbook tell enough, a set is weighed in dam
     equal(view.role.unit, "DPS")
     equal(view.model.unit, "DPS")
     -- what you do as you stand: swings + Stormstrike + Earth Shock + Windfury
-    local swings = 150 * 1.015 * K
+    local swings = 150 * 0.995 * K
     local strike = 1.5 * 450 * 1.135 * K * 0.1
     local shock = (500 + 1.5 / 3.5 * 200) * 1.05 * 0.83 * R / 6
-    local fury = 0.2 * (0.935 / 3 + 0.1 * 0.935) * 2 * (50 + 1733 / 14) * 3 * 1.015 * K
+    local fury = 0.2 * (0.935 / 3 + 0.1 * 0.935) * 2 * (50 + 1733 / 14) * 3 * 0.995 * K
     near(view.model.now, swings + strike + shock + fury)
     -- a point of attack power, in all three physical parts
-    local apiece = 1 / 14 * 1.015 * K + 1.5 * 3 / 14 * 1.135 * K * 0.1 + 0.2 * (0.935 / 3 + 0.1 * 0.935) * 2 * 3 / 14 * 1.015 * K
+    local apiece = 1 / 14 * 0.995 * K + 1.5 * 3 / 14 * 1.135 * K * 0.1 + 0.2 * (0.935 / 3 + 0.1 * 0.935) * 2 * 3 / 14 * 0.995 * K
     near(view.model.weights.ap, apiece)
     local row, what, gain = rowOf(ns, "Head")
     equal(what, "New Helm")
@@ -3939,7 +4003,7 @@ scenario("a role the model cannot speak for is weighed as before, and the window
     -- melee needs no spellbook: the swings are a number already
     ns.Loadout.SetRole("melee")
     Mock.frame()
-    near(ns.Window.view.model.now, 150 * 1.015 * K, "white damage alone")
+    near(ns.Window.view.model.now, 150 * 0.995 * K, "white damage alone")
     -- a tank has no number of this kind
     ns = start({ class = "WARRIOR" }, function(state)
         enhancement(state)
@@ -4064,7 +4128,7 @@ scenario("a target is a level above you, an armor and its resistances: the model
     equal(boss.glance, 40)
     near(boss.armor, 3731 / (3731 + 400 + 85 * 60), "its armor against a level 60's swing")
     equal(boss.armorValue, 3731)
-    equal(boss.levelResist, 24, "8 a level, whatever you wear")
+    equal(boss.levelResist, nil, "its level resists nothing")
     equal(boss.resist.fire, 0)
     local same = ns.Model.Target({ offset = 0, armor = 3075, resist = { fire = 150 } }, 60)
     equal(same.meleeMiss, 5)
@@ -4072,7 +4136,7 @@ scenario("a target is a level above you, an armor and its resistances: the model
     equal(same.dodge, 5)
     equal(same.glance, 10)
     equal(same.glanceHit, 0.95)
-    equal(same.levelResist, 0)
+    equal(same.levelResist, nil)
     equal(same.resist.fire, 150)
     equal(same.resist.nature, 0)
     equal(ns.Model.Target({ offset = 2 }, 60).meleeMiss, 5.4)
@@ -4091,41 +4155,42 @@ scenario("a target is a level above you, an armor and its resistances: the model
     near(ns.Model.Target({ offset = 3, armor = 3731 }, 60, function() return nil end).armor, 3731 / 9231, "no answer: Classic's rule")
 
     -- the swing's table against a mob of your level: 5% miss, 5% dodge, 10% glancing at 95%
-    near(ns.Model.Tables(modelState({ hit = 0, target = same })).white, 1 - 0.05 - 0.05 - 0.1 * 0.05 + 0.2)
-    near(ns.Model.Dps("melee", modelState({ hit = 5, target = same }), {}).total, 150 * (1 - 0.05 - 0.005 + 0.2) * (1 - 3075 / 8575))
+    near(ns.Model.Tables(modelState({ hit = 0, crit = 20, target = same })).white, 1 - 0.05 - 0.05 - 0.1 * 0.05 + 0.2)
+    near(ns.Model.Dps("melee", modelState({ hit = 5, crit = 20, target = same }), {}).total, 150 * (1 - 0.05 - 0.005 + 0.2) * (1 - 3075 / 8575))
     equal(ns.Model.HitCap("meleeHit", modelState({ target = same })), 5)
     equal(ns.Model.HitCap("spellHit", modelState({ target = same })), 3)
     equal(ns.Model.HitCap("meleeHit", modelState({ target = boss })), 9)
 end)
 
-scenario("a resistance stops its share of a spell of that school; spell penetration takes it away, but not the level's part", function()
+scenario("a resistance stops R / (R + 8 x your level + 19) of a spell of that school; Spell Piercing takes it away", function()
     local ns = start()
     local fiery = ns.Model.Target({ offset = 3, armor = 3731, resist = { fire = 150 } }, 60)
-    near(ns.Model.Resisted(modelState({ target = fiery }), "fire"), (150 + 24) * 0.75 / 300)
-    near(ns.Model.Resisted(modelState({ target = fiery, spellPen = 50 }), "fire"), (100 + 24) * 0.75 / 300)
-    near(ns.Model.Resisted(modelState({ target = fiery, spellPen = 400 }), "fire"), 24 * 0.75 / 300, "the level's 24 stay")
-    near(ns.Model.Resisted(modelState({ target = fiery }), "nature"), 24 * 0.75 / 300, "another school: the level alone")
-    near(ns.Model.Resisted(modelState({ target = ns.Model.Target({ offset = 0, resist = { fire = 900 } }, 60) }), "fire"), 0.75, "three quarters at most")
+    near(ns.Model.Resisted(modelState({ target = fiery }), "fire"), 150 / (150 + 499))
+    near(ns.Model.Resisted(modelState({ target = fiery, spellPen = 50 }), "fire"), 100 / (100 + 499))
+    near(ns.Model.Resisted(modelState({ target = fiery, spellPen = 150 }), "fire"), 0, "all of it pierced")
+    near(ns.Model.Resisted(modelState({ target = fiery }), "nature"), 0, "another school: nothing, whatever its level")
+    near(ns.Model.Resisted(modelState({ target = ns.Model.Target({ offset = 0, resist = { fire = 9000 } }, 60) }), "fire"), 0.75, "three quarters at most")
+    near(ns.Model.Resisted(modelState({ target = ns.Model.Target({ offset = 0, resist = { fire = 900 } }, 60) }), "fire"), 900 / 1399)
     near(ns.Model.Resisted(modelState(), "fire"), 0, "a state with no target of its own: nothing resisted")
-    near(ns.Model.Resisted(modelState({ target = ns.Model.Target({ offset = 0, resist = { fire = 60 } }, 30) }), "fire"), 60 * 0.75 / 150, "by YOUR level")
+    near(ns.Model.Resisted(modelState({ target = ns.Model.Target({ offset = 0, resist = { fire = 60 } }, 30) }), "fire"), 60 / (60 + 259), "by YOUR level")
 
     local blast = { name = "Fire Blast", kind = "damage", school = "fire", flat = 500, over = 0, cast = 0, cooldown = 8, cost = 0 }
     local plain = (500 + 1.5 / 3.5 * 200) * 1.05 * 0.83
-    near(ns.Model.Value(modelState({ target = fiery }), blast, ns.Model.Tables(modelState())), plain * (1 - 174 * 0.0025))
+    near(ns.Model.Value(modelState({ target = fiery }), blast, ns.Model.Tables(modelState())), plain * (1 - 150 / 649))
     local heal = { name = "Wave", kind = "heal", flat = 1700, over = 0, cast = 3, cooldown = 0, cost = 0 }
     near(ns.Model.Value(modelState({ target = fiery }), heal, ns.Model.Tables(modelState())), (1700 + 3 / 3.5 * 500) * 1.05, "nobody resists a heal")
 
-    -- what a point of spell penetration is worth: its share of the spell, while there is resistance left
+    -- what a point of Spell Piercing is worth: what the next ten take off the resisted share, a point
     local weights = ns.Model.Weights("caster", modelState({ target = fiery }), { blast }).weights
     local blasts = math.ceil(180 / 8) / 180
-    near(weights.spellPen, plain * 0.0025 * blasts, "0.25% of the blast a point, one blast every 8 sec")
-    near(ns.Model.Weights("caster", modelState({ target = fiery, spellPen = 150 }), { blast }).weights.spellPen, plain * 0.0025 * blasts,
-        "all of it penetrated: the points you have are still worth what the last one took")
-    near(ns.Model.Weights("caster", modelState({ target = fiery, spellPen = 180 }), { blast }).weights.spellPen, 0, "past that: nothing")
-    near(ns.Model.Weights("caster", modelState({ target = ns.Model.Target({ offset = 3 }, 60) }), { blast }).weights.spellPen, 0,
-        "no resistance of its own: spell penetration is worth nothing")
+    near(weights.spellPen, plain * (150 / 649 - 140 / 639) / 10 * blasts, "one blast every 8 sec")
+    near(ns.Model.Weights("caster", modelState({ target = fiery, spellPen = 150 }), { blast }).weights.spellPen, plain * (10 / 509) / 10 * blasts,
+        "all of it pierced: the next points add damage")
+    near(ns.Model.Weights("caster", modelState({ target = fiery, spellPen = 180 }), { blast }).weights.spellPen,
+        plain * (40 / 539 - 30 / 529) / 10 * blasts, "and go on adding, each a little less")
     local bolt = { name = "Bolt", kind = "damage", school = "nature", flat = 500, over = 0, cast = 0, cooldown = 8, cost = 0 }
-    near(ns.Model.Weights("caster", modelState({ target = fiery }), { bolt }).weights.spellPen, 0, "it resists fire, you cast nature")
+    near(ns.Model.Weights("caster", modelState({ target = fiery }), { bolt }).weights.spellPen, plain * (10 / 509) / 10 * blasts,
+        "it resists fire, you cast nature: piercing past nothing")
     equal(ns.Model.Apply(modelState(), { spellPen = 20 }).spellPen, 20)
 end)
 
@@ -4177,9 +4242,10 @@ scenario("the window starts against a boss; a preset, a typed armor and a typed 
     equal(menu[7].text, "The enemy you have targeted now (read it)")
     equal(ns.Window.TopWords().prefix, "Target: ", "and the row says what it names")
     equal(_G.LoadoutLabForeverTarget.words:GetText(), "Target: A boss, 3 levels above you")
-    near(view.model.weights.spellPen, 0, "a boss with no resistance of its own: spell penetration is worth nothing")
+    near(view.model.weights.spellPen, (500 + 1.5 / 3.5 * 200) * 1.05 * 0.83 / 6 * (10 / 509) / 10,
+        "a boss with no resistance of its own: Spell Piercing adds to the shock")
     local _, what = rowOf(ns, "Ring 2")
-    equal(what, "Ring of Small Might", "the piercing ring stays in the bag")
+    equal(what, "Ring of Piercing", "40 spell penetration adds to the shock: more than 4 attack power does")
     local boss = view.model.now
 
     -- a mob of your level: fewer misses and glancing blows, less armor, no level resistance
@@ -4224,11 +4290,11 @@ scenario("the window starts against a boss; a preset, a typed armor and a typed 
     equal(view.model.target.typedResist, 120)
     equal(_G.LoadoutLabForeverResist:GetText(), "120")
     local shock = (500 + 1.5 / 3.5 * 200) * 1.05 * 0.96 / 6 -- 4% of spells miss a mob of your level
-    near(same - view.model.now, shock * 120 * 0.0025, "30% of the shock resisted")
-    near(view.model.weights.spellPen, shock * 0.0025, "a point takes a quarter of a per cent of it back")
+    near(same - view.model.now, shock * 120 / 619, "120 of 619 of the shock resisted")
+    near(view.model.weights.spellPen, shock * (120 / 619 - 110 / 609) / 10, "what the next ten points take back, a point")
     _, what = rowOf(ns, "Ring 2")
     equal(what, "Ring of Piercing", "40 spell penetration now beats 4 attack power")
-    near(view.model.set - view.model.now, shock * 40 * 0.0025 - 4 * view.model.weights.ap)
+    near(view.model.set - view.model.now, shock * (120 / 619 - 80 / 579) - 4 * view.model.weights.ap)
 
     -- another preset: what was typed for the last target goes with it
     Mock.menu(_G.LoadoutLabForeverTarget)[1].pick()
@@ -4250,8 +4316,7 @@ scenario("'/ll target' names the target, takes a preset, an armor and a resistan
     check(printed("Against a boss:"), "the head line")
     check(printed("Target: 3 levels above you - 9% of swings and 17% of spells miss."), "its level")
     check(printed("Armor 3731 (the usual for its level): stops 40.4% of physical damage (Classic's rule)."), "its armor")
-    check(printed("No resistance of its own - its level alone resists 6% of a spell, which no spell penetration removes: spell penetration is worth nothing here."),
-        "its resistance")
+    check(printed("No resistance of its own: spell penetration adds damage here."), "its resistance")
     Mock.slash("target +1")
     equal(ns.Loadout.Target(60).key, "up1")
     check(printed("Target: 1 level above you - 5.2% of swings and 5% of spells miss."), "one level up")
@@ -4265,7 +4330,7 @@ scenario("'/ll target' names the target, takes a preset, an armor and a resistan
     Mock.slash("target resist nature 100")
     equal(ns.Loadout.Target(60).resist.nature, 100)
     equal(ns.Loadout.Target(60).resist.fire, 0)
-    check(printed("Resistance: nature 100 (25% of a spell resisted). Your spell penetration: 0."), "the school it resists")
+    check(printed("Resistance: nature 100 (16.7% of a spell resisted). Your spell penetration: 0."), "the school it resists")
     check(printed("A point of spell penetration: "), "what a point is worth")
     Mock.slash("target resist 60")
     equal(ns.Loadout.Target(60).resist.fire, 60, "every school")
@@ -4273,7 +4338,7 @@ scenario("'/ll target' names the target, takes a preset, an armor and a resistan
     Mock.slash("target resist reset")
     equal(ns.Loadout.Target(60).resist.nature, 0)
     Mock.slash("target resist fire 80")
-    check(printed("Spell penetration adds nothing: no spell you use is of a school it resists"), "it resists fire, you shock with nature")
+    check(printed("Resistance: fire 80 (13.8% of a spell resisted). Your spell penetration: 0."), "it resists fire, you shock with nature")
     Mock.slash("target armor lots")
     check(printed("'/ll target armor <number>' or '... armor reset'."), "a wrong armor")
     Mock.slash("target resist lots")
@@ -4417,10 +4482,10 @@ scenario("the number is half what mana lets you do over a fight and half what yo
     -- no mana at all: nothing in the paced half, every cooldown in the other
     local dry = ns.Model.Dps("melee", modelState(), { EARTH_SHOCK })
     near(partOf(dry, "Earth Shock").uses, (0 + 1 / 6) / 2)
-    near(dry.total, 106.575 + value / 12)
-    near(partOf(dry, "Swings").amount, 106.575, "what costs no mana is the same in both halves")
+    near(dry.total, 104.475 + value / 12)
+    near(partOf(dry, "Swings").amount, 104.475, "what costs no mana is the same in both halves")
     -- mana to spare: both halves the same
-    near(ns.Model.Dps("melee", modelState({ manaMax = 18000 }), { EARTH_SHOCK }).total, 106.575 + value / 6)
+    near(ns.Model.Dps("melee", modelState({ manaMax = 18000 }), { EARTH_SHOCK }).total, 104.475 + value / 6)
     -- a healer short of mana: a point of healing counts in the flat-out half in full
     local wave = { name = "Healing Wave", kind = "heal", flat = 1700, over = 0, cast = 3, cooldown = 0, cost = 600, power = "mana" }
     local state = modelState({ manaMax = 3600, mp5Casting = 50 }) -- 30 mana a second: a wave every 20 sec
@@ -4466,7 +4531,9 @@ scenario("a healer short of mana still takes +21 healing over 11 Spirit", functi
     end
     local worth = healer()
     check(worth["Charm of Mending"] and worth["Charm of Might and Spirit"], "both are better than a dull charm")
-    check(worth["Charm of Mending"] > 2 * worth["Charm of Might and Spirit"],
+    -- (until 2026-12-24 "well more than twice": Spirit then counted only for the share that runs on while
+    -- casting; since the five-second rule is in the model it also counts between casts)
+    check(worth["Charm of Mending"] > 1.4 * worth["Charm of Might and Spirit"],
         "21 healing is worth well more than 11 Spirit: " .. tostring(worth["Charm of Mending"]) .. " against " .. tostring(worth["Charm of Might and Spirit"]))
     -- (paced by mana alone it was the other way round: his report)
     worth = healer(1)
@@ -4496,18 +4563,18 @@ scenario("your effective health is your health over what your armor lets through
 
     -- the measure: damage x effective health; survival first: x effective health again
     local ehp = ns.Model.Ehp(state)
-    near(ns.Model.Measure("melee", state, {}).measure, 106.575, "survival not counted: the damage alone")
-    near(ns.Model.Measure("melee", state, {}, 1).measure / 1000, 106.575 * ehp / 1000)
-    near(ns.Model.Measure("melee", state, {}, 2).measure / 1e6, 106.575 * ehp * ehp / 1e6)
-    near(ns.Model.Measure("melee", modelState(), {}, 1).measure, 106.575, "no health told: the damage alone")
+    near(ns.Model.Measure("melee", state, {}).measure, 104.475, "survival not counted: the damage alone")
+    near(ns.Model.Measure("melee", state, {}, 1).measure / 1000, 104.475 * ehp / 1000)
+    near(ns.Model.Measure("melee", state, {}, 2).measure / 1e6, 104.475 * ehp * ehp / 1e6)
+    near(ns.Model.Measure("melee", modelState(), {}, 1).measure, 104.475, "no health told: the damage alone")
     equal(ns.Model.Measure("tank", state, {}, 1), nil)
 
     -- a point of health: its share of your health, of your damage
     local weights = ns.Model.Weights("melee", state, {}, 1).weights
-    near(weights.health, 106.575 / 5000, "1% more health = 1% more of the number")
-    near(weights.armor, 106.575 * (ns.Model.Ehp(ns.Model.Apply(state, { armor = 100 })) - ehp) / (100 * ehp))
+    near(weights.health, 104.475 / 5000, "1% more health = 1% more of the number")
+    near(weights.armor, 104.475 * (ns.Model.Ehp(ns.Model.Apply(state, { armor = 100 })) - ehp) / (100 * ehp))
     check(weights.armor > 0 and weights.armor < weights.health, "a point of armor is worth less than a point of health")
-    near(ns.Model.Weights("melee", state, {}, 2).weights.health, 2 * 106.575 / 5000, "survival first: double")
+    near(ns.Model.Weights("melee", state, {}, 2).weights.health, 2 * 104.475 / 5000, "survival first: double")
     equal(ns.Model.Weights("melee", state, {}).weights.health, nil, "against a mob health is not weighed")
     equal(ns.Model.Weights("melee", modelState(), {}, 1).weights.health, nil, "nor where your health was not told")
 
@@ -4515,7 +4582,7 @@ scenario("your effective health is your health over what your armor lets through
     local player = ns.Model.Target({ offset = 0, armor = 2500, player = true }, 60)
     equal(player.glance, 0)
     equal(player.player, true)
-    near(ns.Model.Tables(modelState({ hit = 0, target = player })).white, 1 - 0.05 - 0.05 + 0.2)
+    near(ns.Model.Tables(modelState({ hit = 0, crit = 20, target = player })).white, 1 - 0.05 - 0.05 + 0.2)
 end)
 
 scenario("against a player a set is what you do before you die: stamina beats attack power there, and not against a boss", function()
@@ -4525,7 +4592,7 @@ scenario("against a player a set is what you do before you die: stamina beats at
         item(state, 1001, "Ring of Small Might", "INVTYPE_FINGER", { [AP] = 4 })
         item(state, 1002, "Ring of Might", "INVTYPE_FINGER", { [AP] = 100 })
         item(state, 1003, "Ring of the Ox", "INVTYPE_FINGER", { [STA] = 20 })
-        item(state, 1004, "Ring of the Mule", "INVTYPE_FINGER", { [STA] = 10 })
+        item(state, 1004, "Ring of the Mule", "INVTYPE_FINGER", { [STA] = 18 })
         Mock.wear(11, 1001)
         Mock.wear(12, 1001)
         Mock.carry(0, 1, 1002)
@@ -4556,24 +4623,25 @@ scenario("against a player a set is what you do before you die: stamina beats at
     equal(view.model.target.player, true)
     equal(view.model.target.armor, 2500, "a guess between cloth and plate")
     equal(_G.LoadoutLabForeverArmor:GetText(), "2500")
-    equal(view.model.survival.power, 1)
+    equal(view.model.survival.power, 0.5, "health counts half as much as what you do (the user, 2026-12-25)")
     near(view.model.survival.ehpNow, 5000 / (1 - 0.5 * 3000 / 8500))
-    near(view.model.weights.health, view.model.now / 5000)
-    -- 20 Stamina = 200 health (10 a point on this sheet) = 4% more of what you do, 10 Stamina 2%; 100 attack power about 3%
+    near(view.model.weights.health, 0.5 * view.model.now / 5000)
+    -- 20 Stamina = 200 health (10 a point on this sheet) = 4% more health = 2% more of the measure, 18 Stamina 1.8%;
+    -- 100 attack power about 3%
     equal(rings(), "Ring of Might + Ring of the Ox", "Stamina in one finger, attack power still in the other")
     local dps, s = view.model, view.model.survival
     near(s.ehpSet / s.ehpNow, 5200 / 5000)
-    near(s.gain, (dps.set / dps.now) * (5200 / 5000) - 1, "what the two together come to")
+    near(s.gain, (dps.set / dps.now) * (5200 / 5000) ^ 0.5 - 1, "what the two together come to")
     equal(Mock.plain(ns.Window.Summary(view)), "2 changes: " .. ns.Window.Number(dps.now) .. " -> " .. ns.Window.Number(dps.set) .. " DPS, effective health "
-        .. ns.Window.Number(s.ehpNow) .. " -> " .. ns.Window.Number(s.ehpSet) .. ": +" .. ns.Window.Number(s.gain * 100) .. "% damage before you die")
+        .. ns.Window.Number(s.ehpNow) .. " -> " .. ns.Window.Number(s.ehpSet) .. ": +" .. ns.Window.Number(s.gain * 100) .. "% damage, health counted half")
     check(Mock.plain(ns.Window.Footer(view)):find("against a player:", 1, true), "the footer names the target")
 
-    -- survival first: health counts double - both fingers go to Stamina
+    -- survival first: what you do before you die, health in full - both fingers go to Stamina (4% and 3.6%)
     Mock.menu(_G.LoadoutLabForeverTarget)[6].pick()
     Mock.frame()
     view = ns.Window.view
-    equal(view.model.survival.power, 2)
-    near(view.model.weights.health, 2 * view.model.now / 5000)
+    equal(view.model.survival.power, 1)
+    near(view.model.weights.health, view.model.now / 5000)
     equal(rings(), "Ring of the Mule + Ring of the Ox")
     check(view.model.set < view.model.now, "less damage a second")
     check(view.model.survival.gain > 0, "and still more done before you die")
@@ -4582,7 +4650,7 @@ scenario("against a player a set is what you do before you die: stamina beats at
     check(printed("Against a player, survival first:"), "the head line")
     check(printed("Target: a player of your level - 5% of swings and 4% of spells miss; no glancing blows."), "a player's numbers")
     check(printed("Armor 2500 (a guess between cloth and plate - type the one you fight): stops"), "the armor is a guess, said so")
-    check(printed("Survival counts double: the set is measured by what you do before you die. 1% more effective health is worth 2% more damage."), "how survival counts")
+    check(printed("Survival counts in full: the set is measured by what you do before you die. 1% more effective health is worth 1% more damage."), "how survival counts")
     check(printed("Yours: 5000 health, 3000 armor = "), "your own numbers")
     Mock.slash("target pvp")
     equal(ns.Loadout.Target(60).key, "player")
@@ -4591,7 +4659,7 @@ scenario("against a player a set is what you do before you die: stamina beats at
     Mock.slash("target armor 5000")
     equal(ns.Loadout.Target(60).armor, 5000, "the plate wearer you fight")
     Mock.slash("diag")
-    equal(_G.LoadoutLabForeverDB.report.model.survival.power, 2)
+    equal(_G.LoadoutLabForeverDB.report.model.survival.power, 1)
     equal(ns.cdb.rates.sheet.health, 5000)
     equal(ns.cdb.rates.sheet.armor, 3000)
     equal(#Mock.errors, 0)
@@ -4980,11 +5048,11 @@ scenario("against a player a flask of health is in the kit; a role without a mod
     local names = {}
     for _, pick in ipairs(view.consumes.picks) do names[pick.name] = pick end
     check(names["Flask of the Titans"], "1200 health is 24% more to get through")
-    near(names["Flask of the Titans"].gain, 1200 / 5000 * view.model.set, "said as damage: its share of your health, of your number")
-    check(Mock.plain(ns.Window.ConsumeNote(view)):find("% before you die", 1, true), Mock.plain(ns.Window.ConsumeNote(view)))
-    check(view.consumes.measureGain > 0.24, "all together: more than the flask alone")
+    near(names["Flask of the Titans"].gain, ((1 + 1200 / 5000) ^ 0.5 - 1) * view.model.set, "said as damage: health counts half against a player")
+    check(Mock.plain(ns.Window.ConsumeNote(view)):find("% with health counted half", 1, true), Mock.plain(ns.Window.ConsumeNote(view)))
+    check(view.consumes.measureGain > (1.24 ^ 0.5 - 1), "all together: more than the flask alone")
     Mock.slash("consumes")
-    check(printed("% more before you die"), "the command says it too")
+    check(printed("% more with health counted half"), "the command says it too")
 
     ns.Loadout.SetRole("regen")
     Mock.frame()
@@ -5132,9 +5200,17 @@ scenario("the shipped list of consumables reads whole", function()
         equal(byId[id].need, need)
     end
     equal(byId[18841], nil, "not the battleground's Combat Mana Potion")
+    -- what Wowhead's list does not carry and the top kills of the public logs use: the runes, two Jujus
+    for id, sub in pairs({ [12662] = 1, [20520] = 1, [12451] = 8, [12460] = 8 }) do
+        check(byId[id] and byId[id].sub == sub, "in it though not on Wowhead's list: " .. id)
+        equal(ns.Consumes.Source(byId[id]), "Other", "no source known here")
+    end
     check(ns.Consumes.Source(byId[13512]):find("Crafted: Alchemy", 1, true), "Flask of Supreme Power: " .. ns.Consumes.Source(byId[13512]))
     -- the Zandalar Tribe's recipes: the standing comes from Zul'Gurub alone
     ns.Upgrades.Forget()
+    -- (the user, 2026-12-28: "suggesting dirge's kickin chmaerok chops for pvp which aren't in game")
+    check(byId[21023], "Dirge's Kickin' Chimaerok Chops is in the list")
+    check(ns.Upgrades.Closed(byId[21023]) ~= nil, "and waits for Ahn'Qiraj: its recipe's quest is not in the game yet")
     for _, id in ipairs({ 20002, 20004, 20007, 20748, 20749 }) do
         check(byId[id], id .. " is in the list")
         equal(ns.Upgrades.Closed(byId[id]), "Zul'Gurub", id .. " waits for Zul'Gurub")
@@ -5238,8 +5314,8 @@ scenario("Expertise is read and takes dodges away, down to none", function()
     equal(#(mask.uncounted or {}), 0)
     local words = ns.Items.Build({ equipLoc = "INVTYPE_HEAD" }, {}, { { leftText = "Mask" }, { leftText = "Equip: Reduces your chance to be Dodged or Parried by 1.0%." } })
     near(ns.Worth.Outputs(words, {}, nil, false).expertise, 1, "from the line alone")
-    near(ns.Model.Tables(modelState({ expertise = 2 })).white, 1.015 + 0.02)
-    near(ns.Model.Tables(modelState({ expertise = 20 })).white, 1.015 + 0.065, "no more than it dodges")
+    near(ns.Model.Tables(modelState({ expertise = 2 })).white, 0.995 + 0.02)
+    near(ns.Model.Tables(modelState({ expertise = 20 })).white, 0.995 + 0.065, "no more than it dodges")
     local w = ns.Model.Weights("melee", modelState(), { STORMSTRIKE }).weights
     near(w.expertise, 450 / 3 * 0.7 * 0.01 + 1.5 * 450 * 0.7 * 0.1 * 0.01, "1%: a hundredth of the swings and strikes")
     near(ns.Model.Weights("melee", modelState({ expertise = 9 }), {}).weights.expertise, 0, "past the cap: nothing")
@@ -5369,7 +5445,7 @@ scenario("a consumable whose 'Use:' line has not loaded is asked for again, neve
     state.items[5002].lines = {}
     consumables(ns, { { 5002 } })
     for _ = 1, 10 do
-        Mock.fire("BAG_UPDATE_DELAYED")
+        ns.Window.Refresh() -- (worked out again: the bags' own event says nothing while nothing in them moved)
         Mock.frame()
     end
     equal(ns.Window.view.consumes.waiting, 0)
@@ -5960,7 +6036,7 @@ scenario("a mana potion is read: what it restores, how long until the next", fun
     local slow = ns.Consumes.Parse("Slow Draught", { "Use: Restores 1000 to 2000 mana over 21 sec. (2 Min Cooldown)" }, 1)
     check(not slow or slow.kind ~= "potion", "mana over a while is not counted as a potion's")
     local rune = ns.Consumes.Parse("Demonic Rune", { "Use: Restores 900 to 1500 mana at the cost of 600 to 1000 life. (2 Min Cooldown)" }, 1)
-    check(not rune or rune.kind ~= "potion", "a rune is on a cooldown of its own: not counted")
+    equal(rune.kind, "rune", "a rune is on a cooldown of its own: no potion, counted beside them")
     -- how many in a fight: one once the first of the bar is spent, then one a cooldown
     equal(ns.Model.PotionUses(120, 180), 2)
     equal(ns.Model.PotionUses(120, 149), 1)
@@ -8021,7 +8097,7 @@ scenario("the target is a row with the set's number on it; what you set is a chi
     for _, entry in ipairs(add) do
         texts[#texts + 1] = entry.text .. (#entry.items > 0 and (" > " .. #entry.items) or "")
     end
-    equal(table.concat(texts, " / "), "Fight length / Target's armor / Target's resistance / Hit at least / Resistance at least > 6 / World buffs > 12 / Natural buffs > 22 / Against > "
+    equal(table.concat(texts, " / "), "Fight length / Target's armor / Target's resistance / Hit at least / Resistance at least > 6 / Max spend (best buys) / Consumables: gold an hour / World buffs > 12 / Natural buffs > 24 / Talents (what-if) > 2 / Against > "
         .. #L.AgainstChoices(), "(no place without AKForeverBiomes, no defense for a melee set)")
     pick(add, "Target's armor").pick()
     Mock.frame()
@@ -8068,7 +8144,7 @@ scenario("the target is a row with the set's number on it; what you set is a chi
     for _, entry in ipairs(Mock.menu(_G.LoadoutLabForeverAdd)) do
         healer[#healer + 1] = entry.text
     end
-    equal(table.concat(healer, " / "), "Mana per 5 at least / Resistance at least / Against", "(no healing spell here: no model, no fight)")
+    equal(table.concat(healer, " / "), "Mana per 5 at least / Resistance at least / Max spend (best buys) / Against", "(no healing spell here: no model, no fight)")
     equal(#Mock.violations, 0)
     equal(next(ns.errors), nil)
 end)
@@ -8084,7 +8160,7 @@ scenario("a tank's '+' offers a defense to reach; a client without menus shows e
     for _, entry in ipairs(Mock.menu(_G.LoadoutLabForeverAdd)) do
         texts[#texts + 1] = entry.text
     end
-    equal(table.concat(texts, " / "), "Hit at least / Resistance at least / Defense at least / Against", "no model here: no target's numbers")
+    equal(table.concat(texts, " / "), "Hit at least / Resistance at least / Defense at least / Max spend (best buys) / Against", "no model here: no target's numbers")
     pick(Mock.menu(_G.LoadoutLabForeverAdd), "Defense at least").pick()
     Mock.frame()
     equal(chipsOf(ns), "Defense")
@@ -8102,7 +8178,7 @@ scenario("a tank's '+' offers a defense to reach; a client without menus shows e
     end)
     Mock.slash("role tank")
     open()
-    equal(chipsOf(plain), "Hit % / Fire res / Nature res / Frost res / Shadow res / Arcane res / Holy res / Defense / vs Anything")
+    equal(chipsOf(plain), "Hit % / Fire res / Nature res / Frost res / Shadow res / Arcane res / Holy res / Defense / Spend g / vs Anything")
     equal(plain.Window.top.menus, false, "no '+'")
     equal(ns.Window.top.menus, true)
     equal(next(plain.errors), nil)
@@ -9051,7 +9127,7 @@ scenario("a swap that adds to one boss's number is carried when there is room fo
     for _, entry in ipairs(Mock.menu(_G.LoadoutLabForeverAdd)) do
         texts[#texts + 1] = entry.text
     end
-    equal(table.concat(texts, " / "), "Hit at least / Against")
+    equal(table.concat(texts, " / "), "Hit at least / Max spend (best buys) / Against")
     equal(W.chips.hits.state(), nil)
     equal(chipsOf(ns), "Swaps ∞")
     near(view.raid.ideal, view.raid.number)
@@ -9245,7 +9321,7 @@ scenario("a raid whole is the first line of the raid's own branch, with its boss
     for _, entry in ipairs(Mock.menu(_G.LoadoutLabForeverAdd)) do
         texts[#texts + 1] = entry.text .. (#entry.items > 0 and (" > " .. #entry.items) or "")
     end
-    equal(table.concat(texts, " / "), "Hit at least / Natural buffs > 22 / Against > " .. #L.AgainstChoices(), "a boss's own numbers are not offered")
+    equal(table.concat(texts, " / "), "Hit at least / Max spend (best buys) / Consumables: gold an hour / Natural buffs > 24 / Talents (what-if) > 2 / Against > " .. #L.AgainstChoices(), "a boss's own numbers are not offered")
     -- typed in the chip
     _G.LoadoutLabForeverSwaps:SetText("6")
     _G.LoadoutLabForeverSwaps.scripts.OnEnterPressed(_G.LoadoutLabForeverSwaps)
@@ -9465,7 +9541,7 @@ scenario("a set's bonus counts for the set: two pieces that are worth less alone
     -- '/ll sets'
     Mock.printed = {}
     Mock.slash("sets")
-    check(printed("Battlegear of Might: 2 of 8 in the set"), "the set")
+    check(printed("Battlegear of Might: 2 of 8 pieces in the set shown"), "the set")
     check(printed("(2) +40 Attack Power. - counted, worth 40"), "its bonus")
     -- the slot's list: a piece has to beat the helm AND the bonus that goes with it
     equal(view.rows[1].setLoss, 40)
@@ -10711,8 +10787,17 @@ scenario("Mine and BiS: BiS is the best set out of everything you could get now,
     equal(piece, "Best Helm", "not the closed raid's, the standing's, the level 61 one, nor the one of unknown suffix")
     check(row.gain > 0 and gain == "+" .. W.Number(row.gain), gain)
     equal(row.toGet, true)
-    check(note:find("get: Dungeon: Withermaw, Blackmaw Hold", 1, true), note)
-    check(Mock.plain(note):find("enchant: +7 Strength", 1, true), "weighed as it would be worn: " .. note)
+    -- the slot's line: where it is to be had, short and first (the user, 2026-12-27: "in BIS view it is hard to see
+    -- the source - it gets cut off a lot" - his pick: the source on the line, the enchant on its square)
+    equal(Mock.plain(note), "Withermaw, Blackmaw Hold")
+    local whole = Mock.plain(select(3, W.RowText(row, true)))
+    check(whole:find("get: Dungeon: Withermaw, Blackmaw Hold", 1, true), "the tooltip has it whole: " .. whole)
+    check(whole:find("enchant: +7 Strength", 1, true), "weighed as it would be worn: " .. whole)
+    equal(W.ShortSource({ tag = "Raid", words = "Sonya Darkhallow (Cache of the Warden), The Barrow Deeps" }), "Sonya Darkhallow, Barrow Deeps")
+    equal(W.ShortSource({ tag = "Dungeon", words = "Blackmaw Hold" }), "Blackmaw Hold")
+    equal(W.ShortSource({ tag = "Quest", words = "The Lost Tablets" }), "Quest: The Lost Tablets", "what is no boss keeps its kind")
+    equal(W.ShortSource({ tag = "World drop", words = "" }), "World drop")
+    equal(W.ShortSource(nil), nil)
     equal(row.pick.source, "bis")
     equal(row.pick.carried, "+7 Strength")
     -- a piece of the list that is worth what yours is: yours
@@ -10903,7 +10988,8 @@ scenario("BiS takes a green of random enchantments in the suffix that is best fo
     equal(piece, "Helm Of Suffixes of Power", "the suffix that does the most for a melee set")
     equal(row.pick.source, "bis")
     equal(row.pick.key, "all:2007:501")
-    check(note:find("get: World drop", 1, true), note)
+    equal(Mock.plain(note), "World drop")
+    check(select(3, W.RowText(row, true)):find("get: World drop", 1, true), "whole in the tooltip")
     equal((U.stats.suffixes or 0) - read, 3, "three of the five were read")
     equal(view.bis.picked[2007], true)
     equal(view.bis.waiting, 0)
@@ -11292,6 +11378,7 @@ scenario("BiS reads the game's list a share a frame - by count and by the clock 
     ns, state = world()
     L, W, U = ns.Loadout, ns.Window, ns.Upgrades
     local clock = 0
+    ns.Job.BUDGET = math.huge -- (this clock is for what is timed here: the sums themselves stay whole)
     _G.debugprofilestop = function()
         clock = clock + 1 -- every look at the clock: a millisecond on
         return clock
@@ -11316,6 +11403,7 @@ scenario("BiS reads the game's list a share a frame - by count and by the clock 
     ns, state = world()
     L, W, U = ns.Loadout, ns.Window, ns.Upgrades
     clock = 0
+    ns.Job.BUDGET = math.huge -- (this clock is for what is timed here: the sums themselves stay whole)
     _G.debugprofilestop = function()
         clock = clock + 50
         return clock
@@ -11431,6 +11519,7 @@ scenario("a fight and a closed window both stop BiS's reading at once; it goes o
     end
     gear(ns, { [8] = boots, [7] = legs })
     local clock = 0
+    ns.Job.BUDGET = math.huge -- (this clock is for what is timed here: the sums themselves stay whole)
     _G.debugprofilestop = function()
         clock = clock + 1
         return clock
@@ -11585,7 +11674,18 @@ scenario("BiS goes as far as the enchants: each piece of the set with the best e
     equal(head.bisEnchant.how, "Enchanting 300: any Enchanting trainer")
     equal(head.pick.piece.carried, "+7 Strength", "counted with the enchant of the helm that is on")
     near(head.bisEnchant.gain, view.addsWorth({ flat = { str = 1 } }, head.pick.piece, nil), "8 over the 7 it is counted with")
-    equal(Mock.plain(note), "enchant: +8 Strength; get: Dungeon: Withermaw, Blackmaw Hold")
+    equal(Mock.plain(note), "Withermaw, Blackmaw Hold", "the slot's line: the source, not the enchant (its square has it)")
+    local widget
+    for _, slot in ipairs(W.slots) do
+        if slot.name and Mock.plain(slot.name:GetText() or "") == "Best Helm" then
+            widget = slot
+        end
+    end
+    equal(Mock.plain(widget.gain:GetText()):match("Withermaw, Blackmaw Hold$"), "Withermaw, Blackmaw Hold", "on the slot, after the gain")
+    widget.scripts.OnEnter(widget)
+    check(table.concat(_G.GameTooltip.lines, "\n"):find("get: Dungeon: Withermaw, Blackmaw Hold", 1, true), "the tooltip has the source whole")
+    check(table.concat(_G.GameTooltip.lines, "\n"):find("enchant: +8 Strength", 1, true), "and the enchant")
+    equal(Mock.plain(select(3, W.RowText(head, true))), "enchant: +8 Strength; get: Dungeon: Withermaw, Blackmaw Hold", "the tooltip: both, whole")
     -- a piece to get is counted with your enchant of the slot on it: the best one adds what it has over that
     local hands
     hands, piece, _, note = rowOf(ns, "Hands")
@@ -11593,7 +11693,8 @@ scenario("BiS goes as far as the enchants: each piece of the set with the best e
     equal(hands.pick.piece.carried, "+7 Strength")
     equal(hands.bisEnchant.name, "Enchant Gloves - Superior Strength")
     near(hands.bisEnchant.gain, view.addsWorth({ flat = { str = 10 } }, hands.pick.piece, nil), "17 over the 7 it is counted with")
-    equal(Mock.plain(note), "enchant: +17 Strength; get: World drop")
+    equal(Mock.plain(note), "World drop")
+    equal(Mock.plain(select(3, W.RowText(hands, true))), "enchant: +17 Strength; get: World drop")
     local waist = rowOf(ns, "Waist")
     equal(waist.bisEnchant, nil, "nothing in the list goes on a belt")
     -- where nothing beats the enchant a piece is counted with, that one is the set's: said, and nothing added
@@ -11603,7 +11704,8 @@ scenario("BiS goes as far as the enchants: each piece of the set with the best e
     local kept, _, _, keptNote = rowOf(ns, "Head")
     equal(kept.bisEnchant.kept, true)
     equal(kept.bisEnchant.gain, 0)
-    equal(Mock.plain(keptNote), "enchant: +7 Strength; get: Dungeon: Withermaw, Blackmaw Hold")
+    equal(Mock.plain(keptNote), "Withermaw, Blackmaw Hold")
+    equal(Mock.plain(select(3, W.RowText(kept, true))), "enchant: +7 Strength; get: Dungeon: Withermaw, Blackmaw Hold")
     equal(W.view.bis.enchants, 1)
     Mock.printed = {}
     Mock.slash("bis")
@@ -12198,6 +12300,354 @@ scenario("a hunter has three numbers: at range, in melee, and in and out of mele
     equal(bare.Loadout.modelWhy, "nothing to shoot with")
 end)
 
+-- (Forever's rule, WoWSims Forever sim/warlock/warlock.go: "Only one Bane per Warlock can be active on any one
+-- target, so a Bane landing takes the others off it"; the logs, 2026-12-27: a warlock keeps ONE of them up)
+scenario("a warlock keeps one Bane on the enemy: the one that does more in a fight of this length", function()
+    local ns = start()
+    local M = ns.Model
+    M.PACED_SHARE = 1
+    local agony = { name = "Bane of Agony", kind = "damage", school = "shadow", flat = 0, over = 2000, duration = 24, cast = 0, cooldown = 0, cost = 0, slot = "bane" }
+    local doom = { name = "Bane of Doom", kind = "damage", school = "shadow", flat = 0, over = 6000, duration = 60, delay = 60, cast = 0, cooldown = 60, cost = 0, slot = "bane" }
+    local rot = { name = "Corruption", kind = "damage", school = "shadow", flat = 0, over = 600, duration = 18, cast = 0, cooldown = 0, cost = 0 }
+    local function run(fight, abilities)
+        return M.Dps("caster", modelState({ manaMax = 0, target = M.Target({ offset = 3, fight = fight }, 60) }), abilities)
+    end
+    -- three minutes: Doom lands three times and does more a second than Agony kept up
+    local long = run(180, { agony, doom, rot })
+    near(partOf(long, "Bane of Doom").uses, 3 / 180)
+    equal(partOf(long, "Bane of Agony"), nil, "one Bane at a time")
+    near(partOf(long, "Corruption").uses, 1 / 18, "what is no Bane goes on beside it")
+    -- 100 seconds: one Doom lands (a second would not)
+    near(partOf(run(100, { doom }), "Bane of Doom").uses, 1 / 100)
+    local free = { name = "Bane of Doom", kind = "damage", school = "shadow", flat = 0, over = 6000, duration = 60, delay = 60, cast = 0, cooldown = 0, cost = 0, slot = "bane" }
+    near(partOf(run(100, { free }), "Bane of Doom").uses, 1 / 100, "with no cooldown of its own all the same: its wait is what counts")
+    -- under a minute Doom never lands: Agony is the Bane
+    local short = run(50, { agony, doom, rot })
+    equal(partOf(short, "Bane of Doom"), nil, "it would land after the fight")
+    near(partOf(short, "Bane of Agony").uses, 1 / 24)
+    -- 100 seconds: one Doom (6200 in 100 sec) against Agony kept up (2200 every 24) - Agony does more
+    local middle = run(100, { agony, doom })
+    equal(partOf(middle, "Bane of Doom"), nil)
+    near(partOf(middle, "Bane of Agony").uses, 1 / 24)
+    -- the one you put first in your own rotation is the one kept
+    local state = modelState({ manaMax = 0, target = M.Target({ offset = 3, fight = 180 }, 60), rotation = { order = { ["bane of agony"] = 1 } } })
+    local mine = M.Dps("caster", state, { doom, agony })
+    near(partOf(mine, "Bane of Agony").uses, 1 / 24, "yours to choose")
+    equal(partOf(mine, "Bane of Doom"), nil)
+    -- alone, a Bane is as it was
+    near(partOf(run(180, { agony }), "Bane of Agony").uses, 1 / 24)
+end)
+
+-- (the user, 2026-12-27: "you should be able to set your talent tree, and hypothetical talent tree to sim with" -
+-- his picks: a saved build or a pasted loadout string; the talents' effects, the spells as you know them)
+scenario("a what-if talent tree: a saved build or a pasted loadout string, read rank by rank without buying anything, changes what the talents give", function()
+    local ns = start()
+    local T, L = ns.Talents, ns.Loadout
+    local function ranked(make, most)
+        local texts = {}
+        for rank = 1, most do
+            texts[rank] = make(rank)
+        end
+        return texts
+    end
+    Mock.state.tree = {
+        nodes = {
+            { id = 501, max = 5, group = 1, texts = ranked(function(rank) return "Increases your chance to get a critical strike with melee weapons by " .. rank .. "%." end, 5) },
+            { id = 502, max = 5, group = 2, texts = ranked(function(rank) return "Increases your Strength by " .. 2 * rank .. "%." end, 5) },
+            { id = 503, max = 1, group = 2, texts = { "Instantly strike the target for 150% weapon damage." }, spell = { id = 7001, name = "Storm Blow", passive = false } },
+            { id = 504, max = 3, group = 3, texts = ranked(function(rank) return "Increases your maximum mana by " .. 2 * rank .. "%." end, 3) },
+            { id = 505, max = 2, group = 3, texts = ranked(function(rank) return "Increases the critical strike chance of your Lightning Bolt spell by " .. rank .. "%." end, 2) },
+        },
+        bought = { [1] = { [501] = 5 } },
+    }
+    _G.C_Spell.GetSpellName = function(spell) return spell == 7001 and "Storm Blow" or nil end
+    T.Forget()
+    -- the tree, in the order a loadout string has
+    local tree = T.Tree()
+    equal(table.concat(tree.order, " "), "501 502 503 504 505")
+    equal(tree.nodes[502].max, 5)
+    equal(tree.nodes[504].group, 3)
+    equal(tree.nodes[501].have, 5)
+    equal(tree.nodes[502].have, 0)
+    -- your own: the chance to crit is read (and only ever counts as a difference: the sheet has it)
+    equal(T.Real().chance.meleeCrit, 5)
+    equal(T.WhatIf(), nil, "nothing chosen: your own")
+    equal(T.Of(), T.Real())
+    -- a talent's chance: which attacks it names
+    local function chance(text)
+        local found = {}
+        for _, effect in ipairs(T.Parse(text)) do
+            if effect.kind == "chance" then
+                found[#found + 1] = effect.output .. " " .. effect.percent
+            end
+        end
+        table.sort(found)
+        return table.concat(found, ", ")
+    end
+    equal(chance("Increases your chance to hit with melee weapons by 3%."), "meleeHit 3")
+    equal(chance("Increases your chance to hit with all spells and attacks by 2%."), "meleeHit 2, rangedHit 2, spellHit 2")
+    equal(chance("Increases your critical strike chance with ranged weapons by 5%."), "rangedCrit 5")
+    equal(chance("Increases your critical strike chance with all attacks by 3%."), "meleeCrit 3, rangedCrit 3")
+    equal(chance("Increases your critical strike chance by 5%."), "meleeCrit 5, rangedCrit 5, spellCrit 5")
+    equal(chance("Increases the critical strike chance of your Lightning Bolt spell by 5%."), "", "one spell's: not a chance of yours")
+    equal(chance("Increases your critical strike chance by 5% for 10 sec after a kill."), "", "for a while: not always on")
+    equal(chance("Increases your critical strike chance with tea leaves by 5%."), "", "attacks it does not know: none")
+    equal(chance("Increases your chance to hit with melee weapons by 3% and the damage of your Sinister Strike by 5%."), "meleeHit 3",
+        "what else the sentence says does not hide it")
+
+    -- a build: its talents at their ranks, with no point bought
+    local build = T.Build({ [502] = 5, [503] = 1, [504] = 2, [505] = 9 })
+    equal(build.points, "0/6/4")
+    equal(build.total, 10, "no more ranks than a talent has")
+    equal(build.name, "Enhancement", "the tree with the most points")
+    near(build.effects.stat.str, 1.10)
+    near(build.effects.mana, 1.04)
+    equal(build.effects.chance.meleeCrit, nil)
+    equal(build.count, 4)
+    equal(table.concat(build.gives, ", "), "Storm Blow", "a spell it would teach that you have not")
+    equal(Mock.state.tree.bought[1][502], nil, "nothing was bought")
+    -- a spell the talent teaches that you HAVE is not one it would teach
+    Mock.state.tree.bought[1][503] = 1
+    T.Forget()
+    equal(#T.Build({ [503] = 1 }).gives, 0)
+    Mock.state.tree.bought[1][503] = nil
+    T.Forget()
+
+    -- one of the game's loadout strings
+    local ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    local function pack(entries)
+        local out, current, used = {}, 0, 0
+        for _, entry in ipairs(entries) do
+            local bits, value = entry[1], entry[2]
+            while bits > 0 do
+                local take = math.min(6 - used, bits)
+                current = current + (value % (2 ^ take)) * (2 ^ used)
+                value, used, bits = math.floor(value / (2 ^ take)), used + take, bits - take
+                if used == 6 then
+                    out[#out + 1] = string.sub(ALPHABET, current + 1, current + 1)
+                    current, used = 0, 0
+                end
+            end
+        end
+        if used > 0 then
+            out[#out + 1] = string.sub(ALPHABET, current + 1, current + 1)
+        end
+        return table.concat(out)
+    end
+    local function written(spec, nodes)
+        local entries = { { 8, 2 }, { 16, spec } }
+        for _ = 1, 16 do
+            entries[#entries + 1] = { 8, 0 }
+        end
+        for _, node in ipairs(nodes) do
+            for _, entry in ipairs(node) do
+                entries[#entries + 1] = entry
+            end
+        end
+        return pack(entries)
+    end
+    local NONE, FULL = { { 1, 0 } }, { { 1, 1 }, { 1, 1 }, { 1, 0 }, { 1, 0 } }
+    local function some(rank) return { { 1, 1 }, { 1, 1 }, { 1, 1 }, { 6, rank }, { 1, 0 } } end
+    local text = written(1491, { NONE, FULL, NONE, some(2), NONE })
+    local read = T.ReadString("  " .. text .. "\n")
+    equal(read.points, 7)
+    equal(read.ranks[502], 5, "all its ranks")
+    equal(read.ranks[504], 2, "some of them")
+    equal(read.ranks[501], nil)
+    -- (six bits a rank: what follows it is read from the right place)
+    read = T.ReadString(written(1491, { NONE, some(3), FULL, NONE, NONE }))
+    equal(read.ranks[502], 3)
+    equal(read.ranks[503], 1)
+    equal(read.ranks[504], nil)
+    local _, why = T.ReadString("not a build!")
+    equal(why, "not a talent string: ' ' is no character of one")
+    _, why = T.ReadString("ABCD")
+    equal(why, "not a talent string: too short")
+    _, why = T.ReadString(written(1491, { NONE })) -- (153 bits in 26 characters: three bits to spare, five talents)
+    equal(why, "not a talent string: it ends before the last talent")
+    _, why = T.ReadString(written(1491, { NONE, some(9), NONE, NONE, NONE }))
+    equal(why, "not a build of this tree: a talent with more ranks than it has")
+    _, why = T.ReadString(written(1491, { NONE, NONE, NONE, NONE, NONE }))
+    equal(why, "a build with no talent in it")
+    Mock.state.specID = 1490
+    _, why = T.ReadString(text)
+    equal(why, "a build of another class")
+    Mock.state.specID = 1491
+    check(T.ReadString(text) ~= nil, "your own class's")
+
+    -- what can be chosen: yours, the builds saved in AKForeverTalents, the string pasted last
+    _G.AKForeverTalentsDB = { builds = { SHAMAN = { { name = "Raid enh", ranks = { [502] = 5 } }, { name = "broken" }, { name = "Alt", ranks = { [504] = 3 } } },
+        MAGE = { { name = "Not mine", ranks = {} } } } }
+    local function choices()
+        local said = {}
+        for _, choice in ipairs(T.Choices()) do
+            said[#said + 1] = choice.key .. (choice.picked and "*" or "")
+        end
+        return table.concat(said, " ")
+    end
+    equal(choices(), "mine* saved:Alt saved:Raid enh")
+    equal(T.Choices()[1].label, "Mine (5/0/0)")
+    local ok
+    ok, why = T.Choose("saved:Nothing")
+    equal(ok, false)
+    equal(why, "no such build in AKForeverTalents")
+    equal(choices(), "mine* saved:Alt saved:Raid enh", "a choice that cannot be read changes nothing")
+    equal(T.Choose("saved:Raid enh"), true)
+    equal(choices(), "mine saved:Alt saved:Raid enh*")
+    local what = T.WhatIf()
+    equal(what.label, "Raid enh")
+    equal(what.points, "0/5/0")
+    equal(T.Of(), what.effects, "what the set is worked out with")
+    near(T.Of().stat.str, 1.10)
+    equal(T.Texts()[1], "Increases your Strength by 10%.")
+    equal(T.Real().chance.meleeCrit, 5, "your own are still known")
+    equal(ns.cdb.talents.key, "saved:Raid enh", "kept for the character")
+    -- a pasted string
+    equal(T.Choose("string", text), true)
+    equal(T.WhatIf().label, "Pasted build")
+    equal(T.WhatIf().points, "0/5/2")
+    equal(choices(), "mine saved:Alt saved:Raid enh string*")
+    ok, why = T.Choose("string", "ABCD")
+    equal(ok, false)
+    equal(T.WhatIf().points, "0/5/2", "a string that cannot be read leaves the last one")
+    -- back to your own: the pasted one stays to be picked again
+    equal(T.Choose("mine"), true)
+    equal(T.WhatIf(), nil)
+    equal(choices(), "mine* saved:Alt saved:Raid enh string")
+    equal(T.Choose("string"), true)
+    equal(T.WhatIf().points, "0/5/2")
+    -- a build saved in AKForeverTalents that is gone: your own, and why
+    T.Choose("saved:Alt")
+    _G.AKForeverTalentsDB = nil
+    T.Forget()
+    equal(T.WhatIf(), nil)
+    equal(T.whatIfWhy, "no such build in AKForeverTalents")
+    equal(T.Of(), T.Real())
+end)
+
+scenario("a what-if talent tree moves the sheet's numbers by the DIFFERENCE of the two trees, never by a talent's whole effect", function()
+    local ns = start()
+    local L, T = ns.Loadout, ns.Talents
+    local rates = { str = 110, agi = 50, sta = 100, int = 200, spi = 80, apPerStr = 2, critPerAgi = 0.05, spellCritPerInt = 0.02, int_ = nil }
+    local state = modelState({ ap = 1000, crit = 20, hit = 5, spellCrit = 10, manaMax = 5000, health = 4000 })
+    local function effects(texts)
+        local list = {}
+        for index, text in ipairs(texts) do
+            list[index] = { text = text, rank = 1 }
+        end
+        return T.Effects(list)
+    end
+    -- the same tree: nothing moves
+    local same = effects({ "Increases your Strength by 10%.", "Increases your chance to get a critical strike with melee weapons by 5%." })
+    local after, delta = L.Rebase(state, rates, same, same)
+    equal(after, state)
+    equal(next(delta), nil)
+    -- yours has 5% crit and 10% Strength; the what-if has neither but 3% hit and 4% mana
+    local other = effects({ "Increases your chance to hit with melee weapons by 3%.", "Increases your maximum mana by 4%." })
+    after, delta = L.Rebase(state, rates, same, other)
+    near(after.crit, 15, "your talent's crit goes")
+    near(after.hit, 8, "its hit comes")
+    near(after.ap, 1000 - 10 * 2, "110 Strength was 100 before your 10%: ten points less, two attack power each")
+    near(after.manaMax, 5200)
+    equal(state.ap, 1000, "the state it was given is not written to")
+    -- the other way round: from none to 10% Strength
+    after = L.Rebase(state, rates, effects({}), same)
+    near(after.ap, 1000 + 11 * 2, "110 Strength, 10% more of it")
+    near(after.crit, 25)
+    -- attack power from a share of a stat: the share's difference, of the stat as the sheet has it
+    local dexterity = effects({ "Increases your Attack Power by 100% of your Intellect." })
+    after = L.Rebase(state, rates, effects({}), dexterity)
+    near(after.ap, 1200)
+    after = L.Rebase(state, rates, dexterity, effects({}))
+    near(after.ap, 800)
+    -- mana by a per cent, from one to another
+    after = L.Rebase(state, rates, effects({ "Increases your maximum mana by 4%." }), effects({ "Increases your maximum mana by 10%." }))
+    near(after.manaMax, 5000 / 1.04 * 1.10)
+end)
+
+scenario("the window: a what-if talent tree is chosen under '+', is a lit chip, and the number is the build's - '/ll talents' says so", function()
+    local ns = reporter()
+    local T, L, W = ns.Talents, ns.Loadout, ns.Window
+    Mock.state.tree = {
+        nodes = {
+            { id = 501, max = 5, group = 1, texts = { "x", "x", "x", "x", "Increases your chance to get a critical strike with melee weapons by 5%." } },
+            { id = 502, max = 5, group = 2, texts = { "y", "y", "y", "y", "Increases your Strength by 10%." } },
+            { id = 503, max = 1, group = 2, texts = { "Instantly strike the target for 150% weapon damage." }, spell = { id = 7001, passive = false } },
+        },
+        bought = { [1] = { [501] = 5 } },
+    }
+    _G.C_Spell.GetSpellName = function(spell) return spell == 7001 and "Storm Blow" or nil end
+    _G.AKForeverTalentsDB = { builds = { SHAMAN = { { name = "Strong", ranks = { [502] = 5, [503] = 1 } } } } }
+    T.Forget()
+    Mock.slash("role melee") -- (melee crit and Strength are a melee number's)
+    Mock.frame()
+    local chip = _G.LoadoutLabForeverTalents
+    equal(chip:IsShown(), false, "your own talents: no chip")
+    equal(W.view.whatIf, nil)
+    local mine = W.view.model.set
+    local mineCrit, mineAp = W.view.model.state.crit, W.view.model.state.ap -- (as you stand: the sheet's)
+    -- "+" has the choices, side by side
+    local branch
+    for _, entry in ipairs(Mock.menu(_G.LoadoutLabForeverAdd)) do
+        if entry.text == "Talents (what-if)" then
+            branch = entry
+        end
+    end
+    equal(branch.items[1].text, "Mine (5/0/0)")
+    equal(branch.items[1].selected, true)
+    equal(branch.items[2].text, "Strong")
+    equal(branch.items[3].text, "Paste a loadout string...")
+    Mock.printed = {}
+    branch.items[2].pick()
+    Mock.frame()
+    equal(W.view.whatIf.label, "Strong")
+    equal(W.view.whatIf.points, "0/6/0")
+    equal(chip:IsShown(), true)
+    equal(chip.words:GetText(), "Talents: Strong (what-if)")
+    equal(chip.tinted, "lit")
+    check(printed("Talents: WHAT-IF - Strong, Enhancement 0/6/0. " .. W.WHAT_IF_NOTE), table.concat(Mock.printed, "\n"))
+    check(printed("It would teach you Storm Blow: not in the number - you do not know it."), table.concat(Mock.printed, "\n"))
+    -- the number is the build's: your 5% crit is out, its 10% Strength is in
+    near(W.view.model.state.crit, mineCrit - 5)
+    near(W.view.model.state.ap, mineAp + Mock.state.stats.str * 0.10 * 2, "a tenth more Strength, two attack power a point")
+    check(W.view.model.set < mine, "5% crit less outweighs 20 attack power: " .. tostring(mine) .. " -> " .. tostring(W.view.model.set))
+    -- '/ll model' says it with the number
+    Mock.printed = {}
+    Mock.slash("model")
+    check(printed("Talents: WHAT-IF - Strong", true), table.concat(Mock.printed, "\n"))
+    -- '/ll talents': what is chosen and what there is; 'mine' takes it back
+    Mock.printed = {}
+    Mock.slash("talents")
+    check(printed("To choose from: Mine (5/0/0), Strong. '/ll talents <name>', '/ll talents mine', or '/ll talents <a loadout string>'.", true),
+        table.concat(Mock.printed, "\n"))
+    Mock.slash("talents mine")
+    Mock.frame()
+    equal(W.view.whatIf, nil)
+    equal(chip:IsShown(), false)
+    near(W.view.model.set, mine, "your own again")
+    check(printed("Talents: your own."), table.concat(Mock.printed, "\n"))
+    -- by name, whatever the letters' case; a string that is none says why and changes nothing
+    Mock.slash("talents STRONG")
+    Mock.frame()
+    equal(W.view.whatIf.label, "Strong")
+    Mock.printed = {}
+    Mock.slash("talents ABCD")
+    check(printed("Talents: not a talent string: too short."), table.concat(Mock.printed, "\n"))
+    Mock.frame()
+    equal(W.view.whatIf.label, "Strong")
+    -- the paste box: Enter reads what was pasted
+    Mock.slash("talents mine")
+    W.TalentPaste()
+    local box = _G.LoadoutLabForeverTalentString
+    equal(_G.LoadoutLabForeverTalentPaste:IsShown(), true)
+    box:SetText("!!")
+    Mock.printed = {}
+    box:GetScript("OnEnterPressed")(box)
+    equal(_G.LoadoutLabForeverTalentPaste:IsShown(), false)
+    check(printed("Talents: not a talent string: '!' is no character of one."), table.concat(Mock.printed, "\n"))
+    equal(#Mock.errors, 0)
+end)
+
 -- (the user, 2026-12-23: "same for other classes - warlocks should have a per spec model i guess, same with mages,
 -- rogues etc"; his picks: a rotation per spec with the talents you really have; all classes at once)
 scenario("a spec is a tab of its own: the spells that spec plays, by the model of its kind, with the talents you have", function()
@@ -12270,6 +12720,34 @@ scenario("a spec is a tab of its own: the spells that spec plays, by the model o
     equal(why["Unstable Rot"], "another spec's: not Destruction's", "one it knows no name of: by the spellbook's own tab")
     equal((names(ns, "demonology", lock)), "Corruption, Drain Life, Immolate, Searing Pain, Shadow Bolt, Unstable Rot", "everything")
     equal(Worth.STYLES.demonology.note, nil, "the demon is in the number (Pet.lua)")
+    -- the Banes are every warlock's (Forever's logs, 2026-12-27: Bane of Doom in 86% of the top Destruction
+    -- kills, Bane of Agony in 58%) - though they stand on the Affliction tab of the spellbook
+    local baned = book(ns, {
+        { "Incinerate", "Deals 450 Fire damage to your target.", { cast = 2.5, cost = 300 }, line = "Destruction" },
+        { "Corruption", "Corrupts the target, causing 600 Shadow damage over 18 sec.", { cost = 250 }, line = "Affliction" },
+        { "Bane of Agony", "Banes the target with agony, causing 1044 Shadow damage over 24 sec.", { cost = 215 }, line = "Affliction" },
+        { "Bane of Doom", "Banes the target with impending doom, causing 3200 Shadow damage after 1 min.", { cost = 300, cooldown = 60 }, line = "Affliction" },
+    })
+    used, why = names(ns, "destruction", baned)
+    equal(used, "Bane of Agony, Bane of Doom, Incinerate", "the Banes too")
+    equal(why["Corruption"], "another spec's: not Destruction's", "the rest of Affliction's tab stays out")
+    equal((names(ns, "affliction", baned)), "Bane of Agony, Bane of Doom, Corruption")
+    for _, ability in ipairs((ns.Spells.For("destruction", baned, {}))) do
+        if ability.name == "Bane of Doom" then
+            equal(ability.slot, "bane")
+            equal(ability.delay, 60, "it lands once, a minute on")
+            equal(ability.flat, 0)
+            equal(ability.over, 3200, "one hit at its end: counted as what lands over time (spell power by its length)")
+            equal(ability.duration, 60)
+        elseif ability.name == "Bane of Agony" then
+            equal(ability.slot, "bane")
+            equal(ability.delay, nil)
+        else
+            equal(ability.slot, nil, ability.name)
+        end
+    end
+    equal(ns.Spells.Parse("Causes 500 Fire damage after 3 sec.").damage.delay, 3)
+    equal(ns.Spells.Parse("Causes 500 Fire damage.").damage.delay, nil)
     -- a mage's three, and a priest's two that do damage
     local mage = book(ns, {
         { "Frostbolt", "Launches a bolt of frost at the enemy, causing 500 Frost damage.", { cast = 3, cost = 260 } },
@@ -12433,17 +12911,17 @@ scenario("a hunter's pet is in the number: its swings and its own abilities, and
         end
     end
     near(view.model.set, own + by["Cat: swings"].amount + by["Cat: Bite"].amount + by["Cat: Claw"].amount)
-    -- your ranged attack power feeds it: Classic's 22% until the game has shown its own
+    -- your higher attack power feeds it: a tenth (WoWSims Forever's rule) until the game has shown its own
     local pet = view.model.pet
-    equal(pet.shares.owner, "rap")
-    near(pet.shares.ap, 0.22)
-    equal(pet.shares.from, "Classic's rule")
+    equal(pet.shares.owner, "power")
+    near(pet.shares.ap, 0.10)
+    equal(pet.shares.from, "WoWSims Forever's rule")
     equal(pet.shares.learned, nil)
     equal(pet.out, true)
     near(pet.ownerAt, 600)
     local base = M.PetDps(view.model.state)
     local more = M.PetDps(M.Apply(view.model.state, { rap = 140 }))
-    near(more - base, 140 * 0.22 / 14 * 2 / 2 * strike * (1 - target.armor), "22% of it as attack power on the swings")
+    near(more - base, 140 * 0.10 / 14 * 2 / 2 * strike * (1 - target.armor), "a tenth of it as attack power on the swings")
     local alone = M.Copy(view.model.state)
     alone.pet = nil
     local without = M.Weights("ranged", alone, view.model.abilities).weights.rap
@@ -12452,7 +12930,7 @@ scenario("a hunter's pet is in the number: its swings and its own abilities, and
     Mock.printed = {}
     Mock.slash("model")
     check(printed("Pet: Cat - a swing of 70 every 2 s, 2 abilities."), table.concat(Mock.printed, "\n"))
-    check(printed("It takes 22% of your ranged attack power as attack power - Classic's rule (not measured yet: 1 look; change a piece with the pet out)."),
+    check(printed("It takes 10% of your higher attack power as attack power - WoWSims Forever's rule (not measured yet: 1 look; change a piece with the pet out)."),
         table.concat(Mock.printed, "\n"))
     -- the pet is put away: the number keeps it as it was last seen
     equal(ns.cdb.pet.family, "Cat", "kept with the character")
@@ -12495,8 +12973,8 @@ scenario("what a pet takes of your stats is learned from the game: your stat and
     Mock.frame()
     equal(#ns.cdb.petLooks.Cat, 2)
     equal(W.view.model.pet.shares.learned, nil, "ten apart: not yet")
-    near(W.view.model.pet.shares.ap, 0.22)
-    -- you changed a piece: 100 more of yours, 30 more of the pet's - it takes 30%, not Classic's 22
+    near(W.view.model.pet.shares.ap, 0.10)
+    -- you changed a piece: 100 more of yours, 30 more of the pet's - it takes 30%, not the starting 10
     state.model.rap, state.pet.ap = 700, 230
     ns:Fire("CHOICE_CHANGED")
     Mock.frame()
@@ -12507,7 +12985,7 @@ scenario("what a pet takes of your stats is learned from the game: your stat and
     equal(shares.from, "measured in the game, over 3 looks")
     Mock.printed = {}
     Mock.slash("model")
-    check(printed("It takes 30% of your ranged attack power as attack power - measured in the game, over 3 looks."), table.concat(Mock.printed, "\n"))
+    check(printed("It takes 30% of your higher attack power as attack power - measured in the game, over 3 looks."), table.concat(Mock.printed, "\n"))
     -- nothing absurd is believed, and a share is never less than nothing
     ns.cdb.petLooks.Cat = { { owner = 100, ap = 0, cast = 0, level = 60 }, { owner = 200, ap = 900, cast = 0, level = 60 } }
     near(P.Shares({ family = "Cat" }, "HUNTER").ap, P.MOST)
@@ -12523,7 +13001,7 @@ scenario("what a pet takes of your stats is learned from the game: your stat and
     local report = P.Report("HUNTER")
     equal(report.pet.family, "Cat")
     equal(#report.looks, 1)
-    equal(report.shares.owner, "rap")
+    equal(report.shares.owner, "power")
     equal(next(ns.errors), nil)
 end)
 
@@ -12556,14 +13034,14 @@ scenario("a warlock's demon: an imp casts and does not swing, and your spell dam
     -- the starting rule for a demon, said to be a guess; your spell damage is the stat it feeds on
     local pet = view.model.pet
     equal(pet.shares.owner, "spell")
-    near(pet.shares.spell, 0.15)
+    near(pet.shares.spell, 0.10)
     near(pet.ownerAt, 300)
     local base = M.PetDps(view.model.state)
     local more = M.PetDps(M.Apply(view.model.state, { spellDamage = 100 }))
-    near(more - base, 100 * 0.15 * 0.5 * lands * (1 - M.Resisted(view.model.state, "fire")), "15% of it on every cast")
+    near(more - base, 100 * 0.10 * 0.5 * lands * (1 - M.Resisted(view.model.state, "fire")), "a tenth of it on every cast")
     Mock.printed = {}
     Mock.slash("model")
-    check(printed("It takes 57% of your spell damage as attack power and 15% on a cast of its own - the later games' rule - a guess for Forever"),
+    check(printed("It takes 17% of your spell damage as attack power and 10% on a cast of its own - WoWSims Forever's rule"),
         table.concat(Mock.printed, "\n"))
     -- a class with no rule known: the pet is counted as it is, and takes nothing
     equal(ns.Pet.Shares({ family = "Wolf" }, "SHAMAN").ap, 0)
@@ -13601,6 +14079,7 @@ scenario("a bag place's inventory id: by the container call, and by the place's 
     equal(P.stats.places[4].at, 34)
     equal(P.stats.places[4].by, "slot name")
     state.noBagIds = nil
+    P.Dirty() -- (the same things in the same places: only the game answers differently)
     P.Gather()
     equal(P.stats.places[4].by, "container")
 end)
@@ -13609,6 +14088,7 @@ scenario("the ammunition that is on: by the slot's link, its item id, its toolti
     local ns, state = start({ class = "HUNTER" }, shootingWorld)
     local L, W, P = ns.Loadout, ns.Window, ns.Pool
     local function on()
+        P.Dirty() -- (how the game answers changes here, not what is on)
         for _, candidate in ipairs(P.Gather()) do
             if candidate.invSlot == 0 and candidate.source == "worn" then
                 return candidate
@@ -13869,6 +14349,5155 @@ scenario("the materials stand in the enchant square's tooltip, the ladder's rows
     Mock.printed = {}
     Mock.slash("enchants")
     check(printed("needs: 10x Large Brilliant Shard (have 4), 14x Illusion Dust (have 20), 4x Essence of Air (have 0)"), table.concat(Mock.printed, "\n"))
+end)
+
+
+scenario("Unique-Equipped tells its family and how many of it go on: 'Unique-Equipped: Argent Dawn Trinket (1)'", function()
+    local ns = start()
+    local said = ns.Items.ReadLines({ { leftText = "Seal of the Dawn" }, { leftText = "Unique-Equipped: Argent Dawn Trinket (1)" } })
+    equal(said.unique, true)
+    equal(said.family, "argent dawn trinket")
+    equal(said.familyMost, 1)
+    equal(said.uniqueText, "Unique-Equipped: Argent Dawn Trinket (1)", "kept for the report")
+    said = ns.Items.ReadLines({ { leftText = "Band" }, { leftText = "Unique-Equipped" } })
+    equal(said.unique, true)
+    equal(said.family, nil)
+    said = ns.Items.ReadLines({ { leftText = "Gem Ring" }, { leftText = "Unique-Equipped: Prismatic (3)" } })
+    equal(said.familyMost, 3)
+end)
+
+scenario("Search: two pieces of one Unique-Equipped family are not worn together (the user: Seal of the Dawn + Rune of the Dawn)", function()
+    local ns = start()
+    local result = ns.Search.Best({
+        candidate("seal", "INVTYPE_TRINKET", 9, { id = 1, unique = true, family = "argent dawn trinket", familyMost = 1 }),
+        candidate("rune", "INVTYPE_TRINKET", 8, { id = 2, unique = true, family = "argent dawn trinket", familyMost = 1 }),
+        candidate("charm", "INVTYPE_TRINKET", 3, { id = 3 }),
+    }, scoreOf)
+    equal(result.slots[13].candidate.key, "seal")
+    equal(result.slots[14].candidate.key, "charm", "the second of the family stays off")
+    -- a family that takes more than one is no obstacle to a pair
+    result = ns.Search.Best({
+        candidate("a", "INVTYPE_FINGER", 9, { id = 1, unique = true, family = "prismatic", familyMost = 3 }),
+        candidate("b", "INVTYPE_FINGER", 8, { id = 2, unique = true, family = "prismatic", familyMost = 3 }),
+        candidate("c", "INVTYPE_FINGER", 3, { id = 3 }),
+    }, scoreOf)
+    equal(result.slots[12].candidate.key, "b")
+end)
+
+scenario("Search: two Unique-Equipped pieces of one name are one piece, whatever their ids (the user: two Defiler's Talismans)", function()
+    local ns = start()
+    local result = ns.Search.Best({
+        candidate("talisman 60", "INVTYPE_TRINKET", 9, { id = 20072, unique = true, name = "Defiler's Talisman" }),
+        candidate("talisman 50", "INVTYPE_TRINKET", 8, { id = 21116, unique = true, name = "Defiler's Talisman" }),
+        candidate("charm", "INVTYPE_TRINKET", 3, { id = 3 }),
+    }, scoreOf)
+    equal(result.slots[13].candidate.key, "talisman 60")
+    equal(result.slots[14].candidate.key, "charm")
+    -- two pieces of one name that are not unique: both
+    result = ns.Search.Best({
+        candidate("band 1", "INVTYPE_FINGER", 9, { id = 5, name = "Plain Band" }),
+        candidate("band 2", "INVTYPE_FINGER", 8, { id = 6, name = "Plain Band" }),
+        candidate("c", "INVTYPE_FINGER", 3, { id = 3 }),
+    }, scoreOf)
+    equal(result.slots[12].candidate.key, "band 2")
+end)
+
+scenario("Search: a Unique-Equipped one-hander is not held in both hands", function()
+    local ns = start()
+    local result = ns.Search.Best({
+        candidate("blade 1", "INVTYPE_WEAPON", 9, { id = 7, unique = true, name = "Lone Blade", off = 6 }),
+        candidate("blade 2", "INVTYPE_WEAPON", 9, { id = 7, unique = true, name = "Lone Blade", off = 6 }),
+        candidate("knife", "INVTYPE_WEAPON", 4, { id = 8, off = 2 }),
+    }, scoreOf, { dualWield = true })
+    equal(result.slots[16].candidate.piece.name, "Lone Blade")
+    equal(result.slots[17].candidate.key, "knife")
+end)
+
+scenario("the Argent Dawn's three trinkets are one family where the game's line names none (the user, 2026-12-24)", function()
+    local ns = start(nil, function(state)
+        item(state, 13209, "Seal of the Dawn", "INVTYPE_TRINKET", { [AP] = 20 }, { lines = { "Unique-Equipped" } })
+        item(state, 19812, "Rune of the Dawn", "INVTYPE_TRINKET", { [AP] = 18 }, { lines = { "Unique-Equipped" } })
+        item(state, 1003, "Dull Charm", "INVTYPE_TRINKET", { [AP] = 2 })
+        Mock.wear(13, 1003)
+        Mock.carry(0, 1, 13209)
+        Mock.carry(0, 2, 19812)
+    end)
+    equal(ns.Pool.Piece(Mock.link(13209)).family, "argent dawn trinket")
+    equal(ns.Pool.Piece(Mock.link(19812)).family, "argent dawn trinket")
+    equal(ns.Pool.Piece(Mock.link(1003)).family, nil)
+    open()
+    local names = {}
+    for _, row in ipairs(ns.Window.view.rows) do
+        if row.pick and (row.slot == 13 or row.slot == 14) then
+            names[#names + 1] = row.pick.piece.name
+        end
+    end
+    table.sort(names)
+    equal(table.concat(names, ", "), "Dull Charm, Seal of the Dawn")
+end)
+
+
+scenario("a trinket of the family that is in the pair's other slot is no upgrade for this one", function()
+    local ns = start(nil, function(state)
+        item(state, 13209, "Seal of the Dawn", "INVTYPE_TRINKET", { [AP] = 40 }, { lines = { "Unique-Equipped" } })
+        item(state, 19812, "Rune of the Dawn", "INVTYPE_TRINKET", { [AP] = 30 }, { lines = { "Unique-Equipped" } })
+        item(state, 1003, "Dull Charm", "INVTYPE_TRINKET", { [AP] = 2 })
+        item(state, 1, "Fair Charm", "INVTYPE_TRINKET", { [AP] = 20 })
+        Mock.wear(13, 13209)
+        Mock.wear(14, 1003)
+        Mock.carry(0, 1, 19812)
+    end)
+    gear(ns, { [12] = { entry(1), entry(19812) } })
+    ladder(ns)
+    open()
+    click(ns, "Trinket 2")
+    local text = table.concat(listed(ns), "\n")
+    check(string.find(text, "Fair Charm", 1, true), "what does go beside the Seal is listed: " .. text)
+    check(not string.find(text, "Rune of the Dawn", 1, true), "the Rune is not: the Seal is in the other slot - " .. text)
+end)
+
+
+scenario("the five-second rule: between casts more than five seconds apart, all of your regeneration runs", function()
+    local function healer(model)
+        local ns = start(nil, function(state)
+            enhancement(state, model)
+            state.spells = { { id = 331, name = "Healing Wave", text = "Heals a friendly target for 1620 to 1850.", cast = 3, cost = 400 } }
+        end)
+        ns.Model.PACED_SHARE = 1 -- paced by mana alone
+        ns.Loadout.SetRole("healer")
+        open()
+        return ns
+    end
+    local each = (1735 + 3 / 3.5 * 300) * 1.05
+    -- 20 mana a second from the bar: a wave every 20 sec - 5 of them inside the rule, 15 outside, where
+    -- 10 mana a second comes back. What that pays for shortens the wait: e = 10 * (1 - 5 * (20 + e) / 400)
+    local ns = healer({ manaMax = 3600, regenCasting = 0, regen = 10 })
+    equal(ns.cdb.rates.sheet.mp5Idle, 50, "a second's regen not casting, said per five")
+    local extra = 7.5 / 1.125
+    near(ns.Window.view.model.now, each * (20 + extra) / 400)
+    local w = ns.Window.view.model.weights
+    -- a point of mana per 5 that runs only outside the rule: 0.75 of the time, less what the casts it
+    -- pays for take back (the step is a mana a second: 11 against 10)
+    near(w.mp5, each / 400 * 0.75 * (11 / 1.1375 - 10 / 1.125) / 5, "mana per 5 while NOT casting counts now")
+    -- one more a second while casting, the rest as it was: a mana a second, and a smaller gap outside
+    local before = 20 + 10 * 0.75 / 1.125
+    near(w.mp5Casting, each / 400 * (21 + 9 * (1 - 21 / 80) / (1 + 9 / 80) - before) / 5)
+    -- no more than while casting: nothing changes
+    ns = healer({ manaMax = 3600, regenCasting = 0 })
+    near(ns.Window.view.model.now, each * 20 / 400)
+    -- a bar that never runs dry: you cast without a pause, and the rule never lets go
+    ns = healer({ manaMax = 3600000, regenCasting = 0, regen = 10 })
+    near(ns.Window.view.model.now, each / 3)
+    near(ns.Window.view.model.weights.mp5 or 0, 0)
+end)
+
+scenario("short of mana in melee, a Spirit drink beats a little Strength and Intellect (the user: Stormstout over the Spirit one)", function()
+    local SPI, INT = "ITEM_MOD_SPIRIT_SHORT", "ITEM_MOD_INTELLECT_SHORT"
+    local function worths(model, fight)
+        local ns = start(nil, function(state)
+            enhancement(state, model)
+            state.sheet.castingShare, state.sheet.regenPerSpirit = 0.08, 0.125
+            state.stats.spi = 100
+            item(state, 1001, "Kreeg", "INVTYPE_TRINKET", { [SPI] = 25, [INT] = -5 })
+            item(state, 1002, "Stout", "INVTYPE_TRINKET", { [STR] = 4, [INT] = 5 })
+        end)
+        ns.Model.PACED_SHARE = 1
+        ns.Loadout.SetFight(fight)
+        open()
+        return scoreIn(ns, 1001), scoreIn(ns, 1002)
+    end
+    -- five minutes on a bar of 1500 with 12.5 mana a second when not casting, 1 while casting
+    local kreeg, stout = worths({ manaMax = 1500, regenCasting = 1, regen = 12.5 }, 300)
+    check(kreeg > stout, "the Spirit drink first: " .. tostring(kreeg) .. " against " .. tostring(stout))
+    -- a minute's fight on a full bar: mana is no object, and Spirit adds nothing
+    kreeg, stout = worths({ manaMax = 18000, regenCasting = 1, regen = 12.5 }, 60)
+    check(stout > kreeg, "no shortage: Strength first: " .. tostring(stout) .. " against " .. tostring(kreeg))
+end)
+
+
+scenario("a totem's lines: what it does to spells it names, and regeneration that runs on while casting", function()
+    local ns = start()
+    local said = ns.Items.ReadLines({
+        { leftText = "Totem of Life" },
+        { leftText = "Equip: Increases healing done by Lesser Healing Wave by up to 80." },
+        { leftText = "Equip: Increases damage done by Earth Shock, Flame Shock, and Frost Shock by up to 30." },
+        { leftText = "Equip: Reduces the mana cost of your Chain Heal spell by 20." },
+        { leftText = "Equip: Reduces the mana cost of Healing Wave by 5%." },
+        { leftText = "Equip: Increases the damage dealt by your Stormstrike by 10%." },
+        { leftText = "Equip: Reduces the cast time of your Chain Lightning and Lightning Bolt spells by 0.2 sec." },
+        { leftText = "Equip: Increases the critical strike chance of your Lightning Bolt by 2%." },
+        { leftText = "Equip: Allows 8% of your Mana regeneration to continue while casting." },
+        { leftText = "Equip: Reduces the cooldown of Reincarnation by 10 min." },
+    })
+    equal(#said.uncounted, 0, "every line is read: " .. tostring(said.uncounted[1]))
+    equal(said.percent.castingShare, 8)
+    local by = {}
+    for _, mod in ipairs(said.spells) do
+        for _, name in ipairs(mod.names) do
+            by[name] = by[name] or {}
+            for field, amount in pairs(mod) do
+                if field ~= "names" and field ~= "text" then
+                    by[name][field] = amount
+                end
+            end
+        end
+    end
+    equal(by["lesser healing wave"].power, 80)
+    equal(by["earth shock"].power, 30)
+    equal(by["flame shock"].power, 30)
+    equal(by["frost shock"].power, 30)
+    equal(by["chain heal"].cost, 20)
+    equal(by["healing wave"].costPercent, 5)
+    equal(by["stormstrike"].percent, 10)
+    equal(by["chain lightning"].cast, 0.2)
+    equal(by["lightning bolt"].cast, 0.2)
+    equal(by["lightning bolt"].crit, 2)
+    equal(by["reincarnation"].cooldown, 600)
+    -- what is no spell of yours by name stays what it was
+    said = ns.Items.ReadLines({ { leftText = "Band" }, { leftText = "Equip: Increases damage done by Shadow spells and effects by up to 13." },
+        { leftText = "Equip: Increases healing done by spells and effects by up to 22." } })
+    equal(said.spells, nil)
+    equal(said.flat.shadowDamage, 13)
+    -- a school is no spell
+    equal(ns.Items.ReadSpells("increases damage done by nature spells by up to 20"), nil)
+    equal(ns.Items.ReadSpells("increases damage done by rank 4 by up to 20"), nil)
+    equal(said.flat.healing, 22)
+end)
+
+scenario("the model counts what a piece does to one spell: more healing on it, a lower cost, a shorter cast", function()
+    local ns = start()
+    local M = ns.Model
+    local wave = { name = "Lesser Healing Wave", kind = "heal", flat = 880, cast = 1.5, baseCast = 1.5, cost = 380, power = "mana", school = "nature" }
+    local bolt = { name = "Lightning Bolt", flat = 400, cast = 2.5, baseCast = 2.5, cost = 100, power = "mana", school = "nature" }
+    local state = { healing = 300, spellCrit = 0, spellPower = { nature = 200 }, manaMax = 380 * 60, mp5Casting = 0, manaFree = true,
+        target = M.Target({ key = "boss" }, 60) }
+    local plain = M.Dps("healer", state, { wave }).total
+    near(plain, (880 + 1.5 / 3.5 * 300) / 1.5)
+    local function with(mods)
+        local s = M.Copy(state)
+        s.spellMods = M.Mods(mods)
+        return s
+    end
+    near(M.Dps("healer", with({ { names = { "lesser healing wave" }, power = 80 } }), { wave }).total, (880 + 1.5 / 3.5 * 380) / 1.5)
+    near(M.Dps("healer", with({ { names = { "healing wave" }, power = 80 } }), { wave }).total, plain, "another spell's: nothing")
+    near(M.Dps("healer", with({ { names = { "lesser healing wave" }, percent = 10 } }), { wave }).total, plain * 1.1)
+    near(M.Dps("caster", with({ { names = { "lightning bolt" }, cast = 0.5 } }), { bolt }).total / M.Dps("caster", state, { bolt }).total, 2.5 / 2, "a shorter cast: more of them")
+    -- two pieces naming one spell add up
+    near(M.Dps("healer", with({ { names = { "lesser healing wave" }, power = 50 }, { names = { "lesser healing wave" }, power = 30 } }), { wave }).total,
+        (880 + 1.5 / 3.5 * 380) / 1.5)
+    -- paced by mana: a spell that costs less is cast more
+    M.PACED_SHARE = 1
+    local short = M.Copy(state)
+    short.manaFree, short.manaMax = nil, 3800 -- 3800 / 180 s = 21.1 mana a second
+    local fight = short.target.fight
+    near(M.Dps("healer", short, { wave }).total, (880 + 1.5 / 3.5 * 300) * (3800 / fight) / 380)
+    local cheap = M.Copy(short)
+    cheap.spellMods = M.Mods({ { names = { "lesser healing wave" }, cost = 38 } })
+    near(M.Dps("healer", cheap, { wave }).total, (880 + 1.5 / 3.5 * 300) * (3800 / fight) / 342)
+    -- "shocks": every spell of that last name
+    local shock = { name = "Earth Shock", flat = 500, cast = 0, baseCast = 0, cooldown = 6, cost = 0, school = "nature" }
+    local shocked = with({ { names = { "shocks" }, power = 35 } })
+    check(M.Dps("caster", shocked, { shock }).total > M.Dps("caster", state, { shock }).total, "a shock is one of 'your Shocks'")
+end)
+
+scenario("the totem slot is weighed: the totem that adds the most to the number is picked, and says what it adds", function()
+    local HEAL = "ITEM_MOD_SPELL_HEALING_DONE_SHORT"
+    local function world(state)
+        enhancement(state, { manaMax = 3600000, healing = 300 })
+        state.spells = { { id = 8004, name = "Lesser Healing Wave", text = "Heals a friendly target for 832 to 928.", cast = 1.5, cost = 380 } }
+        item(state, 2001, "Totem of Life", "INVTYPE_RELIC", {}, { lines = { "Equip: Increases healing done by Lesser Healing Wave by up to 80." } })
+        item(state, 2002, "Totem of Sustaining", "INVTYPE_RELIC", {}, { lines = { "Equip: Increases healing done by Lesser Healing Wave by up to 53." } })
+        item(state, 2003, "Totem of Rebirth", "INVTYPE_RELIC", {}, { lines = { "Equip: Reduces the cooldown of Reincarnation by 10 min." } })
+        Mock.wear(18, 2002)
+        Mock.carry(0, 1, 2001)
+        Mock.carry(0, 2, 2003)
+    end
+    local ns = start(nil, world)
+    ns.Model.PACED_SHARE = 0
+    ns.Loadout.SetRole("healer")
+    open()
+    local view = ns.Window.view
+    local row = rowOf(ns, "Ranged")
+    equal(row.pick.piece.name, "Totem of Life")
+    local each = function(power) return (880 + 1.5 / 3.5 * power) * 1.05 / 1.5 end
+    near(view.model.now, each(300 + 53), "what is on counts in the number as you stand")
+    near(view.model.set, each(300 + 80), "and the set's with the pick")
+    near(row.pickScore - row.currentScore, each(380) - each(353), "the row's gain is the number's")
+    local pieceOf = function(id) return ns.Pool.Piece(Mock.link(id)) end
+    equal(#pieceOf(2001).uncounted, 0, "its line is counted")
+    equal(#pieceOf(2003).uncounted, 0, "a line that is read and moves no number is not 'not counted'")
+    near(scoreIn(ns, 2003), 0, "Reincarnation is in no number")
+    check(scoreIn(ns, 2001) > scoreIn(ns, 2002), "80 more than 53")
+end)
+
+scenario("regeneration a piece lets run on while casting is mana per 5 while casting: its per cent of your Spirit's", function()
+    local piece = { flat = {}, rating = {}, textPercent = { castingShare = 8 }, enchantPercent = {} }
+    local ns = start()
+    local out = ns.Worth.Outputs(piece, { str = 100, agi = 80, sta = 100, int = 100, spi = 200, mp5PerSpirit = 0.625, castingShare = 0, spiritRegen = 25 }, nil, false)
+    near(out.mp5Casting, 0.08 * 25 * 5, "8% of 25 mana a second, said per five")
+    near(out.mp5, 0, "nothing more when you are not casting")
+end)
+
+
+scenario("Search: how the hands were decided is kept - the best of each kind with their worth, the pair's sum, which won", function()
+    local ns = start()
+    local result = ns.Search.Best({
+        candidate("staff", "INVTYPE_2HWEAPON", 30),
+        candidate("pole", "INVTYPE_2HWEAPON", 12),
+        candidate("fang", "INVTYPE_WEAPONMAINHAND", 28),
+        candidate("shield", "INVTYPE_SHIELD", 5),
+    }, scoreOf)
+    equal(result.hands.picked, "pair")
+    equal(result.hands.pair, 33)
+    equal(result.hands.two[1].name, "staff")
+    equal(result.hands.two[1].score, 30)
+    equal(result.hands.two[2].name, "pole")
+    equal(result.hands.main[1].name, "fang")
+    equal(result.hands.off[1].name, "shield")
+    equal(result.slots[16].candidate.key, "fang")
+    result = ns.Search.Best({ candidate("staff", "INVTYPE_2HWEAPON", 40), candidate("fang", "INVTYPE_WEAPONMAINHAND", 28) }, scoreOf)
+    equal(result.hands.picked, "two")
+end)
+
+
+scenario("under the gear: the set's stats for the tab, each with its change from what you wear (the user: 'like in osrs')", function()
+    local ns = start(nil, function(state)
+        enhancement(state)
+        item(state, 1001, "Old Helm", "INVTYPE_HEAD", { [AP] = 20 })
+        item(state, 1002, "New Helm", "INVTYPE_HEAD", { [AP] = 60, ITEM_MOD_CRIT_RATING_SHORT = 14 })
+        Mock.wear(1, 1001)
+        Mock.carry(0, 1, 1002)
+    end)
+    open()
+    local W = ns.Window
+    local words = {}
+    for _, line in ipairs(W.StatWords(W.view)) do
+        words[#words + 1] = Mock.plain(line)
+    end
+    local all = table.concat(words, " | ")
+    check(string.find(all, "AP 1,440 (+40)", 1, true), "attack power, with thousands apart and the change: " .. all)
+    check(string.find(all, "Crit 2", 1, true), "crit in per cent: " .. all)
+    check(string.find(all, "Mana 18,000", 1, true), "mana, unchanged: no brackets - " .. all)
+    check(not string.find(all, "Mana 18,000 (", 1, true), all)
+    check(not string.find(all, "Expertise", 1, true), "what is nought before and after is left out: " .. all)
+    check(#words <= 2, "two lines at most")
+    equal(Mock.plain(ns.Window.w.stats[1]:GetText()), words[1], "drawn under the gear")
+    -- a healer's: healing, crit, mana, mana per 5
+    ns = start(nil, hisHealer)
+    ns.Loadout.SetRole("healer")
+    open()
+    W = ns.Window
+    all = Mock.plain(table.concat(W.StatWords(W.view), " | "))
+    check(string.find(all, "Healing 6", 1, true), all)
+    check(not string.find(all, "AP ", 1, true), "no attack power on a healing tab: " .. all)
+end)
+
+scenario("under the gear: a melee tab whose number leans on spells shows spell damage too (the user: 'heavily depends on spell power but that is not a stat elected to be shown')", function()
+    local ns = start(nil, function(state)
+        enhancement(state)
+        item(state, 1001, "Old Helm", "INVTYPE_HEAD", { [AP] = 20 })
+        -- (fire: a school this one casts nothing of - it is not the spell damage shown)
+        item(state, 1002, "Storm Helm", "INVTYPE_HEAD", { [AP] = 20, ITEM_MOD_SPELL_POWER_SHORT = 30, ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = 50 })
+        state.sheet.hit.spell = 3
+        Mock.wear(1, 1001)
+        Mock.carry(0, 1, 1002)
+    end)
+    open()
+    local W = ns.Window
+    check((W.view.model.weights.spellDamage or 0) > 0, "the model weighs spell damage for this shaman")
+    local all = Mock.plain(table.concat(W.StatWords(W.view), " | "))
+    check(string.find(all, "Spell dmg 230 (+30)", 1, true), "spell damage of the set, with its change: " .. all)
+    check(string.find(all, "AP 1,4", 1, true), "attack power is still first: " .. all)
+    check((string.find(all, "AP ", 1, true) or 0) < (string.find(all, "Spell dmg", 1, true) or 0), "after attack power: " .. all)
+    -- and its spells' crit and hit (his pick: "Add both"), each beside the melee one
+    check((W.view.model.weights.spellCrit or 0) > 0 and (W.view.model.weights.spellHit or 0) > 0, "the model weighs spell crit and spell hit")
+    check(string.find(all, "Spell crit 10.0%", 1, true), "spell crit: " .. all)
+    check(string.find(all, "Spell hit 3.0%", 1, true), "spell hit: " .. all)
+    local function at(words) return string.find(all, words, 1, true) or 0 end
+    check(at("Crit 24.8%") < at("Spell crit") and at("Spell crit") < at("Hit 9.0%") and at("Hit 9.0%") < at("Spell hit"),
+        "spell crit after crit, spell hit after hit: " .. all)
+    local lines = W.StatWords(W.view)
+    equal(#lines, 2, "two lines")
+    local first, second = #Mock.plain(lines[1]), #Mock.plain(lines[2])
+    check(math.abs(first - second) <= 24, "the two lines are about as long as each other, so neither is cut: " .. first .. " and " .. second)
+    -- a melee tab that casts nothing spell damage adds to: the sheet's spell damage is not shown
+    ns = start(nil, function(state)
+        enhancement(state)
+        state.spells = {
+            { id = 17364, name = "Stormstrike", text = "Instantly strike for 150% weapon damage.", cooldown = 10 },
+        }
+        state.sheet.hit.spell = 3
+    end)
+    open()
+    W = ns.Window
+    equal(W.view.model.weights.spellDamage or 0, 0, "nothing of this one's is moved by spell damage")
+    all = Mock.plain(table.concat(W.StatWords(W.view), " | "))
+    check(string.find(all, "AP 1,4", 1, true), all)
+    check(not string.find(all, "Spell dmg", 1, true), "spell damage that adds nothing is left out: " .. all)
+    check(not string.find(all, "Spell crit", 1, true) and not string.find(all, "Spell hit", 1, true), "and so are spell crit and spell hit: " .. all)
+end)
+
+scenario("under the stats: each set of the gear with its pieces and the bonuses that are on; hovering says all of it", function()
+    local ns = start(nil, function(state)
+        mightWorld(state, "(2) Set: +40 Attack Power.")
+        item(state, 1005, "Might Legs", "INVTYPE_LEGS", { [AP] = 20 }, setLines("Battlegear of Might", 0, 8, "(2) Set: +40 Attack Power.", "(4) Set: Your shouts cost less."))
+        Mock.wear(1, 1001)
+        Mock.wear(5, 1002)
+        Mock.wear(7, 1005)
+    end)
+    open()
+    local W = ns.Window
+    local words = Mock.plain(W.SetWords(W.view))
+    check(string.find(words, "Battlegear of Might, 3 of 8 pieces: +40 Attack Power", 1, true), "the set and its pieces: " .. words)
+    check(string.find(words, "+40 Attack Power", 1, true), "the bonus that is on: " .. words)
+    check(not string.find(words, "shouts", 1, true), "one that is not reached is not among them: " .. words)
+    check(string.find(words, "(next bonus at 4)", 1, true), "but the next one's count is: " .. words)
+    equal(Mock.plain(W.w.sets:GetText()), words, "drawn under the stats")
+    -- none of your gear is of a set: nothing
+    ns = start(nil, function(state)
+        enhancement(state)
+    end)
+    open()
+    equal(ns.Window.SetWords(ns.Window.view), "")
+end)
+
+
+scenario("the model's rotation can be told: your own order first, and 'at most so many a minute'", function()
+    local ns = start()
+    local M = ns.Model
+    local big = { name = "Big Bolt", flat = 900, cast = 3, baseCast = 3, cost = 0, school = "nature" }
+    local small = { name = "Small Bolt", flat = 200, cast = 1, baseCast = 1, cost = 0, school = "nature" }
+    local state = { spellCrit = 0, spellHit = 16, spellPower = { nature = 0 }, manaFree = true, target = M.Target({ key = "boss" }, 60) }
+    local function partsOf(result)
+        local by = {}
+        for _, part in ipairs(result.parts) do
+            by[part.name] = part
+        end
+        return by
+    end
+    local own = partsOf(M.Dps("caster", state, { big, small }))
+    near(own["Big Bolt"].uses, 1 / 3, "the model's own: the better for its time, all the time")
+    equal(own["Small Bolt"], nil)
+    equal(own["Big Bolt"].rank, 1, "a part says where it stood in the order")
+    -- your order: the small one first - it takes all the time there is
+    local mine = M.Copy(state)
+    mine.rotation = { order = { ["small bolt"] = 1, ["big bolt"] = 2 }, most = {} }
+    local told = partsOf(M.Dps("caster", mine, { big, small }))
+    near(told["Small Bolt"].uses, 1)
+    equal(told["Big Bolt"], nil)
+    -- at most 12 a minute of the big one: the rest of the time goes to the next
+    local capped = M.Copy(state)
+    capped.rotation = { order = {}, most = { ["big bolt"] = 12 / 60 } }
+    local parts = partsOf(M.Dps("caster", capped, { big, small }))
+    near(parts["Big Bolt"].uses, 0.2)
+    near(parts["Small Bolt"].uses, 1 - 0.2 * 3)
+    equal(parts["Small Bolt"].rank, 2)
+end)
+
+scenario("your rotation is kept per tab: an order, a cap; the view lists what the number uses, the best first", function()
+    local ns = start(nil, function(state)
+        enhancement(state)
+    end)
+    local L = ns.Loadout
+    open()
+    local view = ns.Window.view
+    local rows = L.RotationRows(view)
+    local names = {}
+    for _, row in ipairs(rows) do
+        names[#names + 1] = row.name .. (row.passive and "*" or "")
+    end
+    local all = table.concat(names, ", ")
+    check(string.find(all, "Stormstrike", 1, true) and string.find(all, "Earth Shock", 1, true), "the abilities used: " .. all)
+    check(string.find(all, "Swings*", 1, true), "what is no cast of yours is listed too, marked: " .. all)
+    local shock
+    for _, row in ipairs(rows) do
+        if row.name == "Earth Shock" then
+            shock = row
+        end
+    end
+    near(shock.perMinute, 10, "once a cooldown of six seconds")
+    near(shock.mana, 10 * 100, "mana a minute")
+    check(shock.share > 0 and shock.share < 1, "its share of the number")
+    equal(L.RotationCustom("melee"), false)
+    -- at most 5 a minute
+    local before = view.model.set
+    L.SetRotationMost("melee", "Earth Shock", 5)
+    equal(ns.cdb.rotation.melee.most["Earth Shock"], 5)
+    equal(L.RotationCustom("melee"), true)
+    view = L.Compute()
+    check(view.model.set < before, "fewer shocks, a lower number")
+    for _, row in ipairs(L.RotationRows(view)) do
+        if row.name == "Earth Shock" then
+            near(row.perMinute, 5)
+            equal(row.most, 5)
+        end
+    end
+    -- nothing typed, or nought: no cap
+    L.SetRotationMost("melee", "Earth Shock", nil)
+    equal(ns.cdb.rotation.melee.most["Earth Shock"], nil)
+    near(L.Compute().model.set, before)
+    -- move it to the top: your order from then on, the rest as they stood
+    local first = L.RotationRows(L.Compute())
+    equal(first[1].name, "Earth Shock", "the model's own: the shock first, the best for its time")
+    equal(first[2].name, "Stormstrike")
+    equal(L.MoveRotation("melee", "Earth Shock", -1, first), false, "the first cannot go higher")
+    equal(L.RotationCustom("melee"), false)
+    equal(L.MoveRotation("melee", "Earth Shock", 1, first), true)
+    equal(ns.cdb.rotation.melee.order[1], "Stormstrike", "an order of names is kept")
+    equal(ns.cdb.rotation.melee.order[2], "Earth Shock")
+    equal(L.RotationCustom("melee"), true)
+    local moved = L.RotationRows(L.Compute())
+    equal(moved[1].name, "Stormstrike", "and the number is worked out in it")
+    equal(moved[1].pinned, 1)
+    equal(moved[2].name, "Earth Shock")
+    -- another tab's is its own
+    equal(L.RotationCustom("healer"), false)
+    -- back to the model's own
+    L.ResetRotation("melee")
+    equal(L.RotationCustom("melee"), false)
+    near(L.Compute().model.set, before)
+end)
+
+
+scenario("the Rotation panel: each ability with its casts a minute and share; a tick, a move and a cap change the number", function()
+    local ns = start(nil, function(state)
+        enhancement(state)
+    end)
+    local R = ns.Rotation
+    open()
+    equal(R.IsShown(), false)
+    _G.LoadoutLabForeverRotationButton:Click()
+    equal(R.IsShown(), true)
+    check(string.find(Mock.plain(R.Title()), "Rotation - Melee", 1, true), "the tab's name on it: " .. Mock.plain(R.Title()))
+    check(string.find(Mock.plain(R.Title()), "DPS", 1, true), "and the number")
+    check(string.find(R.StatusText(), "model's own", 1, true), R.StatusText())
+    local function rowNamed(name)
+        for index, row in ipairs(R.list) do
+            if row.name == name then
+                return R.rows[index], row
+            end
+        end
+        error("no row " .. name, 2)
+    end
+    local widget, shock = rowNamed("Earth Shock")
+    equal(Mock.plain(widget.name:GetText()), "Earth Shock")
+    equal(widget.per:GetText(), "10.0")
+    equal(widget.mana:GetText(), "1,000")
+    check(string.find(widget.share:GetText(), "%%$"), "a share in per cent: " .. tostring(widget.share:GetText()))
+    equal(widget.up.shown, true)
+    -- what is no cast of yours: listed, with its share, and nothing to press
+    local swings = rowNamed("Swings")
+    equal(swings.up.shown, false)
+    equal(swings.most.shown, false)
+    equal(swings.tick.shown, false)
+    -- at most 5 a minute, typed into the row's box
+    local before = ns.Window.view.model.set
+    widget.most:SetText("5")
+    widget.most.scripts.OnEnterPressed(widget.most)
+    Mock.frame()
+    Mock.frame()
+    check(ns.Window.view.model.set < before, "the number followed")
+    widget = rowNamed("Earth Shock")
+    equal(widget.per:GetText(), "5.0")
+    check(string.find(R.StatusText(), "Yours", 1, true), R.StatusText())
+    -- one place down
+    widget.down:Click()
+    Mock.frame()
+    Mock.frame()
+    equal(R.list[1].name, "Stormstrike")
+    check(string.find(widget.name:GetText() or "", "Stormstrike", 1, true) or true)
+    -- the tick leaves it out: it stands at the end, off, and the number has no shock in it
+    widget = rowNamed("Earth Shock")
+    widget.tick:Click()
+    Mock.frame()
+    Mock.frame()
+    local _, row = rowNamed("Earth Shock")
+    equal(row.off, true)
+    equal(ns.Spells.Off()["Earth Shock"], true)
+    -- the model's own again: the order, the cap and the tick
+    _G.LoadoutLabForeverRotationReset:Click()
+    Mock.frame()
+    Mock.frame()
+    equal(ns.Spells.Off()["Earth Shock"], nil)
+    equal(ns.Loadout.RotationCustom("melee"), false)
+    near(ns.Window.view.model.set, before)
+    equal(R.list[1].name, "Earth Shock")
+    -- and by word
+    Mock.printed = {}
+    Mock.slash("rotation most earth 6")
+    equal(ns.cdb.rotation.melee.most["Earth Shock"], 6)
+    Mock.slash("rotation first storm")
+    equal(ns.cdb.rotation.melee.order[1], "Stormstrike")
+    check(printed("Stormstrike"), "the list is said in the chat")
+    Mock.slash("rotation reset")
+    equal(ns.Loadout.RotationCustom("melee"), false)
+    _G.LoadoutLabForeverRotationButton:Click()
+    equal(R.IsShown(), false)
+end)
+
+
+------------------------------------------------------------------------
+-- Lower ranks of a heal (the user, 2026-12-24: "Add lower ranks")
+------------------------------------------------------------------------
+local WAVES = { -- Classic's Healing Wave: rank, id, level, low, high, cast, cost
+    { 1, 331, 1, 34, 44, 1.5, 25 }, { 2, 332, 6, 64, 78, 2, 45 }, { 3, 547, 12, 129, 155, 2.5, 80 }, { 4, 913, 18, 268, 316, 3, 155 },
+    { 5, 939, 24, 376, 440, 3, 200 }, { 6, 959, 32, 536, 622, 3, 265 }, { 7, 8005, 40, 740, 854, 3, 340 }, { 8, 10395, 48, 1017, 1167, 3, 440 },
+    { 9, 10396, 56, 1367, 1561, 3, 560 },
+}
+local function waveWorld(state, top, more)
+    enhancement(state, more or { manaMax = 4000, healing = 600, spellCrit = 0, regenCasting = 0 })
+    state.spells, state.rankSpells = {}, {}
+    for _, wave in ipairs(WAVES) do
+        local spell = { id = wave[2], name = "Healing Wave", text = "Heals a friendly target for " .. wave[4] .. " to " .. wave[5] .. ".", cast = wave[6], cost = wave[7] }
+        if wave[1] == (top or 9) then
+            state.spells[1] = spell
+        elseif wave[1] < (top or 9) then
+            state.rankSpells[#state.rankSpells + 1] = spell
+        end
+    end
+end
+local function waveData(ns)
+    local list = {}
+    for _, wave in ipairs(WAVES) do
+        list[#list + 1], list[#list + 2], list[#list + 3] = wave[1], wave[2], wave[3]
+    end
+    ns.RankData = { SHAMAN = { ["Healing Wave"] = list } }
+    ns.Spells.Forget()
+end
+
+scenario("a heal's lower ranks are read from the game by their ids: every rank under the one in your spellbook", function()
+    local ns = start(nil, function(state) waveWorld(state, 9) end)
+    waveData(ns)
+    local known, by = ns.Spells.Known(), {}
+    for _, spell in ipairs(known) do
+        by[spell.name] = spell
+    end
+    equal(#known, 9, "the top rank and eight under it")
+    equal(by["Healing Wave"].rank, 9)
+    equal(by["Healing Wave"].spell, nil, "the spellbook's own keeps its plain name")
+    local five = by["Healing Wave (Rank 5)"]
+    check(five, "rank 5 is one of them")
+    equal(five.id, 939)
+    equal(five.rank, 5)
+    equal(five.spell, "Healing Wave")
+    equal(five.level, 24)
+    equal(five.cost, 200)
+    equal(five.parsed.heal.flat, 408)
+    -- only up to the rank you have
+    ns = start(nil, function(state) waveWorld(state, 4) end)
+    waveData(ns)
+    equal(#ns.Spells.Known(), 4)
+    -- an id the client names otherwise is not taken for a rank; one it has no words for is left out
+    ns = start(nil, function(state)
+        waveWorld(state, 9)
+        state.rankSpells[1].name = "Something Else"
+        table.remove(state.rankSpells, 2)
+    end)
+    waveData(ns)
+    by = {}
+    for _, spell in ipairs(ns.Spells.Known()) do
+        by[spell.name] = true
+    end
+    equal(by["Healing Wave (Rank 1)"], nil)
+    equal(by["Healing Wave (Rank 2)"], nil)
+    equal(by["Healing Wave (Rank 3)"], true)
+    equal(ns.Spells.stats.ranks.read, 6)
+    equal(ns.Spells.stats.ranks.other, 2, "counted for the report")
+    -- no list of ranks (another class, a build without the file): the spellbook's spell alone
+    ns = start(nil, function(state) waveWorld(state, 9) end)
+    equal(#ns.Spells.Known(), 1)
+end)
+
+scenario("a healer's abilities hold the lower ranks, each with the smaller share of your healing its rank keeps", function()
+    local ns = start(nil, function(state) waveWorld(state, 9) end)
+    waveData(ns)
+    local abilities = ns.Spells.For("healer", ns.Spells.Known(), {}, {})
+    equal(#abilities, 9)
+    local by = {}
+    for _, ability in ipairs(abilities) do
+        by[ability.name] = ability
+    end
+    equal(by["Healing Wave (Rank 5)"].spell, "Healing Wave")
+    near(by["Healing Wave (Rank 5)"].coef, 0.15, "its next rank is trained at 32: (31 + 32 - 60) / 20")
+    equal(by["Healing Wave (Rank 8)"].coef, nil, "its next at 56: the whole share")
+    near(by["Healing Wave (Rank 7)"].coef, 0.95)
+    near(by["Healing Wave (Rank 2)"].coef, 0.1, "a tenth at least")
+    near(by["Healing Wave (Rank 1)"].coef, 0.1)
+    equal(by["Healing Wave"].coef, nil)
+    -- the share is the model's: rank 2 heals 71 and a tenth of 2 / 3.5 of your healing
+    local M = ns.Model
+    local state = { healing = 700, spellCrit = 0, manaFree = true, target = M.Target({ key = "boss" }, 60) }
+    near(M.Value(state, by["Healing Wave (Rank 2)"], {}), 71 + 2 / 3.5 * 700 * 0.1)
+    -- you can leave a rank out by its own name
+    abilities = ns.Spells.For("healer", ns.Spells.Known(), { ["Healing Wave (Rank 5)"] = true }, {})
+    equal(#abilities, 8)
+    -- what a totem does to "Healing Wave" it does to every rank of it
+    local with = M.Copy(state)
+    with.spellMods = M.Mods({ { names = { "healing wave" }, power = 70 } })
+    near(M.Dps("healer", with, { by["Healing Wave (Rank 5)"] }).total, (408 + 3 / 3.5 * 770 * 0.15) / 3)
+end)
+
+scenario("short of mana a healer casts the mix of two heals that spends all the time and all the mana", function()
+    local ns = start()
+    local M = ns.Model
+    M.PACED_SHARE = 1
+    local big = { name = "Big", kind = "heal", flat = 2000, cast = 2.5, baseCast = 2.5, cost = 600, power = "mana", school = "nature" }
+    local small = { name = "Small", kind = "heal", flat = 800, cast = 2.5, baseCast = 2.5, cost = 150, power = "mana", school = "nature" }
+    local target = M.Target({ key = "boss" }, 60)
+    local state = { healing = 0, spellCrit = 0, manaMax = 100 * target.fight, mp5Casting = 0, target = target }
+    -- 100 mana a second: the big one alone 333 a second and time to spare, the small one alone 320 and
+    -- mana to spare - 0.0889 big and 0.3111 small a second spend both
+    local result = M.Dps("healer", state, { big, small })
+    near(result.total, 2000 * 40 / 450 + 800 * (0.4 - 40 / 450))
+    local by = {}
+    for _, part in ipairs(result.parts) do
+        by[part.name] = part
+    end
+    near(by.Big.uses, 40 / 450)
+    near(by.Small.uses, 0.4 - 40 / 450)
+    -- mana for all of it: the big one, flat out
+    local rich = M.Copy(state)
+    rich.manaMax = 1000 * target.fight
+    near(M.Dps("healer", rich, { big, small }).total, 2000 / 2.5)
+    -- too little for even the small one all the time: the small one alone, as often as it is paid for
+    local poor = M.Copy(state)
+    poor.manaMax = 30 * target.fight
+    near(M.Dps("healer", poor, { big, small }).total, 800 * 30 / 150)
+    -- your own order stands: the big one first, the rest of the mana - none - to the small one
+    local told = M.Copy(state)
+    told.rotation = { order = { big = 1, small = 2 }, most = {} }
+    near(M.Dps("healer", told, { big, small }).total, 2000 * 100 / 600)
+    -- "at most six a minute" of the small one holds in the mix: the rest of the mana goes to the big one
+    local capped = M.Copy(state)
+    capped.rotation = { order = {}, most = { small = 0.1 } }
+    local few = M.Dps("healer", capped, { big, small })
+    near(few.total, 800 * 0.1 + 2000 * (100 - 15) / 600)
+    -- the mix is a healer's: a caster short of mana keeps the better of its two plain plans
+    local bolt = { name = "Big", flat = 2000, cast = 2.5, baseCast = 2.5, cost = 600, power = "mana", school = "nature" }
+    local spark = { name = "Small", flat = 800, cast = 2.5, baseCast = 2.5, cost = 150, power = "mana", school = "nature" }
+    local caster = M.Copy(state)
+    caster.spellPower, caster.spellHit = { nature = 0 }, 16
+    local landed = M.Dps("caster", caster, { bolt }).total / (2000 * 100 / 600) -- what a boss's resistance lets through
+    near(M.Dps("caster", caster, { bolt, spark }).total, landed * 2000 * 100 / 600)
+end)
+
+scenario("with lower ranks to cast a healer short of mana heals more, and a point of healing is worth more", function()
+    local function weights(ranks)
+        local ns = start(nil, function(state) waveWorld(state, 9, { manaMax = 4585, healing = 623, spellCrit = 22, regenCasting = 4 }) end)
+        if ranks then
+            waveData(ns)
+        end
+        ns.Loadout.SetRole("healer")
+        open()
+        return ns.Window.view.model.weights, ns.Window.view.model.now
+    end
+    local alone, aloneNow = weights(false)
+    local ranked, rankedNow = weights(true)
+    check(rankedNow > aloneNow * 1.005, "more healing a second with a rank to fall back on: " .. tostring(rankedNow) .. " against " .. tostring(aloneNow))
+    -- more casts a second, so a point of healing lands more often
+    check(ranked.healing > alone.healing, "a point of healing: " .. tostring(ranked.healing) .. " with ranks, " .. tostring(alone.healing) .. " without")
+    -- (a point of mana is worth more too: it pays for a higher rank in place of a lower one - so the
+    -- lower ranks alone do not turn a healing weapon against one with Intellect)
+    check(ranked.mana > alone.mana, "and a point of mana")
+end)
+
+
+scenario("the rotation of a healer short of mana names the ranks it casts; the ranks it does not cast are counted, not listed", function()
+    local ns = start(nil, function(state) waveWorld(state, 9, { manaMax = 4585, healing = 623, spellCrit = 22, regenCasting = 1 }) end)
+    waveData(ns)
+    ns.Loadout.SetRole("healer")
+    open()
+    local rows = ns.Loadout.RotationRows(ns.Window.view)
+    local used, lowerUsed = 0, 0
+    for _, row in ipairs(rows) do
+        check(not row.unused, "no lower rank stands there unused: " .. row.name)
+        if row.perMinute then
+            used = used + 1
+            lowerUsed = lowerUsed + (string.find(row.name, "(Rank ", 1, true) and 1 or 0)
+        end
+    end
+    check(lowerUsed >= 1, "a lower rank is cast")
+    equal(rows.hiddenRanks, 9 - used, "the rest are counted")
+    _G.LoadoutLabForeverRotationButton:Click()
+    check(string.find(ns.Rotation.StatusText(), "lower ranks not cast are not listed", 1, true), ns.Rotation.StatusText())
+    check(string.find(ns.Rotation.StatusText(), "mix of ranks", 1, true), "a healer's own words")
+    -- a rank you gave a cap stays on the list though it is not cast
+    ns.Loadout.SetRotationMost("healer", "Healing Wave (Rank 1)", 3)
+    local found
+    for _, row in ipairs(ns.Loadout.RotationRows(ns.Loadout.Compute())) do
+        found = found or row.name == "Healing Wave (Rank 1)"
+    end
+    equal(found, true)
+    -- the report says how many ranks were read
+    equal(ns.Spells.Report().ranks.read, 8)
+end)
+
+------------------------------------------------------------------------
+-- Forever's own rules, where WoWSims Forever measured them (2026-12-24)
+------------------------------------------------------------------------
+scenario("against a boss a glancing blow lands for 65%, and your crit is 4.8 less; a swing still misses by the client's own table", function()
+    local ns = start()
+    local M = ns.Model
+    local boss = M.Target({ offset = 3 }, 60)
+    equal(boss.glanceHit, 0.65)
+    equal(boss.critLess, 4.8, "3 for its level, and 1.8 off the crit of gear and buffs")
+    equal(boss.meleeMiss, 9, "the client's own table stands")
+    equal(M.Target({ offset = 2 }, 60).critLess, 2)
+    equal(M.Target({ offset = 1 }, 60).critLess, 1)
+    equal(M.Target({ offset = 0 }, 60).critLess, 0)
+    equal(M.Target({ offset = 2 }, 60).glanceHit, 0.85)
+    equal(M.TARGET.critLess, 4.8)
+    equal(M.TARGET.glanceHit, 0.65)
+    local tables = M.Tables(modelState({ crit = 20, rangedCrit = 30, rangedHit = 9, target = boss }))
+    near(tables.critWhite, 0.152)
+    near(tables.yellow, (1 - 0.065) + 0.152)
+    near(tables.shot, 1 + 0.252, "a shot's crit loses it too")
+    near(tables.white, 1 - 0.065 - 0.4 * 0.35 + 0.152)
+    near(M.Tables(modelState({ crit = 3, target = boss })).critWhite, 0, "never under none")
+    near(M.Tables(modelState({ crit = 20, target = M.Target({ offset = 0 }, 60) })).critWhite, 0.2, "your own level: all of it")
+    -- a spell's crit is not touched
+    local blast = { name = "Fire Blast", kind = "damage", school = "fire", flat = 500, over = 0, cast = 0, cooldown = 8, cost = 0 }
+    near(M.Value(modelState({ target = boss }), blast, tables), (500 + 1.5 / 3.5 * 200) * 1.05 * 0.83)
+end)
+
+scenario("Spell Piercing past the target's resistance adds damage: never to holy, a heal, a strike or a pet's cast", function()
+    local ns = start()
+    local M = ns.Model
+    local boss = M.Target({ offset = 3 }, 60)
+    equal(boss.levelResist, nil, "a target's level resists nothing on Forever")
+    near(M.Resisted(modelState({ target = boss }), "fire"), 0)
+    near(M.Resisted(modelState({ target = boss, spellPen = 50 }), "fire"), -50 / (50 + 499))
+    near(M.Resisted(modelState({ target = boss, spellPen = 6 }), "frost"), -6 / (6 + 499))
+    near(M.Resisted(modelState({ target = boss, spellPen = 4 }), "fire"), 0, "under 1%: nothing")
+    near(M.Resisted(modelState({ target = boss, spellPen = 50 }), "holy"), 0, "holy meets no resistance and takes no piercing")
+    near(M.Resisted(modelState({ target = boss, spellPen = 50 }), "physical"), 0)
+    near(M.Resisted(modelState({ target = boss, spellPen = 50 }), nil), 0)
+    near(M.Resisted(modelState({ target = boss, spellPen = 9000 }), "fire"), -0.75, "three quarters more at most")
+    local tables = M.Tables(modelState())
+    local blast = { name = "Fire Blast", kind = "damage", school = "fire", flat = 500, over = 0, cast = 0, cooldown = 8, cost = 0 }
+    local plain = (500 + 1.5 / 3.5 * 200) * 1.05 * 0.83
+    near(M.Value(modelState({ target = boss, spellPen = 50 }), blast, tables), plain * (1 + 50 / 549))
+    local heal = { name = "Wave", kind = "heal", school = "nature", flat = 1700, over = 0, cast = 3, cooldown = 0, cost = 0 }
+    near(M.Value(modelState({ target = boss, spellPen = 50 }), heal, tables), (1700 + 3 / 3.5 * 500) * 1.05, "a heal pierces nothing")
+    -- so a point of it is worth something against a boss that resists nothing
+    local blasts = math.ceil(180 / 8) / 180
+    near(M.Weights("caster", modelState({ target = boss }), { blast }).weights.spellPen, plain * (10 / 509) / 10 * blasts)
+    local smite = { name = "Smite", kind = "damage", school = "holy", flat = 500, over = 0, cast = 0, cooldown = 8, cost = 0 }
+    near(M.Weights("caster", modelState({ target = boss }), { smite }).weights.spellPen, 0)
+    -- a pet's cast takes none of yours
+    local state = modelState({ target = boss, spellPen = 50 })
+    state.pet = { speed = 2, low = 10, high = 10, ap = 0, casts = true, shares = {}, ownerKey = "spell", ownerAt = 0,
+        spells = { { name = "Firebolt", school = "fire", flat = 100, over = 0, cast = 2, cooldown = 0, cost = 0, kind = "damage" } } }
+    local with = M.PetDps(state)
+    state.spellPen = 0
+    near(with, (M.PetDps(state)), "the same with and without your Spell Piercing")
+end)
+
+scenario("a priest's or druid's lower heal rank keeps less of your healing, by the level its next rank is trained at", function()
+    local ns = start()
+    local S = ns.Spells
+    near(S.RankShare("PRIEST", 60, 34, 40), 0.55, "Heal 4: its next rank at 40")
+    near(S.RankShare("PRIEST", 60, 16, 22), 0.1, "a tenth at least")
+    near(S.RankShare("PRIEST", 60, 4, 10), 0.1, "the under-20 rule is not theirs")
+    near(S.RankShare("PRIEST", 60, 46, 52), 1)
+    near(S.RankShare("PRIEST", 60, 44, 50), 1, "(31 + 50 - 60) / 20 is past the whole")
+    near(S.RankShare("PRIEST", 60, 40, 46), 0.85)
+    near(S.RankShare("PRIEST", 60, 58, nil), 1, "the last rank: all of it")
+    near(S.RankShare("DRUID", 60, 36, 42), 0.65, "Regrowth 5, as measured")
+    near(S.RankShare("PRIEST", 45, 34, 40), 1, "at 45 the same rank is whole")
+    near(S.RankShare("PRIEST", 52, 34, 40), 0.95)
+    -- a shaman's too (field report 2026-12-24: Healing Wave (Rank 5) landed for its base alone), and a paladin's with them
+    near(S.RankShare("SHAMAN", 60, 24, 32), 0.15, "Healing Wave 5: its next rank at 32")
+    near(S.RankShare("SHAMAN", 60, 32, 40), 0.55)
+    near(S.RankShare("SHAMAN", 60, 6, 12), 0.1)
+    near(S.RankShare("SHAMAN", 60, 56, nil), 1)
+    near(S.RankShare("PALADIN", 60, 14, 22), 0.1)
+    -- a class with no heals of its own listed: Classic's rule for a rank trained under 20
+    near(S.RankShare(nil, 60, 30, 38), 1)
+    near(S.RankShare("MAGE", 60, 6, 12), 1 - 14 * 0.0375)
+    -- in the abilities: the same book of ranks, read as a priest's
+    ns = start(nil, function(state) waveWorld(state, 9) end)
+    waveData(ns)
+    ns.RankData.PRIEST = ns.RankData.SHAMAN
+    ns.class = "PRIEST"
+    ns.Spells.Forget()
+    local by = {}
+    for _, spell in ipairs(ns.Spells.Known()) do
+        by[spell.name] = spell
+    end
+    equal(by["Healing Wave (Rank 7)"].next, 48)
+    equal(by["Healing Wave"].next, nil, "the last rank has none")
+    local abilities = {}
+    for _, ability in ipairs(ns.Spells.For("healer", ns.Spells.Known(), {}, {})) do
+        abilities[ability.name] = ability
+    end
+    equal(abilities["Healing Wave"].coef, nil)
+    equal(abilities["Healing Wave (Rank 8)"].coef, nil, "next at 56: (31 + 56 - 60) / 20 is past the whole")
+    near(abilities["Healing Wave (Rank 7)"].coef, (31 + 48 - 60) / 20)
+    near(abilities["Healing Wave (Rank 6)"].coef, (31 + 40 - 60) / 20)
+    near(abilities["Healing Wave (Rank 5)"].coef, (31 + 32 - 60) / 20)
+    near(abilities["Healing Wave (Rank 4)"].coef, 0.1)
+    near(abilities["Healing Wave (Rank 1)"].coef, 0.1)
+end)
+
+scenario("a pet's starting shares are Forever's: a tenth of a hunter's higher attack power, 17% and 10% of a warlock's spell damage", function()
+    local ns = start()
+    local P = ns.Pet
+    equal(P.START.HUNTER.owner, "power")
+    near(P.START.HUNTER.ap, 0.10)
+    near(P.START.HUNTER.spell, 0)
+    equal(P.START.WARLOCK.owner, "spell")
+    near(P.START.WARLOCK.ap, 0.17)
+    near(P.START.WARLOCK.spell, 0.10)
+    near(P.OwnerOf({ ap = 300, rap = 500 }, "power"), 500, "the higher of the two")
+    near(P.OwnerOf({ ap = 700, rap = 500 }, "power"), 700)
+    near(P.OwnerOf({ rap = 500 }, "power"), 500)
+    near(P.OwnerOf(nil, "power"), 0)
+    near(P.OwnerOf({ ap = 300, rap = 500 }, "rap"), 500, "an older look's stat is still read")
+end)
+
+scenario("Faerie Fire and Curse of Recklessness do not add up on the enemy: the larger of the two counts", function()
+    local ns = start()
+    local B = ns.WorldBuffs
+    B.Set("ff", true)
+    equal(B.Enemy().armor, 505)
+    B.Set("reck", true)
+    equal(B.Enemy().armor, 505, "both on it: as under one of them")
+    equal(#B.Enemy().rows, 2, "both are still listed")
+    B.Set("sunder", true)
+    equal(B.Enemy().armor, 2250 + 505, "Sunder Armor is another kind: it adds")
+    B.Set("ff", false)
+    equal(B.Enemy().armor, 2250 + 505, "the curse alone holds the 505")
+    B.Set("reck", false)
+    equal(B.Enemy().armor, 2250)
+end)
+
+scenario("a spell's cost the game does not tell is the last one it told, never nothing: a heal stays paid for", function()
+    local function wave(state)
+        enhancement(state, { manaMax = 4000, healing = 600, spellCrit = 0, regenCasting = 0 })
+        state.spells = { { id = 331, name = "Healing Wave", text = "Heals a friendly target for 1620 to 1850.", cast = 3, cost = 400 } }
+    end
+    local ns, state = start(nil, wave)
+    equal(ns.Spells.Known()[1].cost, 400)
+    equal(ns.cdb.spellCosts[331][1], 400, "kept with the character")
+    equal(ns.cdb.spellCosts[331][2], "mana")
+    equal(ns.Spells.Report().costs.kept, 0)
+    equal(#ns.Spells.CostLines(), 0, "nothing to say while the game tells them")
+
+    -- field report 2026-12-25: every cost came back as nothing, healing was free and the set went to Stamina
+    state.costsUntold = true
+    ns.Spells.Forget()
+    local spell = ns.Spells.Known()[1]
+    equal(spell.cost, 400, "the cost it had")
+    equal(spell.power, "mana")
+    equal(spell.costKept, true)
+    equal(ns.Spells.Report().costs.kept, 1)
+    equal(ns.Spells.CostLines()[1], "Costs: the game told no cost for 1 spell just now - the last one it told is used.")
+    equal(ns.cdb.spellCosts[331][1], 400, "the memory stands")
+
+    -- it is asked again a while later, with no spellbook event to say so
+    state.costsUntold = nil
+    state.spells[1].cost = 380
+    local reads = ns.Spells.stats.reads
+    equal(ns.Spells.Known()[1].cost, 400, "not at once")
+    equal(ns.Spells.stats.reads, reads)
+    state.now = state.now + ns.Spells.COST_RETRY + 1
+    spell = ns.Spells.Known()[1]
+    equal(spell.cost, 380, "the cost of now")
+    equal(spell.costKept, nil)
+    equal(ns.cdb.spellCosts[331][1], 380)
+    reads = ns.Spells.stats.reads
+    state.now = state.now + ns.Spells.COST_RETRY + 1
+    ns.Spells.Known()
+    equal(ns.Spells.stats.reads, reads, "all told: the list stands until the spellbook changes")
+
+    -- a character whose costs were never told: said in '/ll model', not hidden
+    ns, state = start(nil, function(state)
+        wave(state)
+        state.costsUntold = true
+    end)
+    equal(ns.Spells.Known()[1].cost, nil)
+    equal(ns.Spells.Report().costs.none, true)
+    equal(ns.Spells.CostLines()[1], "Costs: the game told no spell's cost, so every spell is taken as free and mana counts for nothing. "
+        .. "It does that where casting is free (a battleground before the gates open): open the window again afterwards.")
+    ns.Loadout.SetRole("healer")
+    open()
+    Mock.slash("model")
+    check(printed("Costs: the game told no spell's cost"), "the model says so")
+end)
+
+scenario("against a player health counts half as much as what you do: a healing ring beats a ring of Stamina alone, and survival first is the full measure", function()
+    local STA, HEAL = "ITEM_MOD_STAMINA_SHORT", "ITEM_MOD_SPELL_HEALING_DONE_SHORT"
+    local ns, state = start(nil, function(state)
+        enhancement(state, { health = 5000, armor = 2000, manaMax = 4000, healing = 600, spellCrit = 0, regenCasting = 0 })
+        state.spells = { { id = 331, name = "Healing Wave", text = "Heals a friendly target for 1620 to 1850.", cast = 3, cost = 400 } }
+        item(state, 1001, "Plain Band", "INVTYPE_FINGER", {})
+        item(state, 1002, "Band of the Don", "INVTYPE_FINGER", { [STA] = 10 })
+        item(state, 1003, "Band of Mends", "INVTYPE_FINGER", { [HEAL] = 31, [STA] = 5 })
+        Mock.wear(11, 1001)
+        Mock.wear(12, 1001)
+        Mock.carry(0, 1, 1002)
+        Mock.carry(0, 2, 1003)
+    end)
+    for _, preset in ipairs(ns.Loadout.TARGETS) do
+        if preset.key == "player" then equal(preset.survival, 0.5) end
+        if preset.key == "player2" then equal(preset.survival, 1) end
+    end
+    ns.Loadout.SetRole("healer")
+    open()
+    Mock.slash("target pvp")
+    Mock.frame()
+    local view = ns.Window.view
+    equal(view.model.survival.power, 0.5)
+    near(view.model.weights.health, 0.5 * view.model.now / 5000, "1% more health = half a per cent more of the number")
+    local function worthOf(name)
+        for _, row in ipairs(view.rows) do
+            if row.pick and row.pick.piece.name == name then
+                return row.pickScore
+            end
+        end
+    end
+    check(worthOf("Band of Mends") and worthOf("Band of the Don"), "both are worn: two fingers")
+    check(worthOf("Band of Mends") > 1.5 * worthOf("Band of the Don"), "31 healing and 5 Stamina against 10 Stamina alone: not close")
+    Mock.slash("target")
+    check(printed("Survival counts half: the set is measured by what you do, your effective health counted half as much. 1% more effective health is worth 0.5% more healing."), "how survival counts")
+    check(Mock.plain(ns.Window.Summary(view)):find("healing, health counted half", 1, true), "the summary says what the per cent is of")
+
+    Mock.slash("target survival")
+    Mock.frame()
+    view = ns.Window.view
+    equal(view.model.survival.power, 1)
+    near(view.model.weights.health, view.model.now / 5000)
+    Mock.slash("target")
+    check(printed("Survival counts in full: the set is measured by what you do before you die. 1% more effective health is worth 1% more healing."), "survival first")
+    check(Mock.plain(ns.Window.Summary(view)):find("healing before you die", 1, true), "the summary of the full measure")
+end)
+
+------------------------------------------------------------------------
+-- Maelstrom Weapon and Stormstrike's charge (the user, 2026-12-25: "i'm not seeing ll model maelstrom
+-- weapon and lightning bolt, also is it getting the stormstrike buff on lightning damage?")
+------------------------------------------------------------------------
+local MAELSTROM_WORDS = "Increases your chance to hit with spells by 3% and when you deal damage with a melee attack, you have a 50% chance (based on weapon speed) to reduce the cast time and Mana cost of your next Lightning Bolt spell by 20% and to increase its damage by 15%. Stacks up to 5 times. Lasts 30 sec."
+local STORM_WORDS = "Instantly strike for 100% weapon damage and increase the damage you deal to the target with your next Lightning Bolt, Chain Lightning, or Earth Shock spell by 20% for 12 sec."
+local MAELSTROM_BOLT = { name = "Lightning Bolt", kind = "damage", school = "nature", flat = 400, over = 0, cast = 0, baseCast = 2.5, cooldown = 0,
+    cost = 0, more = 1.75, maelstrom = { stacks = 5 } }
+local FREE_SHOCK = { name = "Earth Shock", kind = "damage", school = "nature", flat = 500, over = 0, cast = 0, cooldown = 6, cost = 0 }
+-- a bolt at five stacks: 400 and 2.5 / 3.5 of 200 spell power, 10% crit for half more, 17% missed, 75% more
+local BOLT_EACH = (400 + 2.5 / 3.5 * 200) * 1.05 * 0.83 * 1.75
+local SHOCK_EACH = (500 + 1.5 / 3.5 * 200) * 1.05 * 0.83
+
+scenario("Maelstrom Weapon's words give its rate a minute, its stacks and what they do to Lightning Bolt", function()
+    local ns = start()
+    local read = ns.Spells.Maelstrom(MAELSTROM_WORDS, 3)
+    equal(read.chance, 50)
+    equal(read.spell, "lightning bolt")
+    equal(read.per, 20)
+    equal(read.damage, 15)
+    equal(read.stacks, 5)
+    near(read.ppm, 10, "50% a hit of a 3.00 weapon: ten a minute")
+    near(ns.Spells.Maelstrom(MAELSTROM_WORDS, 1.5).ppm, 20, "the same words read with a 1.50 weapon in hand: twenty")
+    equal(ns.Spells.Maelstrom(MAELSTROM_WORDS).ppm, nil, "no weapon speed: no rate - never a guess")
+    equal(ns.Spells.Maelstrom("Increases your attack speed by 30% for your next 3 swings after dealing a critical strike."), nil)
+    equal(ns.Spells.Maelstrom(nil), nil)
+    -- Stormstrike: the spells whose next cast it raises
+    local rule = ns.Spells.Next(STORM_WORDS)
+    equal(rule.percent, 20)
+    check(rule.spells["lightning bolt"] and rule.spells["chain lightning"] and rule.spells["earth shock"], "the three it names")
+    equal(rule.spells["flame shock"], nil, "and no other")
+    equal(ns.Spells.Next("Instantly strike for 150% weapon damage."), nil)
+    equal(ns.Spells.Parse(STORM_WORDS).weapon, 1, "the strike itself is still read")
+    equal(ns.Spells.Parse(STORM_WORDS).damage, nil, "20% is no amount")
+    -- both, among the effects that are no abilities
+    local procs = ns.Spells.Procs({ { name = "Stormstrike", text = STORM_WORDS } }, { MAELSTROM_WORDS }, 3)
+    equal(procs.next.by, "Stormstrike")
+    equal(procs.next.percent, 20)
+    near(procs.maelstrom.ppm, 10)
+    equal(ns.Spells.Procs({ { name = "Stormstrike", text = "Instantly strike for 150% weapon damage." } }, {}, 3).next, nil)
+end)
+
+scenario("with Maelstrom Weapon a melee set casts Lightning Bolt: instant, free, and for what five stacks add", function()
+    local ns = start()
+    local function spell(name, text, more)
+        local entry = { name = name, text = text, parsed = ns.Spells.Parse(text), cast = 0, cooldown = 0 }
+        for key, value in pairs(more or {}) do
+            entry[key] = value
+        end
+        return entry
+    end
+    local book = {
+        spell("Stormstrike", STORM_WORDS, { cooldown = 10 }),
+        spell("Lightning Bolt", "Casts a bolt of lightning at the target for 400 Nature damage.", { cast = 2.5, baseCast = 2.5, cost = 50, power = "mana" }),
+        spell("Chain Lightning", "Hurls a lightning bolt at the enemy, dealing 500 Nature damage.", { cast = 2, cost = 300, power = "mana", cooldown = 6 }),
+    }
+    local used, skipped = ns.Spells.For("melee", book, {}, { MAELSTROM_WORDS })
+    local bolt
+    for _, ability in ipairs(used) do
+        bolt = ability.name == "Lightning Bolt" and ability or bolt
+    end
+    check(bolt ~= nil, "the bolt is one of the abilities")
+    equal(bolt.cast, 0, "five times 20%: no cast left")
+    equal(bolt.cost, 0, "... and no cost")
+    equal(bolt.baseCast, 2.5, "spell power still goes by its own cast")
+    near(bolt.more, 1.75, "five times 15% more")
+    equal(bolt.maelstrom.stacks, 5)
+    local why = {}
+    for _, entry in ipairs(skipped) do why[entry.name] = entry.why end
+    equal(why["Chain Lightning"], "a cast stops your swings", "the talent names the bolt alone")
+    -- without the talent, or switched off, it stays out
+    local _, plain = ns.Spells.For("melee", book, {})
+    equal(plain[1].name, "Lightning Bolt")
+    equal(plain[1].why, "a cast stops your swings")
+    local _, off = ns.Spells.For("melee", book, { ["Lightning Bolt"] = true }, { MAELSTROM_WORDS })
+    equal(off[1].why, "you switched it off")
+    -- stacks that leave a cast (a talent of 10% a stack): still a cast
+    local half = string.gsub(MAELSTROM_WORDS, "by 20%%", "by 10%%")
+    local _, slow = ns.Spells.For("melee", book, {}, { half })
+    equal(slow[1].name, "Lightning Bolt", "half a cast is left: the bolt stays out")
+    equal(slow[1].why, "a cast stops your swings")
+    -- a caster's bolt is its own cast: the talent changes nothing there
+    local casting = ns.Spells.For("caster", book, {}, { MAELSTROM_WORDS })
+    equal(casting[1].name, "Lightning Bolt")
+    equal(casting[1].cast, 2.5)
+    equal(casting[1].maelstrom, nil)
+end)
+
+scenario("a Lightning Bolt comes every five stacks: the hits that land, each hand by its speed, strikes and Windfury too", function()
+    local ns = start()
+    local maelstrom = { ppm = 10, stacks = 5, damage = 15, per = 20 }
+    -- one 3.00 weapon: half its hits give a stack, 93.5% of the swings land (6.5% dodged)
+    local result = ns.Model.Dps("melee", modelState({ procs = { maelstrom = maelstrom } }), { MAELSTROM_BOLT })
+    local bolt = partOf(result, "Lightning Bolt")
+    near(bolt.uses, 0.5 * 0.935 / 3 / 5, "stacks a second, over five")
+    near(bolt.each, BOLT_EACH)
+    near(result.total, 104.475 + bolt.uses * BOLT_EACH)
+    -- no rate read: never cast
+    equal(partOf(ns.Model.Dps("melee", modelState({ procs = { maelstrom = { stacks = 5 } } }), { MAELSTROM_BOLT }), "Lightning Bolt"), nil)
+    equal(partOf(ns.Model.Dps("melee", modelState(), { MAELSTROM_BOLT }), "Lightning Bolt"), nil)
+    -- a strike of the main hand is a hit too
+    local struck = ns.Model.Dps("melee", modelState({ procs = { maelstrom = maelstrom } }), { MAELSTROM_BOLT, STORMSTRIKE })
+    near(partOf(struck, "Lightning Bolt").uses, 0.5 * 0.935 * (1 / 3 + 0.1) / 5, "a Stormstrike every 10 sec")
+    -- ... and so are Windfury's extra attacks: 20% of the main hand's hits, two each
+    local windy = ns.Model.Dps("melee", modelState({ procs = { maelstrom = maelstrom, windfury = { chance = 20, attacks = 2, ap = 333 } } }),
+        { MAELSTROM_BOLT, STORMSTRIKE })
+    near(partOf(windy, "Lightning Bolt").uses, 0.5 * 0.935 * (1 / 3 + 0.1) * (1 + 0.2 * 2 * 0.935) / 5)
+    -- a second weapon: its hits by its own speed (2.00: a third of them)
+    local dual = ns.Model.Dps("melee", modelState({ hit = 28, off = { dps = 50, speed = 2, extra = 0, mod = 1 }, procs = { maelstrom = maelstrom } }),
+        { MAELSTROM_BOLT })
+    near(partOf(dual, "Lightning Bolt").uses, (0.5 * 0.935 / 3 + 1 / 3 * 0.935 / 2) / 5)
+    -- haste: more swings, more stacks
+    local fast = ns.Model.Dps("melee", modelState({ haste = 20, procs = { maelstrom = maelstrom } }), { MAELSTROM_BOLT })
+    near(partOf(fast, "Lightning Bolt").uses, 0.5 * 0.935 * 1.2 / 3 / 5)
+    -- a slow weapon cannot give more than a stack a hit
+    local slow = ns.Model.Dps("melee", modelState({ main = { dps = 50, speed = 3, extra = 0, mod = 1 }, procs = { maelstrom = { ppm = 40, stacks = 5 } } }),
+        { MAELSTROM_BOLT })
+    near(partOf(slow, "Lightning Bolt").uses, 1 * 0.935 / 3 / 5, "40 a minute on a 3.00 weapon: every hit, not two of them")
+end)
+
+scenario("Stormstrike's charge raises the next of the spells it names: one spell a strike that lands", function()
+    local ns = start()
+    local rule = { by = "Stormstrike", percent = 20, spells = { ["earth shock"] = true, ["lightning bolt"] = true, ["chain lightning"] = true } }
+    local plain = ns.Model.Dps("melee", modelState(), { STORMSTRIKE, FREE_SHOCK })
+    near(partOf(plain, "Earth Shock").amount, SHOCK_EACH / 6, "no charge read: the shock as it is")
+    -- a strike every 10 sec, 93.5% of them land; a shock every 6: more shocks than charges
+    local result = ns.Model.Dps("melee", modelState({ procs = { next = rule } }), { STORMSTRIKE, FREE_SHOCK })
+    local shock = partOf(result, "Earth Shock")
+    near(shock.amount, SHOCK_EACH * (1 / 6 + 0.2 * 0.1 * 0.935), "a charge a strike that lands: 20% more on that many shocks")
+    near(shock.uses, 1 / 6, "no more shocks for it")
+    near(result.total - plain.total, SHOCK_EACH * 0.2 * 0.1 * 0.935, "and the number is that much more")
+    -- fewer spells than charges: every one of them has it, and no more than that
+    local rare = { name = "Earth Shock", kind = "damage", school = "nature", flat = 500, over = 0, cast = 0, cooldown = 20, cost = 0 }
+    local few = ns.Model.Dps("melee", modelState({ procs = { next = rule } }), { STORMSTRIKE, rare })
+    near(partOf(few, "Earth Shock").amount, SHOCK_EACH * 0.05 * 1.2)
+    -- a spell it does not name gets nothing
+    local flame = { name = "Flame Shock", kind = "damage", school = "fire", flat = 500, over = 0, cast = 0, cooldown = 6, cost = 0 }
+    local other = ns.Model.Dps("melee", modelState({ procs = { next = rule } }), { STORMSTRIKE, flame })
+    near(partOf(other, "Flame Shock").amount, SHOCK_EACH / 6)
+    -- no strike (switched off): no charge
+    local alone = ns.Model.Dps("melee", modelState({ procs = { next = rule } }), { FREE_SHOCK })
+    near(partOf(alone, "Earth Shock").amount, SHOCK_EACH / 6)
+    -- the charges are shared by the spells it names, by how often each is cast: the bolt at five stacks too
+    local both = ns.Model.Dps("melee", modelState({ procs = { next = rule, maelstrom = { ppm = 10, stacks = 5 } } }),
+        { STORMSTRIKE, FREE_SHOCK, MAELSTROM_BOLT })
+    local bolts = 0.5 * 0.935 * (1 / 3 + 0.1) / 5
+    local share = 0.1 * 0.935 / (1 / 6 + bolts)
+    near(partOf(both, "Lightning Bolt").amount, BOLT_EACH * bolts * (1 + 0.2 * share))
+    near(partOf(both, "Earth Shock").amount, SHOCK_EACH / 6 * (1 + 0.2 * share))
+end)
+
+scenario("the window's melee number has the bolt and the charge in, and '/ll model' says both", function()
+    local ns = start(nil, function(state)
+        enhancement(state)
+        state.spells[1].text = STORM_WORDS
+        state.talents[1] = { MAELSTROM_WORDS }
+    end)
+    open()
+    local model = ns.Window.view.model
+    check(model ~= nil, "the model spoke: " .. tostring(ns.Window.view.noModel))
+    near(model.procs.maelstrom.ppm, 10, "50% a hit with the 3.00 maul in hand")
+    equal(model.procs.next.by, "Stormstrike")
+    local bolt = partOf(model, "Lightning Bolt")
+    check(bolt ~= nil and bolt.uses > 0, "Lightning Bolt is a part of the number")
+    -- the maul's hits: swings, a Stormstrike every 10 sec, Windfury's extra attacks - half of them a stack
+    near(bolt.uses, 0.5 * 0.935 * (1 / 3 + 0.1) * (1 + 0.2 * 2 * 0.935) / 5)
+    Mock.slash("model")
+    check(printed("Maelstrom Weapon: 10 stacks a minute a weapon; at 5 Lightning Bolt is instant, costs nothing and does 75% more."),
+        "Maelstrom Weapon's numbers")
+    check(printed("Stormstrike: your next Earth Shock or Lightning Bolt does 20% more"), "the charge, and the spells of yours it names")
+    check(not printed("not used: Lightning Bolt"), "the bolt is no longer left out")
+    equal(#Mock.errors, 0)
+end)
+
+scenario("without a weapon speed to read Maelstrom Weapon's chance by, its bolt stays out and '/ll model' says why", function()
+    local ns = start(nil, function(state)
+        enhancement(state)
+        state.talents[1] = { (string.gsub(MAELSTROM_WORDS, " %(based on weapon speed%)", "")) }
+    end)
+    open()
+    local model = ns.Window.view.model
+    equal(model.procs.maelstrom, nil, "words that give no chance by the weapon's speed: not read")
+    equal(partOf(model, "Lightning Bolt"), nil)
+    equal(#Mock.errors, 0)
+end)
+
+scenario("another weapon in the main hand: Maelstrom Weapon's words are read again, and its rate a minute stays what it is", function()
+    local ns = start(nil, function(state)
+        enhancement(state)
+        state.spells[1].text = STORM_WORDS
+        state.talents[1] = { MAELSTROM_WORDS }
+    end)
+    open()
+    near(ns.Window.view.model.procs.maelstrom.ppm, 10)
+    -- a 1.50 weapon in hand: the client's words now say 25% a hit - still ten a minute
+    Mock.state.talents[1] = { (string.gsub(MAELSTROM_WORDS, "a 50%% chance", "a 25%% chance")) }
+    Mock.state.sheet.swing = { 200, 250, 1.5 }
+    Mock.fire("PLAYER_EQUIPMENT_CHANGED", 1, true)
+    equal(ns.Talents.Texts()[1], MAELSTROM_WORDS, "another slot: the talents' words stand as they were read")
+    Mock.fire("PLAYER_EQUIPMENT_CHANGED", 16, true)
+    check(string.find(ns.Talents.Texts()[1], "a 25% chance", 1, true), "the main hand: the words are read again")
+    equal(#Mock.errors, 0)
+end)
+
+scenario("the longest cast the game told of a spell is kept: stacks on you do not shorten spell power's share of the bolt", function()
+    local ns = start(nil, function(state)
+        enhancement(state)
+        state.spells[1].text = STORM_WORDS
+        state.talents[1] = { MAELSTROM_WORDS }
+    end)
+    open()
+    local each = partOf(ns.Window.view.model, "Lightning Bolt").each
+    -- (a 2.5 sec cast: 2.5 / 3.5 of the spell power; some bolts have Stormstrike's charge, so more than the plain bolt)
+    check(each > (400 + 2.5 / 3.5 * 200) * 1.05 * 0.83 * R * 1.75, "the bolt by its own cast: " .. tostring(each))
+    equal(ns.cdb.spellCasts[10392], 2.5, "kept with the character")
+    equal(ns.cdb.spellCasts.key, "0/31/20", "... for these talents")
+    -- four stacks on you: the game now tells a cast of 0.5 sec
+    Mock.state.spells[3].cast = 0.5
+    Mock.fire("SPELLS_CHANGED")
+    Mock.frame()
+    local read
+    for _, spell in ipairs(ns.Spells.Known()) do
+        read = spell.name == "Lightning Bolt" and spell or read
+    end
+    equal(read.cast, 0.5, "the spellbook was read again, with the short cast")
+    near(partOf(ns.Window.view.model, "Lightning Bolt").each, each, "the same bolt")
+    -- other talents: the casts kept are dropped, and what the game tells now is taken
+    Mock.state.specPoints[1] = { 31, 20, 0 }
+    Mock.fire("TRAIT_CONFIG_UPDATED")
+    Mock.frame()
+    equal(ns.cdb.spellCasts.key, "31/20/0")
+    equal(ns.cdb.spellCasts[10392], 0.5)
+    equal(#Mock.errors, 0)
+end)
+
+------------------------------------------------------------------------
+-- A shaman's fire totem, Fire Nova and Windfury Totem (field report 2026-12-26: the best set's DPS read
+-- far under what enhancement shamans do - a quarter of it is these)
+------------------------------------------------------------------------
+local MAGMA_WORDS = "Summons a Magma Totem with 5 health at the feet of the caster for 20 sec that causes 73 Fire damage to creatures within 8 yards every 2 seconds."
+local SEARING_WORDS = "Summons a Searing Totem with 5 health at your feet for 55 sec that repeatedly attacks an enemy within 20 yards for 40 to 54 Fire damage."
+local NOVA_WORDS = "Instantly inflicts 232 to 259 fire damage to enemies within 10 yd of your active Fire totem."
+local WIND_TOTEM_WORDS = "Summons a Windfury Totem with 5 health at the feet of the caster. The totem enhances the melee attacks of all party or raid members within 20 yards.  Each main hand hit has a 20% chance of granting the attacker 1 extra attack with 315 extra melee attack power. Lasts 2 min."
+
+scenario("a totem's words that give its pace are read: so much every two seconds for as long as it stands", function()
+    local ns = start()
+    local magma = ns.Spells.Parse(MAGMA_WORDS)
+    equal(magma.damage.flat, 0)
+    near(magma.damage.over, 730, "73 every 2 sec for the 20 sec it stands: ten times")
+    equal(magma.damage.duration, 20)
+    equal(magma.damage.school, "fire")
+    local searing = ns.Spells.Parse(SEARING_WORDS)
+    near(searing.damage.flat, 47, "its words give no pace: one attack is all they promise")
+    equal(searing.damage.over, 0)
+    local apart = ns.Spells.Parse("Stuns the target for 4 sec. Causes 20 Fire damage every 2 seconds.")
+    near(apart.damage.flat, 20, "a length in another sentence is not this amount's")
+    equal(apart.damage.over, 0)
+    local after = ns.Spells.Parse("Burns the target for 30 Fire damage every 2 sec for 10 sec.")
+    near(after.damage.over, 150, "a length after the pace reads as before")
+    equal(after.damage.duration, 10)
+    local nova = ns.Spells.Parse(NOVA_WORDS)
+    near(nova.damage.flat, 245.5)
+    equal(nova.damage.school, "fire")
+end)
+
+scenario("a fire totem that pulses and the Fire Nova that bursts from it are pressed on one enemy; other totems and area spells stay out", function()
+    local ns = start()
+    local function spell(name, text, more)
+        local entry = { name = name, text = text, parsed = ns.Spells.Parse(text), cast = 0, cooldown = 0 }
+        for key, value in pairs(more or {}) do
+            entry[key] = value
+        end
+        return entry
+    end
+    local book = {
+        spell("Stormstrike", "Instantly strike for 150% weapon damage.", { cooldown = 10 }),
+        spell("Magma Totem", MAGMA_WORDS, { cost = 650, power = "mana" }),
+        spell("Searing Totem", SEARING_WORDS, { cost = 170, power = "mana" }),
+        spell("Fire Nova", NOVA_WORDS, { cooldown = 10, cost = 375, power = "mana" }),
+        spell("Thunder", "Causes 300 Nature damage to all enemies within 10 yards.", { cooldown = 15 }),
+        spell("Healing Stream Totem", "Summons a Healing Stream Totem with 5 health at the feet of the caster for 1 min that heals group members within 20 yards for 14 every 2 seconds.", { cost = 95, power = "mana" }),
+    }
+    local function read(role, off)
+        local used, skipped = ns.Spells.For(role, book, off or {})
+        local names, by, why = {}, {}, {}
+        for _, ability in ipairs(used) do
+            names[#names + 1] = ability.name
+            by[ability.name] = ability
+        end
+        for _, entry in ipairs(skipped) do why[entry.name] = entry.why end
+        return table.concat(names, ", "), by, why
+    end
+    local names, by, why = read("melee")
+    equal(names, "Stormstrike, Magma Totem, Fire Nova")
+    local magma, nova = by["Magma Totem"], by["Fire Nova"]
+    equal(magma.totem, true)
+    equal(magma.area, true, "it hits all around: a third of the spell power")
+    equal(magma.gcd, 1, "a totem takes a second to set")
+    near(magma.over, 730)
+    equal(magma.flat, 0)
+    equal(magma.duration, 20)
+    equal(magma.school, "fire")
+    equal(magma.cost, 650)
+    equal(nova.area, true)
+    equal(nova.totem, nil, "the nova is a spell of its own: a full global cooldown")
+    equal(nova.gcd, nil)
+    near(nova.flat, 245.5)
+    equal(nova.cooldown, 10)
+    equal(by["Stormstrike"].area, nil)
+    equal(why["Searing Totem"], "a totem's", "no pace in its words: never a guess")
+    equal(why["Thunder"], "it hits everything around")
+    names, by = read("caster")
+    equal(names, "Magma Totem, Fire Nova", "an elemental shaman sets them too")
+    equal(by["Magma Totem"].area, true)
+    names, by, why = read("melee", { ["Magma Totem"] = true, ["Fire Nova"] = true })
+    equal(names, "Stormstrike")
+    equal(why["Magma Totem"], "you switched it off")
+    equal(why["Fire Nova"], "you switched it off")
+    names = read("healer")
+    equal(names, "", "a healing totem stays a totem's")
+end)
+
+scenario("what hits an area takes a third of the spell power, and a totem a second to set: Magma Totem and Fire Nova in the number", function()
+    local ns = start()
+    local nova = { name = "Fire Nova", kind = "damage", school = "fire", flat = 245.5, over = 0, cast = 0, cooldown = 10, cost = 0, area = true }
+    local magma = { name = "Magma Totem", kind = "damage", school = "fire", flat = 0, over = 730, duration = 20, cast = 0, cooldown = 0, cost = 0,
+        area = true, totem = true, gcd = 1 }
+    local direct, over = ns.Model.Coefficients(nova)
+    near(direct, 1.5 / 3.5 / 3, "an instant's share, a third of it: the game's own 0.143")
+    equal(over, 0)
+    direct, over = ns.Model.Coefficients(magma)
+    equal(direct, 0)
+    near(over, 1 / 3, "a third of a point over its twenty seconds: the game's own 0.033 a pulse")
+    direct = ns.Model.Coefficients({ flat = 500, over = 0, cast = 0 })
+    near(direct, 1.5 / 3.5, "a spell for one enemy takes it all")
+    near(ns.Model.TimeOf(modelState(), magma), 1)
+    near(ns.Model.TimeOf(modelState(), nova), 1.5)
+    local result = ns.Model.Dps("melee", modelState(), { magma, nova })
+    local pulses = (730 + 200 / 3) * 1.05 * 0.83
+    local burst = (245.5 + 200 * 1.5 / 3.5 / 3) * 1.05 * 0.83
+    near(partOf(result, "Magma Totem").uses, 1 / 20, "set again when it has run out")
+    near(partOf(result, "Magma Totem").each, pulses)
+    near(partOf(result, "Fire Nova").uses, 0.1, "every cooldown")
+    near(partOf(result, "Fire Nova").each, burst)
+    near(result.total, 104.475 + pulses / 20 + burst / 10, "the swings go on: neither is a cast")
+end)
+
+scenario("a shaman's own Windfury Totem: one more attack on a fifth of the main hand's hits - swings and strikes, not Windfury Weapon's", function()
+    local ns = start()
+    local read = ns.Spells.Windfury(WIND_TOTEM_WORDS)
+    equal(read.chance, 20)
+    equal(read.attacks, 1)
+    equal(read.ap, 315)
+    local weapon = { name = "Windfury Weapon", text = "Imbue the Shaman's weapon with wind. Each hit has a 20% chance of dealing additional damage equal to two extra attacks with 333 extra attack power." }
+    local totem = { name = "Windfury Totem", text = WIND_TOTEM_WORDS }
+    local procs = ns.Spells.Procs({ totem }, {})
+    equal(procs.totemFury.ap, 315)
+    equal(procs.totemFury.attacks, 1)
+    equal(procs.windfury, nil, "the totem is not the weapon's imbue")
+    procs = ns.Spells.Procs({ weapon, totem }, {})
+    equal(procs.windfury.ap, 333)
+    equal(procs.windfury.attacks, 2)
+    equal(procs.totemFury.ap, 315)
+    equal(ns.Spells.Procs({ weapon }, {}).totemFury, nil)
+    equal(ns.Spells.Procs({ { name = "Windfury Totem", text = "Summons a totem." } }, {}).totemFury, nil, "no numbers in the words: nothing")
+
+    local plain = ns.Model.Dps("melee", modelState(), { STORMSTRIKE })
+    local windy = ns.Model.Dps("melee", modelState({ procs = { totemFury = { chance = 20, attacks = 1, ap = 315 } } }), { STORMSTRIKE })
+    local each = 0.2 * (0.935 / 3 + 0.1 * 0.935) * (50 + 1715 / 14) * 3 * 0.995 * 0.7
+    near(partOf(windy, "Windfury Totem").amount, each, "20% of the hits that land: one attack with 315 more attack power")
+    near(windy.total, plain.total + each)
+    equal(partOf(plain, "Windfury Totem"), nil)
+    local both = ns.Model.Dps("melee", modelState({ procs = { windfury = { chance = 20, attacks = 2, ap = 333 },
+        totemFury = { chance = 20, attacks = 1, ap = 315 } } }), { STORMSTRIKE })
+    near(partOf(both, "Windfury Totem").amount, each, "the weapon's extra attacks are no hits for the totem")
+    near(partOf(both, "Windfury").amount, 0.2 * (0.935 / 3 + 0.1 * 0.935) * 2 * (50 + 1733 / 14) * 3 * 0.995 * 0.7,
+        "... nor the totem's for the weapon")
+    -- its attack gives Maelstrom Weapon no stack (WoWSims Forever's evidence note EV-0009)
+    local bolt = { name = "Lightning Bolt", kind = "damage", school = "nature", flat = 400, over = 0, cast = 0, baseCast = 2.5, cooldown = 0, cost = 0,
+        maelstrom = { stacks = 5 } }
+    local stacks = { maelstrom = { ppm = 10 } }
+    local without = ns.Model.Dps("melee", modelState({ procs = stacks }), { bolt })
+    local with = ns.Model.Dps("melee", modelState({ procs = { maelstrom = { ppm = 10 }, totemFury = { chance = 20, attacks = 1, ap = 315 } } }), { bolt })
+    near(partOf(with, "Lightning Bolt").uses, partOf(without, "Lightning Bolt").uses)
+end)
+
+scenario("the window counts a shaman's fire totem, Fire Nova and Windfury Totem; '/ll model' says so and each can be switched off", function()
+    local ns = start(nil, function(state)
+        enhancement(state)
+        state.spells[#state.spells + 1] = { id = 10587, name = "Magma Totem", text = MAGMA_WORDS, cost = 650 }
+        state.spells[#state.spells + 1] = { id = 408345, name = "Fire Nova", text = NOVA_WORDS, cooldown = 10, cost = 375 }
+        state.spells[#state.spells + 1] = { id = 10614, name = "Windfury Totem", text = WIND_TOTEM_WORDS, cost = 250 }
+    end)
+    open()
+    local model = ns.Window.view.model
+    local before = model.now
+    check(partOf(model, "Magma Totem").amount > 0, "the totem's pulses are in the number")
+    check(partOf(model, "Fire Nova").amount > 0, "the nova too")
+    check(partOf(model, "Windfury Totem").amount > 0, "and the totem's extra attack")
+    equal(model.procs.totemFury.ap, 315)
+    Mock.slash("model")
+    check(printed("Magma Totem  (every 20 sec, "), "set again as it runs out")
+    check(printed("Fire Nova  (every 10 sec, "), "the nova every cooldown")
+    check(printed("Windfury Totem: 20% a hit of the main hand, 1 attack with 315 more attack power."), "the totem's numbers")
+    Mock.slash("ability windfury totem off")
+    Mock.frame()
+    equal(ns.Window.view.model.procs.totemFury, nil, "switched off by its name")
+    equal(partOf(ns.Window.view.model, "Windfury Totem"), nil)
+    check(ns.Window.view.model.procs.windfury ~= nil, "the weapon's imbue stays")
+    check(ns.Window.view.model.now < before)
+    Mock.slash("ability windfury totem on")
+    Mock.slash("ability magma totem off")
+    Mock.frame()
+    equal(partOf(ns.Window.view.model, "Magma Totem"), nil)
+    check(printed("Magma Totem: left out of the model."), "said")
+    Mock.slash("ability magma totem on")
+    Mock.frame()
+    near(ns.Window.view.model.now, before)
+    -- the rotation panel's tick does the same
+    ns.Rotation.Tick({ name = "Windfury Totem", passive = true })
+    equal(ns.Spells.Off()["Windfury Totem"], true)
+    ns.Rotation.Tick({ name = "Windfury Totem", passive = true })
+    equal(ns.Spells.Off()["Windfury Totem"], nil)
+end)
+
+scenario("a stone weighed in Windfury Weapon's place keeps the rest: the totem's attack gains from it too", function()
+    local function gain(totem)
+        local ns = start(nil, function(state)
+            enhancement(state)
+            if totem then
+                state.spells[#state.spells + 1] = { id = 10614, name = "Windfury Totem", text = WIND_TOTEM_WORDS, cost = 250 }
+            end
+            potion(state, 99100, "Stone of Legend", "Use: Increase sharp weapon damage by 900 for 30 minutes.")
+        end)
+        consumables(ns, { { 99100, sub = 9 } })
+        open()
+        equal(ns.Window.view.consumes.picks[1].name, "Stone of Legend")
+        return ns.Window.view.consumes.picks[1].gain
+    end
+    check(gain(true) > gain(false), "with the totem standing the stone adds more: its extra attack hits harder too")
+end)
+
+------------------------------------------------------------------------
+-- A piece's chance on hit (the user, 2026-12-26: "Add item procs")
+------------------------------------------------------------------------
+local AXE_PROC = "Chance on hit: Blasts a target for 105 to 147 Nature damage. Deals 3 times as much damage to Plants and Undead."
+local HEART_PROC = "Equip: Melee and Ranged attacks have a chance to deal 112 to 168 Fire damage. Deals 3 times as much damage to Orcs."
+local JUSTICE_PROC = "Equip: 1% chance on Melee hit to gain 1 extra attack. Attacks against Dwarves are 3 times as likely to activate this effect."
+local PROC_RATES = {
+    [811] = { 1, 1.9, 0, 1 }, [22321] = { 1, 1.95, 0, 1 }, [11815] = { 2, 1, 2, 1 }, [647] = { 1, 1, 0, 1 },
+    [809] = { 1, 1, 0, 1 }, [871] = { 1, 1.75, 0, 3 }, [10804] = { 1, 3.05, 0, 1 }, [10750] = { 1, 1, 0, 1 },
+    [19324] = { 1, 1, 0, 1 }, [13285] = { 1, 1, 0, 1 },
+}
+
+scenario("the rate table is the generator's: an item, how often, how sure - and the game loads it", function()
+    local env = {}
+    local chunk = assert(loadfile("Data/Procs.lua", "t", env))
+    chunk("LoadoutLabForever", env)
+    local data = env.ProcData
+    equal(data[22321][1], 1, "Heart of Wyrmthalak: so many times a minute")
+    near(data[22321][2], 1.95)
+    equal(data[11815][1], 2, "Hand of Justice: a per cent a hit")
+    near(data[11815][3], 2, "... two seconds apart at least")
+    equal(data[278217][2], 2, "Wyr'raendor, the Rotcleaver")
+    equal(data[942], nil, "what answers a hit you take is not in it (Freezing Band)")
+    equal(data[9419], nil, "nor what a spell cast sets off (Galgann's Firehammer)")
+    equal(data[2099], nil, "nor a gun's (Dwarven Hand Cannon)")
+    local toc = io.open("LoadoutLabForever.toc"):read("a")
+    check(toc:find("Data\\Procs.lua", 1, true), "the game is told to load it")
+    check(toc:find("Data\\Procs.lua", 1, true) < toc:find("\nLoadout.lua", 1, true), "before the pieces are read")
+end)
+
+scenario("a piece's chance on hit is read: what it does from its own line, how often from the rate table", function()
+    local ns = start(nil, function(state)
+        item(state, 811, "Axe of the Deep Woods", "INVTYPE_WEAPON", { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 40 },
+            { lines = { { leftText = "78 - 146 Damage", rightText = "Speed 2.70" }, AXE_PROC } })
+        item(state, 812, "Axe of No Table", "INVTYPE_WEAPON", { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 40 },
+            { lines = { { leftText = "78 - 146 Damage", rightText = "Speed 2.70" }, AXE_PROC } })
+        item(state, 22321, "Heart of Wyrmthalak", "INVTYPE_TRINKET", {}, { lines = { HEART_PROC } })
+        item(state, 11815, "Hand of Justice", "INVTYPE_TRINKET", { ITEM_MOD_ATTACK_POWER_SHORT = 20 }, { lines = { JUSTICE_PROC } })
+        item(state, 809, "Bloodrazor", "INVTYPE_WEAPON", {}, { lines = { "Chance on hit: Wounds the target causing them to bleed for 155 damage over 15 sec." } })
+        item(state, 871, "Flurry Axe", "INVTYPE_WEAPON", {}, { lines = { "Chance on hit: Grants 1 extra attack on your next swing." } })
+        item(state, 10804, "Fist of the Damned", "INVTYPE_WEAPON", {}, { lines = { "Chance on hit: Steals 56 life from target enemy." } })
+        item(state, 10750, "Lifeforce Dirk", "INVTYPE_WEAPON", {}, { lines = { "Chance on hit: Heals wielder of 42 damage." } })
+        item(state, 19324, "The Lobotomizer", "INVTYPE_WEAPON", {},
+            { lines = { "Chance on hit: Wounds the target for 200 to 300 damage and increases the casting time of all spells by 25% for 30 sec." } })
+        item(state, 13285, "The Blackrock Slicer", "INVTYPE_2HWEAPON", {},
+            { lines = { "Chance on hit: Wounds the target for 50 to 150 damage and deals an additional 13 damage every 1 sec for 10 sec." } })
+        item(state, 647, "Destiny", "INVTYPE_2HWEAPON", { ITEM_MOD_STRENGTH_SHORT = 10 }, { lines = { "Chance on hit: Increases Strength by 200 for 12 sec." } })
+    end)
+    ns.ProcData = PROC_RATES
+    local axe = ns.Items.Read(Mock.link(811))
+    equal(#axe.procs, 1)
+    local proc = axe.procs[1]
+    equal(proc.name, "Axe of the Deep Woods")
+    equal(proc.kind, "ppm")
+    near(proc.rate, 1.9)
+    near(proc.flat, 126, "the middle of 105 to 147")
+    equal(proc.over, 0)
+    equal(proc.school, "nature")
+    equal(proc.weapon, true, "a weapon's goes off on its own hits")
+    equal(proc.sure, 1)
+    equal(#axe.uncounted, 0, "the line is counted: no 'an effect not counted'")
+    local bare = ns.Items.Read(Mock.link(812))
+    equal(bare.procs, nil, "no rate for the item: never a guess")
+    equal(#bare.uncounted, 1, "... and the line stays 'not counted'")
+    local heart = ns.Items.Read(Mock.link(22321))
+    near(heart.procs[1].flat, 140)
+    equal(heart.procs[1].school, "fire")
+    equal(heart.procs[1].weapon, nil, "a trinket's goes off on any hit of yours")
+    near(heart.procs[1].rate, 1.95)
+    equal(#heart.uncounted, 0)
+    local justice = ns.Items.Read(Mock.link(11815))
+    equal(justice.procs[1].kind, "chance")
+    equal(justice.procs[1].attacks, 1)
+    near(justice.procs[1].rate, 1)
+    near(justice.procs[1].icd, 2)
+    equal(justice.procs[1].flat, nil, "an extra attack is no amount of its own")
+    local razor = ns.Items.Read(Mock.link(809)).procs[1]
+    near(razor.over, 155)
+    equal(razor.flat, 0)
+    equal(razor.school, "physical", "a bleed: its words name no school")
+    equal(ns.Items.Read(Mock.link(871)).procs[1].attacks, 1)
+    local fist = ns.Items.Read(Mock.link(10804)).procs[1]
+    near(fist.flat, 56, "life stolen is damage dealt")
+    equal(fist.school, "shadow")
+    local dirk = ns.Items.Read(Mock.link(10750))
+    equal(dirk.procs, nil, "words nothing here reads: not counted, and said so")
+    equal(#dirk.uncounted, 1)
+    local lobo = ns.Items.Read(Mock.link(19324)).procs[1]
+    near(lobo.flat, 250, "the damage is read though the rest of the line is not a stat")
+    equal(lobo.school, "physical")
+    local slicer = ns.Items.Read(Mock.link(13285)).procs[1]
+    near(slicer.flat, 100, "50 to 150 at once ...")
+    near(slicer.over, 130, "... and 13 a second for 10 sec: the pace is the second amount's alone")
+    -- a stat for a while: its share of the fight, at the rate a minute
+    local destiny = ns.Items.Read(Mock.link(647))
+    equal(destiny.procs, nil)
+    near(destiny.flat.str, 10 + 200 * (1 - math.exp(-12 * 1 / 60)), "200 Strength for 12 sec, once a minute: up 18% of the time")
+    equal(destiny.procEstimate, true)
+    equal(#destiny.uncounted, 0)
+end)
+
+scenario("a chance on hit in the number: so many a minute by the hits that land, each for what its words say", function()
+    local ns = start()
+    local lands = 0.935 / 3 -- the main hand's swings that land, a second
+    local blast = 126 * 1.05 * 0.83
+    local function run(procs, more, abilities)
+        local state = modelState(more)
+        state.itemProcs = procs
+        return ns.Model.Dps("melee", state, abilities or {})
+    end
+    local plain = run(nil)
+    local axe = { name = "Axe", kind = "ppm", rate = 2, flat = 126, over = 0, school = "nature", weapon = true, hand = "main" }
+    local result = run({ axe })
+    local part = partOf(result, "Axe")
+    near(part.uses, lands * 2 * 3 / 60, "twice a minute at one hit a swing-time: the swings that land")
+    near(part.each, blast, "a spell without spell power: crit, the boss's miss, no armor")
+    near(result.total, plain.total + part.uses * blast)
+    -- strikes and Windfury's attacks are hits too
+    local struck = run({ axe }, nil, { STORMSTRIKE })
+    near(partOf(struck, "Axe").uses, (lands + 0.1 * 0.935) * 2 * 3 / 60, "a Stormstrike every 10 sec that lands")
+    local windy = run({ axe }, { procs = { windfury = { chance = 20, attacks = 2, ap = 333 }, totemFury = { chance = 20, attacks = 1, ap = 315 } } })
+    near(partOf(windy, "Axe").uses, lands * (1 + 0.2 * 2 * 0.935 + 0.2 * 1 * 0.935) * 2 * 3 / 60, "the weapon's two and the totem's one, where they land")
+    -- by the hand it is in; a trinket's by both
+    local dual = { off = { dps = 30, speed = 2, extra = 0, mod = 1 }, hit = 28 }
+    local offLands = 0.935 / 2
+    near(partOf(run({ { name = "Axe", kind = "ppm", rate = 2, flat = 126, over = 0, school = "nature", weapon = true, hand = "off" } }, dual), "Axe").uses,
+        offLands * 2 * 2 / 60, "in the off hand: its own swings, by its own speed")
+    near(partOf(run({ axe }, dual), "Axe").uses, lands * 2 * 3 / 60, "in the main hand the off hand's swings give it nothing")
+    near(partOf(run({ { name = "Heart", kind = "ppm", rate = 2, flat = 126, over = 0, school = "nature" } }, dual), "Heart").uses,
+        lands * 2 * 3 / 60 + offLands * 2 * 2 / 60, "a trinket: every hit of either hand")
+    equal(partOf(run({ { name = "Axe", kind = "ppm", rate = 2, flat = 126, over = 0, school = "nature", weapon = true, hand = "off" } }), "Axe"), nil,
+        "no weapon in that hand: nothing")
+    -- a per cent a hit, and the seconds between two
+    local justice = { name = "Hand of Justice", kind = "chance", rate = 1, icd = 2, attacks = 1 }
+    part = partOf(run({ justice }), "Hand of Justice")
+    local often = lands * 0.01
+    near(part.uses, 1 / (2 + 1 / often), "one hit in a hundred, never two within two seconds")
+    near(part.each, 450 * 0.995 * 0.7, "one more swing of the main hand")
+    near(partOf(run({ { name = "Gloves", kind = "chance", rate = 50, icd = 10, flat = 100, over = 0, school = "holy" } }), "Gloves").uses,
+        1 / (10 + 1 / (lands * 0.5)), "half the hits, ten seconds apart: the wait counts")
+    near(partOf(run({ { name = "Gloves", kind = "chance", rate = 50, flat = 100, over = 0, school = "holy" } }), "Gloves").uses, lands * 0.5,
+        "no wait between two: half the hits")
+    near(partOf(run({ { name = "Fury", kind = "chance", rate = 3, attacks = 2 } }), "Fury").each, 2 * 450 * 0.995 * 0.7, "two attacks a time")
+    -- physical: the boss's armor, no crit; what lands over time is a bleed and passes armor
+    part = partOf(run({ { name = "Hacker", kind = "ppm", rate = 1, flat = 250, over = 0, school = "physical", weapon = true, hand = "main" } }), "Hacker")
+    near(part.each, 250 * 0.7)
+    part = partOf(run({ { name = "Razor", kind = "ppm", rate = 1, flat = 0, over = 155, school = "physical", weapon = true, hand = "main" } }), "Razor")
+    near(part.each, 155)
+    -- other roles: a chance on a melee hit is no part of them
+    local state = modelState()
+    state.itemProcs = { axe }
+    equal(partOf(ns.Model.Dps("caster", state, { EARTH_SHOCK }), "Axe"), nil)
+    -- what a piece's are worth: the number with them, less the number without
+    near(ns.Model.ProcsWorth("melee", modelState(), {}, { axe }), lands * 2 * 3 / 60 * blast)
+    near(ns.Model.ProcsWorth("melee", modelState(), {}, {}), 0)
+    near(ns.Model.ProcsWorth("melee", modelState(), {}, nil), 0)
+    near(ns.Model.ProcsWorth("caster", modelState(), { EARTH_SHOCK }, { axe }), 0)
+end)
+
+scenario("the window counts the chance on hit of what you wear, weighs a piece by its own, and '/ll model' names each", function()
+    local ns = start(nil, function(state)
+        enhancement(state)
+        item(state, 22321, "Heart of Wyrmthalak", "INVTYPE_TRINKET", {}, { lines = { HEART_PROC } })
+        item(state, 11815, "Hand of Justice", "INVTYPE_TRINKET", {}, { lines = { JUSTICE_PROC } })
+        item(state, 3001, "Plain Charm", "INVTYPE_TRINKET", { ITEM_MOD_ATTACK_POWER_SHORT = 2 })
+        item(state, 811, "Axe of the Deep Woods", "INVTYPE_2HWEAPON", { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 50 }, { lines = { MAUL_LINES[1], AXE_PROC } })
+        Mock.wear(13, 22321)
+        Mock.wear(14, 3001)
+        Mock.carry(0, 1, 11815)
+        Mock.carry(0, 2, 811)
+    end)
+    ns.ProcData = PROC_RATES
+    ns.Pool.Forget()
+    open()
+    local view = ns.Window.view
+    local heart = partOf(view.model, "Heart of Wyrmthalak")
+    check(heart and heart.amount > 0, "what the worn trinket lands by chance is in the number as you stand")
+    near(heart.each, 140 * 1.05 * 0.83 * R)
+    check(scoreIn(ns, 22321) > 0, "a piece with nothing but its chance on hit is worth something")
+    near(scoreIn(ns, 22321), heart.amount, "... what it adds to the number")
+    check(scoreIn(ns, 11815) > scoreIn(ns, 3001), "an extra attack now and then beats 2 attack power")
+    -- the set: the Hand takes the plain charm's place, the Axe the Maul's - and the number says so
+    equal(rowOf(ns, "Trinket 2").pick.piece.name, "Hand of Justice")
+    equal(rowOf(ns, "Main hand").pick.piece.name, "Axe of the Deep Woods", "the same weapon with a chance on hit")
+    check(partOf(view.model, "Hand of Justice").amount > 0, "the pick's is in the set's number")
+    local standing = {}
+    for _, part in ipairs(view.model.nowParts) do standing[part.name] = part.amount end
+    equal(standing["Hand of Justice"], nil, "not worn: not in the number as you stand")
+    check(standing["Heart of Wyrmthalak"] > 0, "the worn one's is")
+    local now, set = view.model.now, view.model.set
+    check(set > now, "the set's number has the picks' chances on hit")
+    local rows = rowOf(ns, "Trinket 2").pickScore - rowOf(ns, "Trinket 2").currentScore
+        + rowOf(ns, "Main hand").pickScore - rowOf(ns, "Main hand").currentScore
+    check(math.abs(set - now - rows) < 0.01, "the rows' gains are the number's (each weighed apart: a hair of difference)")
+    check(rows > 3, "and no small ones")
+    Mock.slash("model")
+    check(printed("Heart of Wyrmthalak  (every "), "named with its pace")
+    check(printed("a chance on hit: Heart of Wyrmthalak 1.95 a minute"), "and its rate, with where the rate is from")
+    Mock.slash("diag")
+    local report = _G.LoadoutLabForeverDB.report
+    equal(report.model.itemProcs[1].name, "Heart of Wyrmthalak")
+    near(report.model.itemProcs[1].rate, 1.95)
+    -- another role: no part of it
+    ns.Loadout.SetRole("healer")
+    Mock.frame()
+    near(scoreIn(ns, 22321), 0, "a healer gains nothing from a chance on a melee hit")
+end)
+
+scenario("a chance that is not on your hit is not read though the item has a rate; a weapon's takes the hand it is in", function()
+    local ns = start(nil, function(state)
+        item(state, 942, "Freezing Band", "INVTYPE_FINGER", {},
+            { lines = { "Equip: When struck in combat has a 1% chance of inflicting 50 Frost damage to the attacker and freezing them for 5 sec." } })
+    end)
+    ns.ProcData = { [942] = { 2, 1, 0, 2 } }
+    local band = ns.Items.Read(Mock.link(942))
+    equal(band.procs, nil, "it answers a hit you take")
+    equal(#band.uncounted, 1)
+    local axe = { name = "Axe", kind = "ppm", rate = 2, flat = 126, over = 0, school = "nature", weapon = true }
+    local charm = { name = "Charm", kind = "ppm", rate = 1, flat = 50, over = 0, school = "fire" }
+    local made = ns.Loadout.ProcsIn({ axe, charm }, "off")
+    equal(made[1].hand, "off")
+    equal(made[2].hand, nil, "a trinket's: every hit")
+    equal(axe.hand, nil, "the piece's own entry is left as it was")
+    equal(ns.Loadout.ProcsIn({ axe }, "main")[1].hand, "main")
+    equal(ns.Loadout.ProcsIn({ axe }, nil)[1].hand, "main", "a hand not told: the main hand")
+    equal(#ns.Loadout.ProcsIn(nil, "main"), 0)
+    local into = { charm }
+    ns.Loadout.ProcsIn({ axe }, "main", into)
+    equal(#into, 2, "added to a list in the making")
+    -- '/ll model' words a per cent a hit and the seconds between two
+    local lines = ns.Window.ProcLines({ state = { itemProcs = {
+        { name = "Hand of Justice", kind = "chance", rate = 1, icd = 2, sure = 1, attacks = 1 },
+        { name = "Flurry Axe", kind = "ppm", rate = 1.75, icd = 0, sure = 3, attacks = 1 },
+    } } })
+    equal(lines[1], "a chance on hit: Hand of Justice 1% of the hits, 2 sec apart at least (WoWSims Forever's rate, measured).")
+    equal(lines[2], "a chance on hit: Flurry Axe 1.75 a minute (WoWSims Forever's rate, observed).")
+    equal(#ns.Window.ProcLines({}), 0)
+end)
+
+-- the user, 2026-12-26: "i'm not seeing rapidity as an option for my healing set" - not reproduced (the
+-- model weighs 1% haste above +8 spell power for a healer), so the saved file says what every enchant was
+-- weighed at, the ones a ladder leaves out too
+scenario("the saved report says what every enchant of a slot was weighed at - the ones left out as adding nothing too", function()
+    local ns = start(nil, enchantWorld)
+    enchantData(ns)
+    open()
+    local view = ns.Window.view
+    local wrist = ns.Enchants.Ladder(view, 9, true)
+    equal(#wrist.left, 1, "what adds nothing is kept beside the rows")
+    equal(wrist.left[1].name, "Enchant Bracer - Superior Spirit")
+    equal(wrist.left[1].words, "+9 Spirit")
+    near(wrist.left[1].worth, 0)
+    equal(#ns.Enchants.Ladder(view, 10, true).left, 0, "nothing left out on the gloves")
+    local report = ns.Enchants.Report(view)
+    local of = report.weighed.Wrist
+    equal(of.piece, "Old Bracers")
+    equal(#of.rows, 2, "both that fit, the best first")
+    equal(of.rows[1].name, "Enchant Bracer - Superior Strength")
+    equal(of.rows[1].words, "+9 Strength")
+    near(of.rows[1].worth, 18)
+    equal(of.rows[1].left, nil)
+    equal(of.rows[2].name, "Enchant Bracer - Superior Spirit")
+    near(of.rows[2].worth, 0)
+    equal(of.rows[2].left, true, "left out of the ladder: it adds nothing")
+    local hands = report.weighed.Hands
+    equal(#hands.rows, 6, "the closed raid's and the other faction's are not weighed; the one with no number is not either")
+    near(hands.now, 14, "what is on: +7 Strength")
+    equal(report.weighed.Cloak, nil, "nothing weighed fits the cloak")
+    equal(report.weighed.Neck, nil, "nor an empty slot")
+    -- it reaches the saved file
+    Mock.slash("diag")
+    local saved = ns.cdb.report or ns.db.report
+    check(type(saved.enchants.weighed) == "table" and saved.enchants.weighed.Wrist.rows[2].left == true, "in the saved report")
+end)
+
+scenario("a healer's helm: the arcanum of 1% haste stands in the ladder, above +8 spell power, Intellect and mana", function()
+    local ns = start(nil, function(state)
+        waveWorld(state, 9, { manaMax = 4585, healing = 623, spellCrit = 22, regenCasting = 12 })
+        item(state, 1005, "Plain Helm", "INVTYPE_HEAD", {})
+        Mock.wear(1, 1005)
+    end)
+    waveData(ns)
+    ns.EnchantData = { rows = {
+        enchantRow(0, "headlegs", "Lesser Arcanum of Voracity", "+8 Intellect"),
+        enchantRow(0, "headlegs", "Lesser Arcanum of Rumination", "+150 Mana"),
+        enchantRow(0, "headlegs", "Arcanum of Focus", "+8 Spell Power"),
+        enchantRow(0, "headlegs", "Arcanum of Rapidity", "+1% Haste"),
+        enchantRow(0, "headlegs", "Arcanum of Protection", "+1% Dodge"),
+    } }
+    ns.Loadout.SetRole("healer")
+    open()
+    local ladder = ns.Enchants.Ladder(ns.Window.view, 1, true)
+    equal(ladder.rows[1].name, "Arcanum of Rapidity", "casting 1% faster is worth the most")
+    equal(ladder.better, 4)
+    equal(#ladder.left, 1)
+    equal(ladder.left[1].name, "Arcanum of Protection", "dodge adds nothing to healing")
+end)
+
+------------------------------------------------------------------------
+-- What the logs of top kills show (2026-12-27: the user's ask to trawl Forever's public logs and "really
+-- tailor our rotations, consumes, buffs, etc. to what is actually being used"). Judgement of Wisdom is on
+-- the boss in 96% of 472 top kills and Hunter's Mark in 90%: neither was a tick.
+------------------------------------------------------------------------
+scenario("mana a hit gives back: with Judgement of Wisdom on the boss the swings pay for casts the bar would not", function()
+    local ns = start()
+    local M = ns.Model
+    local lands, back = 0.935 / 3, 29.5 -- the swings that land, a second; half the hits give 59 mana
+    local function run(more, abilities, role)
+        return M.Dps(role or "melee", modelState(more), abilities)
+    end
+    -- no mana at all: the shock is cast in the flat-out half alone
+    near(partOf(run(nil, { EARTH_SHOCK }), "Earth Shock").uses, 0.5 / 6)
+    -- judged, the swings that land bring mana in - and a shock that lands pays for some of itself
+    local paid = 100 - 0.83 * back
+    near(partOf(run({ hitMana = back }, { EARTH_SHOCK }), "Earth Shock").uses, 0.5 * (lands * back / paid) + 0.5 / 6,
+        "what the swings bring, over what a shock costs once its own hit has paid")
+    -- a strike that costs nothing leaves what it brings in the bar
+    near(partOf(run({ hitMana = back }, { STORMSTRIKE, EARTH_SHOCK }), "Earth Shock").uses,
+        0.5 * ((lands + 0.1 * 0.935) * back / paid) + 0.5 / 6, "a Stormstrike every 10 sec, where it lands")
+    -- both hands swing
+    local dual = { hitMana = back, off = { dps = 30, speed = 2, extra = 0, mod = 1 }, hit = 28 }
+    local dear = { name = "Earth Shock", kind = "damage", school = "nature", flat = 500, over = 0, cast = 0, cooldown = 6, cost = 400, power = "mana" }
+    near(partOf(run(dual, { dear }), "Earth Shock").uses, 0.5 * ((lands + 0.935 / 2) * back / (400 - 0.83 * back)) + 0.5 / 6,
+        "the off hand's swings that land bring it too")
+    -- never more often than its cooldown, however much comes in
+    near(partOf(run({ hitMana = 400 }, { EARTH_SHOCK }), "Earth Shock").uses, 1 / 6)
+    -- flat out, mana is no object either way
+    near(run({ hitMana = back, manaFree = true }, { EARTH_SHOCK }).total, run({ manaFree = true }, { EARTH_SHOCK }).total)
+    -- what lands: a spell by the boss's miss, a strike by miss and dodge, a shot by its miss; a totem's hits
+    -- are not yours, and a heal lands on no enemy
+    local state = modelState()
+    local tables = M.Tables(state)
+    near(M.Lands(state, EARTH_SHOCK, tables), 0.83)
+    near(M.Lands(state, STORMSTRIKE, tables), 0.935)
+    near(M.Lands(state, { kind = "damage", school = "physical", ranged = true, weapon = 1 }, tables), 0.91)
+    equal(M.Lands(state, { name = "Magma Totem", kind = "damage", school = "fire", over = 400, duration = 20, totem = true }, tables), 0)
+    equal(M.Lands(state, { kind = "heal", school = "nature", flat = 500, cast = 1.5 }, tables), 0)
+    -- a healer's heals bring nothing
+    local heal = { name = "Healing Wave", kind = "heal", school = "nature", flat = 500, over = 0, cast = 2.5, cooldown = 0, cost = 200, power = "mana" }
+    near(run({ hitMana = back, manaMax = 3000 }, { heal }, "healer").total, run({ manaMax = 3000 }, { heal }, "healer").total)
+    -- a hunter's shots are hits: one every 2 sec, none missed with 9% hit
+    local bow = { rap = 1400, rangedHit = 9, ranged = { dps = 50, speed = 2, extra = 0, mod = 1 } }
+    local shot = { name = "Arcane Shot", kind = "damage", school = "arcane", flat = 100, over = 0, cast = 0, cooldown = 6, cost = 300, power = "mana" }
+    near(partOf(run(bow, { shot }, "ranged"), "Arcane Shot").uses, 0.5 / 6)
+    bow.hitMana = back
+    near(partOf(run(bow, { shot }, "ranged"), "Arcane Shot").uses, 0.5 * (0.5 * back / (300 - 0.83 * back)) + 0.5 / 6)
+end)
+
+scenario("Judgement of Wisdom and Hunter's Mark are ticks on the enemy: mana back from half your hits, ranged attack power", function()
+    local ns, state = reporter()
+    local L, W, B = ns.Loadout, ns.Window, ns.WorldBuffs
+    _G.C_Spell.RequestLoadSpellData = function() end
+    -- their words
+    local wisdom = B.ParseEnemy("Judges the enemy for 10 sec. Attacks and spells used against the judged enemy have a chance of restoring 59 mana to the attacker.")
+    equal(wisdom.mana, 59)
+    equal(wisdom.armor, 0)
+    local mark = B.ParseEnemy("Places the Hunter's Mark on the target, increasing the ranged attack power of all attackers against that target by 110.  In addition, the target of this ability can always be seen by the hunter whether it stealths or turns invisible.  Lasts 2 min.")
+    equal(mark.rap, 110)
+    equal(mark.mana, nil)
+    equal(B.ParseEnemy("Restores 59 mana to the caster."), nil, "the caster's own")
+    -- ticked
+    local base = W.view.model
+    equal(base.state.hitMana, nil)
+    local rap = base.state.rap
+    B.Set("jow", true)
+    Mock.frame()
+    local with = W.view.model
+    equal(with.buffs.enemy.rows[1].key, "jow")
+    equal(with.buffs.enemy.rows[1].from, "classic")
+    near(with.state.hitMana, 59 * B.HIT_MANA_CHANCE)
+    equal(B.HIT_MANA_CHANCE, 0.5)
+    equal(table.concat(W.BuffLines(with.buffs), " "),
+        "On the enemy: Judgement of Wisdom (59 mana back from half of your hits). By Classic's numbers - the game has not given its own words yet: Wisdom judgement.")
+    B.Set("hmark", true)
+    Mock.frame()
+    with = W.view.model
+    near(with.state.rap, rap + 110)
+    near(with.state.hitMana, 29.5)
+    check(string.find(table.concat(W.BuffLines(with.buffs), " "), "Hunter's Mark (+110 ranged attack power)", 1, true), table.concat(W.BuffLines(with.buffs), " "))
+    -- the game's own words stand over Classic's
+    buffTexts({ [20355] = "Attacks and spells used against the judged enemy have a chance of restoring 74 mana to the attacker." })
+    Mock.fire("SPELL_DATA_LOAD_RESULT", 20355, true)
+    Mock.frame()
+    near(W.view.model.state.hitMana, 37)
+    B.Clear()
+    Mock.frame()
+    equal(W.view.model.state.hitMana, nil)
+    near(W.view.model.state.rap, rap)
+end)
+
+scenario("a rune is mana to spend beside the potions: read, counted on its own cooldown, and switched off like them", function()
+    local read
+    do
+        local ns = start()
+        read = ns.Consumes.Parse("Demonic Rune", { "Use: Restores 900 to 1500 mana at the cost of 600 to 1000 life. (2 Min Cooldown)" }, 1)
+        equal(read.kind, "rune")
+        equal(read.mana, 1200)
+        equal(read.health, 800)
+        equal(read.cooldown, 120)
+        equal(ns.Consumes.Parse("Odd Rune", { "Use: Restores 500 mana at the cost of 300 life." }, 1).cooldown, 120, "no cooldown said: two minutes")
+    end
+    local function run(mana)
+        local ns = start(nil, function(state)
+            enhancement(state, { manaMax = mana or 1800 })
+            state.spells[2].cost = 300
+            potion(state, 13444, "Major Mana Potion", "Use: Restores 1350 to 2250 mana. (2 Min Cooldown)")
+            potion(state, 12662, "Demonic Rune", "Use: Restores 900 to 1500 mana at the cost of 600 to 1000 life. (2 Min Cooldown)")
+            potion(state, 20520, "Dark Rune", "Use: Restores 900 to 1500 mana at the cost of 600 to 1000 life. (2 Min Cooldown)")
+        end)
+        consumables(ns, { { 13444, sub = 1, need = 49 }, { 12662, sub = 1, kind = "o" }, { 20520, sub = 1, kind = "o" } })
+        open()
+        return ns.Window.view, ns
+    end
+    local view, ns = run()
+    equal(view.model.potion.name, "Major Mana Potion", "the potion is the potion still")
+    local rune = view.model.rune
+    equal(rune.name, "Demonic Rune", "of two alike, the first of the list")
+    equal(rune.uses, 2)
+    equal(rune.mana, 1200)
+    near(view.model.state.potionMana, (2 * 1800 + 2 * 1200) / 180, "two potions and two runes over three minutes")
+    Mock.slash("model")
+    check(printed("Mana runes: Demonic Rune, 2 a fight (1200 mana each, for 800 health)"), "the model says what it counts")
+    local with = view.model.now
+    Mock.slash("ability mana rune off")
+    check(printed("Mana Rune: left out of the model."), "said so")
+    Mock.frame()
+    equal(ns.Window.view.model.rune, nil)
+    near(ns.Window.view.model.state.potionMana, 20, "the potions alone")
+    check(with > ns.Window.view.model.now, "more shocks with the runes")
+    Mock.slash("ability mana rune on")
+    Mock.frame()
+    near(ns.Window.view.model.now, with)
+    -- no mana, no rune
+    equal(run(0).model.rune, nil)
+end)
+
+------------------------------------------------------------------------
+-- Stealth, combo points and finishing moves (the user, 2026-12-27: "does it account for stuff like starters
+-- out of stealth for rogues and druids and can that be in the rotation" / "and premeditation and stuff")
+------------------------------------------------------------------------
+local EVISCERATE_TEXT = "Finishing move that causes damage per combo point, increased by Attack Power:\n   1 point  : 249-369 damage\n   2 points: 438-558 damage\n   3 points: 627-747 damage\n   4 points: 816-936 damage\n   5 points: 1005-1125 damage"
+local RUPTURE_TEXT = "Finishing move that causes damage over time, increased by your Attack Power.  Lasts longer per combo point:\n   1 point  : 186 damage over 8 secs\n   2 points: 261 damage over 10 secs\n   3 points: 346 damage over 12 secs\n   4 points: 443 damage over 14 secs\n   5 points: 551 damage over 16 secs"
+local SLICE_TEXT = "Finishing move that increases melee attack speed by 30%.  Lasts longer per combo point:\n   1 point  : 9 seconds\n   2 points: 12 seconds\n   3 points: 15 seconds\n   4 points: 18 seconds\n   5 points: 21 seconds"
+local EXPOSE_TEXT = "Finishing move that exposes the target for 30 sec, reducing Armor per combo point:\n   1 point  : 340 armor\n   2 points: 680 armor\n   3 points: 1020 armor\n   4 points: 1360 armor\n   5 points: 1700 armor"
+local BITE_TEXT = "Finishing move that causes damage per combo point and converts each extra point of energy into 3.3 additional damage.  Damage is increased by your Attack Power.\n   1 point  : 245-321 damage\n   2 points: 426-502 damage\n   3 points: 607-683 damage\n   4 points: 788-864 damage\n   5 points: 969-1045 damage"
+local RIP_TEXT = "Finishing move that causes damage over time.  Damage increases per combo point and by your Attack Power:\n   1 point  : 305 damage over 12 sec.\n   2 points: 497 damage over 12 sec.\n   3 points: 688 damage over 12 sec.\n   4 points: 880 damage over 12 sec.\n   5 points: 1,071 damage over 12 sec."
+local AMBUSH_TEXT = "Ambush the target, causing 250% weapon damage plus 290 to the target.  Must be stealthed and behind the target.  Requires a dagger in the main hand.  Awards 1 combo point."
+local GARROTE_TEXT = "Garrote the enemy, causing 612 damage over 18 sec, increased by your Attack Power.  Must be stealthed and behind the target.  Awards 1 combo point."
+local CHEAP_TEXT = "Stuns the target for 4 sec.  Must be stealthed.  Awards 2 combo points."
+local PREMEDITATION_TEXT = "Adds 2 Combo Points to your target. You must add to or use those combo points within 20 sec or the combo points are lost."
+local SINISTER_TEXT = "An instant strike that causes 68 damage in addition to your normal weapon damage.  Awards 1 combo point."
+local BACKSTAB_TEXT = "Backstab the target, causing 150% weapon damage plus 225 to the target.  Must be behind the target.  Requires a dagger in the main hand.  Awards 1 combo point."
+local RELENTLESS = "Your finishing moves have a 20% chance per Combo Point to restore 25 Energy."
+local RUTHLESS = "Gives your finishing moves a 60% chance to add a Combo Point to your target."
+local SEAL_FATE = "Your critical strikes from abilities that add Combo Points have a 100% chance to add an additional Combo Point."
+local INITIATIVE = "Gives you a 75% chance to add an additional combo point to your target when using your Ambush, Garrote, or Cheap Shot ability."
+
+scenario("a finishing move's words are read at five points; combo points awarded, and what must be opened with from stealth", function()
+    local ns = start()
+    local S = ns.Spells
+    local evis = S.Finisher(EVISCERATE_TEXT)
+    equal(evis.flat, 1065, "the five-point line: 1005 to 1125")
+    equal(evis.over, 0)
+    equal(evis.haste, nil)
+    local rupture = S.Finisher(RUPTURE_TEXT)
+    equal(rupture.flat, 0)
+    equal(rupture.over, 551)
+    equal(rupture.duration, 16)
+    local rip = S.Finisher(RIP_TEXT)
+    equal(rip.over, 1071, "a comma in the amount")
+    equal(rip.duration, 12)
+    equal(S.Finisher(BITE_TEXT).flat, 1007)
+    local slice = S.Finisher(SLICE_TEXT)
+    equal(slice.haste, 30)
+    equal(slice.lasts, 21)
+    equal(slice.flat, 0)
+    local expose = S.Finisher(EXPOSE_TEXT)
+    check(expose ~= nil, "a finishing move all the same")
+    equal(expose.flat + expose.over, 0, "armor off the target is no damage of yours")
+    equal(expose.haste, nil)
+    equal(S.Finisher(SINISTER_TEXT), nil)
+    equal(S.Finisher("Finishing move that stuns the target."), nil, "no five-point line: nothing read")
+    equal(S.Finisher(nil), nil)
+    -- points
+    equal(S.Points(SINISTER_TEXT), 1)
+    equal(S.Points(CHEAP_TEXT), 2)
+    equal(S.Points(PREMEDITATION_TEXT), 2)
+    equal(S.Points(EVISCERATE_TEXT), nil, "a finishing move awards none")
+    equal(S.Points("Blasts the target for 500 Shadow damage."), nil)
+    -- from stealth
+    equal(S.Opener(AMBUSH_TEXT), true)
+    equal(S.Opener("Ravage the target, causing 435% damage plus 98 to the target.  Must be prowling and behind the target.  Awards 1 combo point."), true)
+    equal(S.Opener(BACKSTAB_TEXT), false, "behind the target is not stealth")
+    equal(S.Opener(nil), false)
+    -- the talents that feed the points
+    local combo = S.Combo({ RELENTLESS, RUTHLESS, SEAL_FATE, INITIATIVE, "Increases your Stamina by 10%." })
+    equal(combo.relentless.chance, 20)
+    equal(combo.relentless.energy, 25)
+    equal(combo.ruthless, 60)
+    equal(combo.sealFate, 100)
+    equal(combo.initiative.chance, 75)
+    equal(combo.initiative.names["ambush"], true)
+    equal(combo.initiative.names["cheap shot"], true)
+    equal(combo.initiative.names["sinister strike"], nil)
+    equal(S.Combo({ "Increases your Stamina by 10%." }), nil)
+    equal(S.Combo({ "Gives you a 100% chance to gain an additional 5 Rage anytime you get a critical strike while in Bear and Dire Bear Form and your critical strikes from Cat Form abilities that add combo points have a 50% chance to add an additional combo point." }).sealFate,
+        50, "a cat's talent of the same rule")
+    equal(S.Procs({}, { SEAL_FATE }).combo.sealFate, 100, "with the effects that are no abilities")
+    -- a cat's strike is "200% damage plus 80": its claws are its weapon
+    local shred = S.Parse("Shred the target, causing 200% damage plus 80 to the target.  Must be behind the target.  Awards 1 combo point.")
+    equal(shred.weapon, 2)
+    equal(shred.weaponPlus, 80)
+    local claw = S.Parse("Claw the enemy for 140% normal damage plus 115. Awards 1 combo point.")
+    equal(claw.weapon, 1.4)
+    equal(claw.weaponPlus, 115)
+    equal(S.Parse("Increases damage by 20% for 15 sec."), nil, "a per cent more damage is no strike")
+end)
+
+scenario("the abilities of a rogue and of a cat: finishers at five points with attack power's share, openers once, points on each", function()
+    local ns = start()
+    local S = ns.Spells
+    local function book(list)
+        local out = {}
+        for index, row in ipairs(list) do
+            local entry = { id = 2000 + index, name = row[1], text = row[2], parsed = S.Parse(row[2]), cost = row[3], power = "energy", cooldown = row[4] or 0 }
+            out[index] = entry
+        end
+        return out
+    end
+    local function read(role, spells)
+        local used, skipped = S.For(role, spells, {})
+        local by, why = {}, {}
+        for _, ability in ipairs(used) do
+            by[ability.name] = ability
+        end
+        for _, skip in ipairs(skipped) do
+            why[skip.name] = skip.why
+        end
+        return by, why
+    end
+    local rogue = book({
+        { "Sinister Strike", SINISTER_TEXT, 45 }, { "Eviscerate", EVISCERATE_TEXT, 35 }, { "Rupture", RUPTURE_TEXT, 25 },
+        { "Slice and Dice", SLICE_TEXT, 25 }, { "Expose Armor", EXPOSE_TEXT, 25 }, { "Ambush", AMBUSH_TEXT, 60 },
+        { "Garrote", GARROTE_TEXT, 50 }, { "Cheap Shot", CHEAP_TEXT, 60 }, { "Premeditation", PREMEDITATION_TEXT, nil, 120 },
+    })
+    rogue[9].power = nil
+    local by, why = read("melee", rogue)
+    equal(by["Sinister Strike"].points, 1)
+    equal(by["Sinister Strike"].finisher, nil)
+    equal(by["Sinister Strike"].opener, nil)
+    local evis = by["Eviscerate"]
+    equal(evis.finisher, true)
+    equal(evis.flat, 1065)
+    equal(evis.weapon, nil)
+    equal(evis.school, "physical")
+    near(evis.apShare, 5 * 0.029 * 1.113, "WoWSims Forever's measured share: 0.029 x 1.113 a point")
+    equal(evis.points, nil)
+    local rupture = by["Rupture"]
+    equal(rupture.finisher, true)
+    equal(rupture.over, 551)
+    equal(rupture.duration, 16)
+    equal(rupture.flat, 0)
+    near(rupture.apOver, 8 * 0.03 * 1.175, "eight ticks at five points, each 0.03 x 1.175 of attack power")
+    local slice = by["Slice and Dice"]
+    equal(slice.finisher, true)
+    equal(slice.haste, 30)
+    equal(slice.lasts, 21)
+    equal(slice.flat, 0)
+    equal(by["Expose Armor"], nil)
+    equal(why["Expose Armor"], "a finishing move that does no damage")
+    local ambush = by["Ambush"]
+    equal(ambush.opener, true)
+    equal(ambush.points, 1)
+    equal(ambush.behind, true)
+    equal(ambush.weapon, 2.5)
+    equal(by["Garrote"].opener, true)
+    equal(by["Garrote"].over, 612)
+    equal(by["Garrote"].duration, 18)
+    near(by["Garrote"].apOver, 6 * 0.0291 * 1.185, "a bleed's share of attack power: six ticks")
+    equal(by["Cheap Shot"], nil, "an opener that does no damage is not read")
+    local premeditation = by["Premeditation"]
+    equal(premeditation.opener, true)
+    equal(premeditation.withOpener, true, "it does not break stealth: it goes with the opener")
+    equal(premeditation.points, 2)
+    equal(premeditation.flat, 0)
+    -- a cat's
+    local cat = book({
+        { "Shred", "Shred the target, causing 200% damage plus 80 to the target.  Must be behind the target.  Awards 1 combo point.", 60 },
+        { "Rake", "Rake the target for 76 damage and an additional 126 damage over 9 sec.  Awards 1 combo point.", 40 },
+        { "Ferocious Bite", BITE_TEXT, 35 }, { "Rip", RIP_TEXT, 30 },
+        { "Ravage", "Ravage the target, causing 435% damage plus 98 to the target.  Must be prowling and behind the target.  Awards 1 combo point.", 60 },
+        { "Pounce", "Pounce, stunning the target for 2 sec and causing 600 damage over 18 sec.  Must be prowling and behind the target.  Awards 1 combo point.", 50 },
+    })
+    by = read("melee", cat)
+    equal(by["Shred"].weapon, 2)
+    equal(by["Shred"].flat, 80)
+    equal(by["Shred"].points, 1)
+    equal(by["Shred"].behind, true)
+    equal(by["Rake"].flat, 76)
+    equal(by["Rake"].over, 126)
+    equal(by["Rake"].points, 1)
+    near(by["Rake"].apShare, 0.065, "measured: 0.065 of attack power on the hit ...")
+    near(by["Rake"].apOver, 3 * 0.065, "... and on each of its three ticks")
+    equal(by["Shred"].apShare, nil, "a strike off the claws has attack power in the swing")
+    near(by["Ferocious Bite"].apShare, 5 * 0.037, "measured: 0.037 of attack power a point")
+    equal(by["Ferocious Bite"].flat, 1007)
+    near(by["Rip"].apOver, 6 * 4 * 0.0114, "six ticks, 0.0114 a point up to four")
+    equal(by["Rip"].over, 1071)
+    equal(by["Ravage"].opener, true)
+    equal(by["Ravage"].weapon, 4.35)
+    equal(by["Pounce"].opener, true)
+    equal(by["Pounce"].over, 600)
+    near(by["Pounce"].apOver, 6 * 0.025)
+    -- a finishing move this file has no measured share for: its words alone, and marked so
+    local odd = read("melee", book({ { "Gut", "Finishing move that causes damage per combo point:\n   5 points: 400-600 damage", 35 } }))["Gut"]
+    equal(odd.flat, 500)
+    equal(odd.apShare, nil)
+    equal(odd.noShare, true)
+    -- a healer and a caster get none of this
+    equal(read("caster", rogue)["Eviscerate"], nil)
+end)
+
+local SINISTER = { name = "Sinister Strike", kind = "damage", school = "physical", weapon = 1, flat = 68, over = 0, cast = 0, cooldown = 0, cost = 45, power = "energy", points = 1 }
+local EVISCERATE = { name = "Eviscerate", kind = "damage", school = "physical", flat = 1065, over = 0, cast = 0, cooldown = 0, cost = 35, power = "energy",
+    finisher = true, apShare = 5 * 0.029 * 1.113 }
+local STRIKE_EACH = (450 + 68) * 1.135 * 0.7 -- a swing of 450 and 68, crit and the boss's dodge, its armor
+local EVISCERATE_EACH = (1065 + 5 * 0.029 * 1.113 * 1400) * 1.135 * 0.7
+local GIVES = 0.935 -- a point where the strike lands
+
+scenario("what lands over time off a physical ability is a bleed: past the armor, no crit - and attack power's share is in a finisher", function()
+    local ns = start()
+    local M = ns.Model
+    local state = modelState()
+    local tables = M.Tables(state)
+    local rake = { name = "Rake", kind = "damage", school = "physical", flat = 76, over = 126, duration = 9, cast = 0, cooldown = 0, cost = 40, power = "energy" }
+    near(M.Value(state, rake, tables), 76 * 1.135 * 0.7 + 126 * 0.935, "the hit by crit and armor; the bleed only where the hit lands")
+    local rip = { name = "Rip", kind = "damage", school = "physical", flat = 0, over = 1071, duration = 12, cost = 30, power = "energy", finisher = true, apOver = 0.2736 }
+    near(M.Value(state, rip, tables), (1071 + 0.2736 * 1400) * 0.935)
+    near(M.Value(state, EVISCERATE, tables), EVISCERATE_EACH)
+    near(tables.critYellow, 0.2, "the crits among a strike's uses")
+    near(M.Tables(modelState({ crit = 150 })).critYellow, 0.935, "never more crits than strikes that land")
+    -- Slice and Dice: so many per cent more of the swings for as long as it lasts
+    local slice = { name = "Slice and Dice", kind = "damage", school = "physical", flat = 0, over = 0, cost = 25, power = "energy", finisher = true, haste = 30, lasts = 21 }
+    tables.whiteDps = 100
+    near(M.Value(state, slice, tables), 0.3 * 100 * 21)
+    tables.whiteDps = nil
+    equal(M.Value(state, slice, tables), 0, "no swings told: nothing")
+end)
+
+scenario("a finisher takes five combo points: the strikes that make them go with it, and one worth less than they are is left", function()
+    local ns = start()
+    local M = ns.Model
+    local function run(abilities, more)
+        return M.Dps("melee", modelState(more), abilities)
+    end
+    -- alone, the builder is all the energy there is
+    near(partOf(run({ SINISTER }), "Sinister Strike").uses, 10 / 45)
+    -- with a finisher: five points are 5 / 0.935 strikes, and the energy pays for the whole
+    local each = 5 / GIVES
+    local result = run({ SINISTER, EVISCERATE })
+    local finishes = 10 / (35 + each * 45)
+    near(partOf(result, "Eviscerate").uses, finishes, "ten energy a second over a finisher and the strikes it takes")
+    near(partOf(result, "Sinister Strike").uses, finishes * each)
+    near(partOf(result, "Eviscerate").each, EVISCERATE_EACH)
+    near(partOf(result, "Sinister Strike").points, finishes * each * GIVES, "points made a second")
+    near(partOf(result, "Eviscerate").spends, finishes * 5, "points spent a second")
+    equal(partOf(result, "Sinister Strike").spends, nil)
+    -- the order given makes no difference
+    near(partOf(run({ EVISCERATE, SINISTER }), "Eviscerate").uses, finishes)
+    -- no builder: no points, no finisher
+    equal(partOf(run({ EVISCERATE }), "Eviscerate"), nil)
+    -- a finisher worth less for its energy than the strikes: never pressed
+    local weak = { name = "Weak Bite", kind = "damage", school = "physical", flat = 50, over = 0, cast = 0, cooldown = 0, cost = 35, power = "energy", finisher = true }
+    result = run({ SINISTER, weak })
+    equal(partOf(result, "Weak Bite"), nil)
+    near(partOf(result, "Sinister Strike").uses, 10 / 45)
+    -- a finisher that lasts is set again as it runs out, and what energy is left goes on striking
+    local cheap = { name = "Claw", kind = "damage", school = "physical", weapon = 1, flat = 68, over = 0, cast = 0, cooldown = 0, cost = 15, power = "energy", points = 1 }
+    local rip = { name = "Rip", kind = "damage", school = "physical", flat = 0, over = 1071, duration = 12, cast = 0, cooldown = 0, cost = 30, power = "energy",
+        finisher = true, apOver = 0.2736 }
+    result = run({ cheap, rip })
+    near(partOf(result, "Rip").uses, 1 / 12)
+    near(partOf(result, "Claw").uses, each / 12 + (10 - (30 + each * 15) / 12) / 15)
+    -- Slice and Dice is kept up where the swings it adds are worth its points
+    local slice = { name = "Slice and Dice", kind = "damage", school = "physical", flat = 0, over = 0, cast = 0, cooldown = 0, cost = 25, power = "energy",
+        finisher = true, haste = 30, lasts = 21 }
+    local jab = { name = "Jab", kind = "damage", school = "physical", weapon = 1, flat = 68, over = 0, cast = 0, cooldown = 0, cost = 30, power = "energy", points = 1 }
+    local plain = run({ jab })
+    result = run({ jab, slice })
+    local white = 450 * 0.995 * 0.7 / 3
+    near(partOf(result, "Slice and Dice").uses, 1 / 21)
+    near(partOf(result, "Slice and Dice").amount, 0.3 * white, "30% more of the swings")
+    near(partOf(result, "Jab").uses, each / 21 + (10 - (25 + each * 30) / 21) / 30)
+    check(result.total > plain.total, "worth it")
+    -- your own rotation still rules: a cap on the finisher, or the builder put first
+    result = run({ SINISTER, EVISCERATE }, { rotation = { order = {}, most = { ["eviscerate"] = 0.01 } } })
+    near(partOf(result, "Eviscerate").uses, 0.01)
+    near(partOf(result, "Sinister Strike").uses, 0.01 * each + (10 - 0.01 * (35 + each * 45)) / 45)
+    result = run({ SINISTER, EVISCERATE }, { rotation = { order = { ["sinister strike"] = 1 }, most = {} } })
+    near(partOf(result, "Sinister Strike").uses, 10 / 45, "the builder first: every point of energy")
+    equal(partOf(result, "Eviscerate"), nil)
+end)
+
+scenario("the talents feed the points: Seal Fate on a crit, Ruthlessness and Relentless Strikes on a finisher", function()
+    local ns = start()
+    local M = ns.Model
+    local function finishes(combo)
+        return partOf(M.Dps("melee", modelState({ procs = { combo = combo } }), { SINISTER, EVISCERATE }), "Eviscerate").uses
+    end
+    near(finishes({}), 10 / (35 + 45 * 5 / GIVES))
+    near(finishes({ sealFate = 100 }), 10 / (35 + 45 * 5 / (GIVES + 0.2)), "a point more on the fifth of the strikes that crit")
+    near(finishes({ sealFate = 50 }), 10 / (35 + 45 * 5 / (GIVES + 0.1)))
+    near(finishes({ ruthless = 60 }), 10 / (35 + 45 * 4.4 / GIVES), "a point back on 6 finishers in 10")
+    near(finishes({ relentless = { chance = 20, energy = 25 } }), 10 / (10 + 45 * 5 / GIVES), "25 energy back at five points")
+    near(finishes({ relentless = { chance = 10, energy = 25 } }), 10 / (35 - 12.5 + 45 * 5 / GIVES), "half the time at 10% a point")
+    -- what only lands over time does not crit: Seal Fate gives it nothing
+    local bleeder = { name = "Garrote", kind = "damage", school = "physical", flat = 0, over = 600, duration = 18, cast = 0, cooldown = 0, cost = 45, power = "energy", points = 1 }
+    local bled = partOf(M.Dps("melee", modelState({ procs = { combo = { sealFate = 100 } } }), { bleeder }), "Garrote")
+    near(bled.uses, 1 / 18, "set again as it runs out")
+    near(bled.points / bled.uses, GIVES)
+    local struck = partOf(M.Dps("melee", modelState({ procs = { combo = { sealFate = 100 } } }), { SINISTER }), "Sinister Strike")
+    near(struck.points / struck.uses, GIVES + 0.2)
+end)
+
+scenario("an opener from stealth is used once a fight: the best one, with Premeditation, and their points start the first finisher", function()
+    local ns = start()
+    local M = ns.Model
+    local ambush = { name = "Ambush", kind = "damage", school = "physical", weapon = 2.5, flat = 290, over = 0, cast = 0, cooldown = 0, cost = 60, power = "energy",
+        points = 1, opener = true }
+    local garrote = { name = "Garrote", kind = "damage", school = "physical", flat = 0, over = 612, duration = 18, cast = 0, cooldown = 0, cost = 50, power = "energy",
+        points = 1, opener = true }
+    local premeditation = { name = "Premeditation", kind = "damage", school = "physical", flat = 0, over = 0, cast = 0, cooldown = 120, cost = 0,
+        points = 2, opener = true, withOpener = true }
+    local function run(abilities, more)
+        return M.Dps("melee", modelState(more), abilities)
+    end
+    local ambushEach = (2.5 * 450 + 290) * 1.135 * 0.7
+    -- once in a fight of three minutes, off the bar you start with: the strikes lose no energy to it
+    local result = run({ SINISTER, ambush })
+    near(partOf(result, "Ambush").uses, 1 / 180)
+    near(partOf(result, "Ambush").amount, ambushEach / 180)
+    equal(partOf(result, "Ambush").opens, true)
+    near(partOf(result, "Sinister Strike").uses, 10 / 45)
+    -- a longer fight: once all the same
+    near(partOf(run({ SINISTER, ambush }, { target = M.Target({ offset = 3, fight = 360 }, 60) }), "Ambush").uses, 1 / 360)
+    -- of two, the one that does more; never both
+    result = run({ SINISTER, garrote, ambush })
+    near(partOf(result, "Ambush").uses, 1 / 180)
+    equal(partOf(result, "Garrote"), nil, "you leave stealth with the first")
+    near(partOf(run({ SINISTER, garrote }), "Garrote").amount, 612 * 0.935 / 180)
+    -- Premeditation goes with it, and the points of both are in the pool: the first finisher takes fewer strikes
+    local each = 5 / GIVES
+    result = run({ SINISTER, EVISCERATE, ambush, premeditation })
+    near(partOf(result, "Premeditation").uses, 1 / 180)
+    equal(partOf(result, "Premeditation").amount, 0)
+    near(partOf(result, "Premeditation").points, 2 / 180)
+    local pool = (GIVES + 2) / 180
+    local free = pool / 5
+    local funded = (10 - free * 35) / (35 + each * 45)
+    near(partOf(result, "Eviscerate").uses, free + funded, "the pool's points first, then the strikes'")
+    near(partOf(result, "Sinister Strike").uses, funded * each)
+    -- Initiative: a chance of one point more on the openers it names
+    result = run({ SINISTER, EVISCERATE, ambush }, { procs = { combo = { initiative = { chance = 75, names = { ambush = true } } } } })
+    near(partOf(result, "Ambush").points, 1.75 * GIVES / 180)
+    -- switched off like any other: capped to nothing
+    result = run({ SINISTER, ambush }, { rotation = { order = {}, most = { ["ambush"] = 1e-9 } } })
+    check(partOf(result, "Ambush") == nil or partOf(result, "Ambush").uses < 1e-6, "your cap holds for an opener too")
+end)
+
+scenario("a rogue in the window: opener, builder and finishers in the number, the rotation says 'once, to open', '/ll model' the points", function()
+    local function rogueWorld(state)
+        state.model = { ap = 800, crit = 20, haste = 0, spellPower = 0, healing = 0, spellCrit = 0, manaMax = 0, regenCasting = 0 }
+        state.trees = { "Assassination", "Combat", "Subtlety" }
+        state.specPoints = { [1] = { 31, 20, 0 } }
+        state.talents = { [1] = { RUTHLESS, SEAL_FATE, RELENTLESS }, [3] = { INITIATIVE } }
+        state.sheet.swing = { 80, 120, 1.8 }
+        state.sheet.hit.melee = 0
+        state.spells = {
+            { id = 1, name = "Backstab", text = BACKSTAB_TEXT, cost = 60, powerType = 3 },
+            { id = 2, name = "Eviscerate", text = EVISCERATE_TEXT, cost = 35, powerType = 3 },
+            { id = 3, name = "Slice and Dice", text = SLICE_TEXT, cost = 25, powerType = 3 },
+            { id = 4, name = "Ambush", text = AMBUSH_TEXT, cost = 60, powerType = 3 },
+            { id = 5, name = "Premeditation", text = PREMEDITATION_TEXT, cooldown = 120 },
+            { id = 6, name = "Expose Armor", text = EXPOSE_TEXT, cost = 25, powerType = 3 },
+            { id = 7, name = "Rupture", text = RUPTURE_TEXT, cost = 25, powerType = 3 },
+        }
+        item(state, 900, "Old Dagger", "INVTYPE_WEAPON", { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 40 })
+        Mock.wear(16, 900)
+    end
+    local ns = start({ class = "ROGUE" }, rogueWorld)
+    local L, W = ns.Loadout, ns.Window
+    open()
+    equal(L.RoleKey(), "assassination")
+    local model = W.view.model
+    check(model ~= nil, "the model spoke: " .. tostring(L.modelWhy))
+    local function part(name)
+        for _, one in ipairs(W.view.model.parts) do
+            if one.name == name then
+                return one
+            end
+        end
+        return nil
+    end
+    check(part("Backstab") and part("Backstab").uses > 0, "the builder")
+    check(part("Ambush") and part("Ambush").opens, "the opener")
+    near(part("Ambush").uses, 1 / model.state.target.fight)
+    check(part("Premeditation"), "Premeditation with it")
+    local finishers = (part("Eviscerate") and part("Eviscerate").uses or 0) + (part("Rupture") and part("Rupture").uses or 0)
+        + (part("Slice and Dice") and part("Slice and Dice").uses or 0)
+    check(finishers > 0, "finishing moves are pressed")
+    equal(model.state.procs.combo.ruthless, 60)
+    equal(model.state.procs.combo.sealFate, 100)
+    -- the points made pay for the points spent
+    local made, spent = 0, 0
+    for _, one in ipairs(model.parts) do
+        made, spent = made + (one.points or 0), spent + (one.spends or 0)
+    end
+    check(spent > 0 and spent <= made + 1e-9, "no more points spent than made: " .. spent .. " of " .. made)
+    local why = {}
+    for _, skip in ipairs(model.skipped) do
+        why[skip.name] = skip.why
+    end
+    equal(why["Expose Armor"], "a finishing move that does no damage")
+    -- the rotation's rows
+    local rows = {}
+    for _, line in ipairs(ns.Rotation.Lines(W.view)) do
+        rows[#rows + 1] = line
+    end
+    local all = table.concat(rows, " | ")
+    check(string.find(all, "Ambush: once, to open", 1, true), all)
+    check(string.find(all, "Premeditation: once, to open", 1, true), all)
+    check(not string.find(all, "Backstab: once", 1, true), all)
+    -- '/ll model'
+    Mock.slash("model")
+    check(printed("Combo points: "), "the points made and spent are said")
+    check(printed("a finishing move is taken to be used at five points"), "the assumption is said")
+    check(printed("once, to open"), "the opener's line")
+    check(printed("Not counted: Vanish to open again, poisons, energy from shifting forms or Tiger's Fury, what Expose Armor is worth to others"), "what is left out")
+    check(printed("Ruthlessness 60%"), "the talents that feed the points")
+    -- solo the enemy faces you: nothing from behind, so no Ambush and no Backstab - and no points for a finisher
+    Mock.slash("solo on")
+    Mock.frame()
+    equal(part("Ambush"), nil)
+    equal(part("Backstab"), nil)
+    local soloSpent = 0
+    for _, one in ipairs(W.view.model.parts) do
+        soloSpent = soloSpent + (one.spends or 0)
+    end
+    near(soloSpent, 2 / W.view.model.state.target.fight, "no builder: Premeditation's two points are all a finisher has")
+    Mock.slash("solo off")
+    Mock.frame()
+    -- an opener is ticked off like any ability
+    Mock.slash("ability ambush off")
+    Mock.frame()
+    equal(part("Ambush"), nil)
+    check(part("Premeditation"), "Premeditation stays")
+    equal(next(ns.errors), nil)
+end)
+
+------------------------------------------------------------------------
+-- The public logs' top kills (the user, 2026-12-27: "would be cool to show the 100 parse in a fight is this
+-- much dps and set that as like the max percentile" - his pick: on the target row)
+------------------------------------------------------------------------
+scenario("the logs' table is the generator's: a spec's best kills of a boss and what they cast - and the game loads it", function()
+    local env = {}
+    local chunk = assert(loadfile("Data/Logs.lua", "t", env))
+    chunk("LoadoutLabForever", env)
+    local data = env.LogData
+    check(type(data.read) == "string" and #data.read == 10, "the day the logs were read")
+    local specs = 0
+    for key, spec in pairs(data.specs) do
+        specs = specs + 1
+        check(string.find(key, "^%u+/%a+$"), "CLASS/Spec: " .. key)
+        local bosses = 0
+        for encounter, row in pairs(spec.parses) do
+            bosses = bosses + 1
+            check(data.bosses[encounter], "a boss with a name: " .. encounter)
+            check(row[1] >= row[2] and row[2] >= row[3] and row[3] >= row[4] and row[4] > 0, key .. ": best, 10th, 50th, 100th")
+            check(row[5] > 0, "a kill takes time")
+        end
+        check(bosses > 0, key .. " has a boss")
+        for _, cast in ipairs(spec.casts) do
+            check(type(cast[1]) == "string" and cast[2] >= 0 and cast[3] > 0, key .. ": a spell, casts a minute, a share")
+        end
+    end
+    check(specs >= 8, "eight specs at least: " .. specs)
+    local toc = io.open("LoadoutLabForever.toc"):read("a")
+    check(toc:find("Data\\Logs.lua", 1, true) and toc:find("\nLogs.lua", 1, true), "the game is told to load both")
+    check(toc:find("Data\\Logs.lua", 1, true) < toc:find("\nLogs.lua", 1, true), "the table first")
+end)
+
+local LOGS = { read = "2026-12-27", bosses = { [3349] = "The Wild King" }, specs = {
+    ["SHAMAN/Enhancement"] = { kills = 50, ranks = 500, parses = { [3349] = { 1171, 1098, 1047, 1019, 209 } },
+        casts = { { "Melee", 0, 18 }, { "Earth Shock", 6.11, 9.2 }, { "Stormstrike", 7.08, 5.9 }, { "Fire Nova", 6.82, 12.1 } } },
+    ["HUNTER/Marksmanship"] = { kills = 60, ranks = 2000, parses = { [3349] = { 1089, 1025, 960, 931, 200 } }, casts = {} },
+} }
+
+scenario("the logs' spec is the tab's - a hunter's the spec in use - and a boss's best kills go by its fight", function()
+    local ns = start()
+    ns.LogData = LOGS
+    local G = ns.Logs
+    equal(G.SpecKey("SHAMAN", "melee"), "SHAMAN/Enhancement")
+    equal(G.SpecKey("SHAMAN", "healer"), nil, "no logs of healing here")
+    equal(G.SpecKey("ROGUE", "subtlety"), "ROGUE/Subtlety")
+    equal(G.SpecKey("HUNTER", "ranged", "Marksmanship"), "HUNTER/Marksmanship")
+    equal(G.SpecKey("HUNTER", "weave", "Beast Mastery"), "HUNTER/BeastMastery")
+    equal(G.SpecKey("HUNTER", "ranged"), nil, "a hunter's spec not told: none")
+    equal(G.SpecKey("HUNTER", "regen", "Marksmanship"), nil, "a tab that is no way of fighting has no logs")
+    local parse = G.Parse("SHAMAN", "melee", 3349)
+    equal(parse.best, 1171)
+    equal(parse.tenth, 1098)
+    equal(parse.fiftieth, 1047)
+    equal(parse.hundredth, 1019)
+    equal(parse.seconds, 209)
+    equal(parse.boss, "The Wild King")
+    equal(parse.spec, "Enhancement")
+    equal(parse.read, "2026-12-27")
+    equal(G.Parse("SHAMAN", "melee", 3491), nil, "a boss the logs do not hold")
+    equal(G.Parse("MAGE", "fire", 3349), nil, "a spec they do not hold")
+    equal(G.Parse("HUNTER", "ranged", 3349, "Marksmanship").best, 1089)
+    near(G.Share(870, parse), 870 / 1171)
+    equal(G.Share(nil, parse), nil)
+    equal(G.Share(870, nil), nil)
+    equal(G.RowWords(870, parse), "74% of best logged 1171")
+    equal(G.RowWords(1300, parse), "111% of best logged 1171", "above the best: said as it is")
+    local list, byName = G.Casts("SHAMAN", "melee")
+    equal(#list, 4)
+    equal(byName["earth shock"].perMinute, 6.11)
+    equal(byName["melee"].perMinute, 0, "swings are not cast")
+    equal(G.CastWords("SHAMAN", "melee"), "What the top logged kills of Enhancement cast, a minute: Earth Shock 6.1, Stormstrike 7.1, Fire Nova 6.8.")
+    equal(G.CastWords("HUNTER", "ranged", "Marksmanship"), nil, "nothing cast is told: no line")
+    local lines = G.Lines(parse)
+    equal(lines[1], "Best logged kill of The Wild King by Enhancement: 1171 DPS (10th best 1098, 50th 1047, 100th 1019; the usual kill took 3:29).")
+    check(string.find(lines[2], "A logged kill is a raid's", 1, true), lines[2])
+    check(string.find(G.Lines({ best = 900, tenth = 800, fiftieth = 700, hundredth = 600, seconds = 185, boss = "X", spec = "Y" })[1],
+        "the usual kill took 3:05", 1, true), "five seconds past the minute is :05")
+    equal(#G.Lines(nil), 0)
+    ns.LogData = nil
+    equal(G.Parse("SHAMAN", "melee", 3349), nil, "no table: nothing")
+    equal(G.Casts("SHAMAN", "melee"), nil)
+end)
+
+scenario("against a raid boss the target's row sets your number against the best logged kill; the tooltip, '/ll model' and the saved report say more", function()
+    local ns = reporter()
+    local L, W, G = ns.Loadout, ns.Window, ns.Logs
+    ns.LogData = LOGS
+    Mock.frame()
+    -- a target that is no boss: the plain number
+    equal(W.TopWords().number, W.Number(W.view.model.set) .. " DPS")
+    equal(W.TopWords().logged, nil)
+    Mock.slash("target wild king")
+    Mock.frame()
+    local set = W.view.model.set
+    local share = math.floor(set / 1171 * 100 + 0.5)
+    equal(W.TopWords().number, W.Number(set) .. " DPS \194\183 " .. share .. "% of best logged 1171")
+    equal(W.TopWords().logged.best, 1171)
+    equal(G.Of(W.view).boss, "The Wild King")
+    -- only a number that is damage a second is set against a damage log
+    equal(G.Of({ ready = true, roleKey = "melee", role = { unit = "HPS" } }), nil)
+    equal(G.Of({ ready = false, roleKey = "melee", role = { unit = "DPS" } }), nil, "a view that is not ready has none")
+    -- the saved report holds it
+    Mock.slash("diag")
+    local saved = ns.cdb.report or ns.db.report
+    check(type(saved.logs) == "table" and saved.logs.spec == "SHAMAN/Enhancement" and saved.logs.parse.best == 1171, "in the saved report")
+    Mock.slash("model")
+    check(printed("Best logged kill of The Wild King by Enhancement: 1171 DPS (10th best 1098, 50th 1047, 100th 1019; the usual kill took 3:29)."),
+        "'/ll model' says what the share is of")
+    check(printed("What the top logged kills of Enhancement cast, a minute: Earth Shock 6.1, Stormstrike 7.1, Fire Nova 6.8."), "and what they cast")
+    -- the saved report: the model's casts a minute beside the logs', spell by spell
+    local report = G.Report(W.view)
+    equal(report.spec, "SHAMAN/Enhancement")
+    equal(report.parse.best, 1171)
+    near(report.set, set)
+    equal(report.luckiest, nil, "no luck known: none said")
+    local byName = {}
+    for _, row in ipairs(report.rows) do
+        byName[row.name] = row
+    end
+    equal(byName["Earth Shock"].loggedPerMinute, 6.11)
+    check(byName["Earth Shock"].perMinute > 0, "the model's own pace beside it")
+    equal(byName["Fire Nova"].notInModel, true, "what the logs cast and the model does not is named")
+    equal(byName["Fire Nova"].loggedShare, 12.1)
+    equal(byName["Swings"].loggedPerMinute, nil, "what the logs do not name has no logged pace")
+    -- healing has no logs here
+    Mock.slash("role healer")
+    Mock.frame()
+    check(not string.find(W.TopWords().number, "logged", 1, true), W.TopWords().number)
+    equal(W.TopWords().logged, nil)
+    Mock.slash("role melee")
+    -- a boss the logs do not hold: the plain number
+    Mock.slash("target sonya")
+    Mock.frame()
+    equal(W.TopWords().number, W.Number(W.view.model.set) .. " DPS")
+    equal(G.Of(W.view), nil)
+    -- no table at all (an old install): nothing breaks
+    Mock.slash("target wild king")
+    ns.LogData = nil
+    Mock.frame()
+    equal(W.TopWords().number, W.Number(W.view.model.set) .. " DPS")
+    equal(#Mock.violations, 0)
+    equal(next(ns.errors), nil)
+end)
+
+------------------------------------------------------------------------
+-- Luck (the user, 2026-12-27: "for procs and crits we need to model a standard proc rate but also establish
+-- how 'lucky' someone got" / "sim to 50th percentile of luck but also be able to achieve 100th (based on data
+-- not 100% crit rate)" - his picks: one fight in ten each way, crits and procs, the row sets your luckiest
+-- against the best logged kill, the average still picks the gear)
+------------------------------------------------------------------------
+scenario("luck in the number: so many swings in a fight crit so often, give or take - and the number moves by that", function()
+    local ns = start()
+    local M = ns.Model
+    local function dps(more, abilities, role)
+        return M.Dps(role or "melee", modelState(more), abilities or {}).total
+    end
+    -- sixty swings in three minutes, a fifth of them crits: a share of 20%, give or take 5.16
+    local spread = math.sqrt(0.2 * 0.8 / 60)
+    local luck = M.Luck("melee", modelState(), {})
+    equal(#luck.sources, 1)
+    local crit = luck.sources[1]
+    equal(crit.key, "crit")
+    near(crit.trials, 60)
+    near(crit.chance, 0.2)
+    near(crit.spread, spread)
+    near(luck.average, dps())
+    near(luck.sd, (dps({ crit = 24.8 + 100 * spread }) - dps({ crit = 24.8 - 100 * spread })) / 2, "what a spread more and a spread less of crit do, halved")
+    near(crit.sd, luck.sd)
+    check(luck.sd > 0, "there is luck in it")
+    -- strikes are rolls too: a Stormstrike every 10 sec makes 78
+    local struck = M.Luck("melee", modelState(), { STORMSTRIKE })
+    near(struck.sources[1].trials, 78)
+    near(struck.sources[1].spread, math.sqrt(0.2 * 0.8 / 78))
+    -- a fight twice as long: twice the rolls, a smaller spread
+    local short, long = modelState(), modelState()
+    short.target, long.target = M.Target({ offset = 3, fight = 180 }, 60), M.Target({ offset = 3, fight = 360 }, 60)
+    near(M.Luck("melee", short, {}).sources[1].trials, 60)
+    near(M.Luck("melee", long, {}).sources[1].trials, 120)
+    near(M.Luck("melee", long, {}).sources[1].spread, math.sqrt(0.2 * 0.8 / 120))
+    equal(M.Luck("melee", long, {}).fight, 360, "the fight the rolls were counted for")
+    equal(luck.fight, 180)
+    check(M.Luck("melee", long, {}).sd < M.Luck("melee", short, {}).sd * 0.75, "a long fight evens out: about the root of two less")
+    -- no chance of a crit and nothing that goes off by chance: no luck
+    local none = M.Luck("melee", modelState({ crit = 4.8 }), {})
+    equal(#none.sources, 0)
+    equal(none.sd, 0)
+    -- the ends: so many spreads out from the average
+    near(M.LuckAt(luck, 1), luck.average + luck.sd)
+    near(M.LuckAt(luck, -M.ONE_IN_TEN), luck.average - 1.2816 * luck.sd)
+    near(M.ONE_IN_TEN, 1.2816)
+    equal(M.LuckAt(nil, 1), nil)
+    equal(M.Luck("tank", modelState(), {}), nil, "a role the model does not speak for")
+end)
+
+scenario("what goes off by chance is luck too: Windfury, a chance on hit - each by its own rolls, and the whole is their sum in squares", function()
+    local ns = start()
+    local M = ns.Model
+    local function dps(more)
+        return M.Dps("melee", modelState(more), {}).total
+    end
+    local lands = 60 * 0.935 -- the main hand's swings that land in three minutes
+    local fury = { windfury = { chance = 20, attacks = 2, ap = 333 } }
+    local luck = M.Luck("melee", modelState({ procs = fury }), {})
+    local by = {}
+    for _, source in ipairs(luck.sources) do
+        by[source.key] = source
+    end
+    near(by.windfury.trials, lands)
+    near(by.windfury.chance, 0.2)
+    local spread = math.sqrt(0.2 * 0.8 / lands)
+    near(by.windfury.spread, spread)
+    near(by.windfury.sd, (dps({ procs = { windfury = { chance = 20 + 100 * spread, attacks = 2, ap = 333 } } })
+        - dps({ procs = { windfury = { chance = 20 - 100 * spread, attacks = 2, ap = 333 } } })) / 2)
+    near(luck.sd, math.sqrt(by.crit.sd ^ 2 + by.windfury.sd ^ 2), "two gambles that know nothing of each other")
+    equal(luck.sources[1].sd >= luck.sources[2].sd, true, "the bigger gamble first")
+    -- a weapon's chance on hit, twice a minute: one hit in ten sets it off
+    local axe = { name = "Axe", kind = "ppm", rate = 2, flat = 126, over = 0, school = "nature", weapon = true, hand = "main" }
+    local withAxe = M.Luck("melee", modelState({ itemProcs = { axe } }), {})
+    local found
+    for _, source in ipairs(withAxe.sources) do
+        if source.name == "Axe" then
+            found = source
+        end
+    end
+    near(found.chance, 0.1)
+    near(found.trials, lands)
+    near(found.spread, math.sqrt(0.1 * 0.9 / lands))
+    check(found.sd > 0, "it moves the number")
+    -- the state it was asked of is left as it was
+    local state = modelState({ procs = fury, itemProcs = { axe } })
+    M.Luck("melee", state, {})
+    equal(state.procs.windfury.chance, 20)
+    equal(state.itemProcs[1].rate, 2)
+    equal(state.crit, 24.8)
+end)
+
+scenario("a caster's luck is in its casts that can crit; a shot's in the shots", function()
+    local ns = start()
+    local M = ns.Model
+    -- a bolt every 2.5 sec: 72 casts, one in ten a crit
+    local luck = M.Luck("caster", modelState(), { BOLT })
+    equal(#luck.sources, 1)
+    equal(luck.sources[1].key, "spell")
+    near(luck.sources[1].trials, 72)
+    near(luck.sources[1].chance, 0.1)
+    local spread = math.sqrt(0.1 * 0.9 / 72)
+    near(luck.sd, (M.Dps("caster", modelState({ spellCrit = 10 + 100 * spread }), { BOLT }).total
+        - M.Dps("caster", modelState({ spellCrit = 10 - 100 * spread }), { BOLT }).total) / 2)
+    -- what lands over time alone has no crit to roll
+    local dot = { name = "Corruption", kind = "damage", school = "shadow", flat = 0, over = 600, duration = 18, cast = 0, cooldown = 0, cost = 0 }
+    equal(#M.Luck("caster", modelState(), { dot }).sources, 0)
+    -- a bow: a shot every 2 sec, 90 of them
+    local bow = { rap = 1400, rangedCrit = 24.8, rangedHit = 9, ranged = { dps = 50, speed = 2, extra = 0, mod = 1 } }
+    local shots = M.Luck("ranged", modelState(bow), {})
+    equal(shots.sources[1].key, "shot")
+    near(shots.sources[1].trials, 90)
+    near(shots.sources[1].chance, 0.2)
+end)
+
+scenario("the window: the luck of the set shown is said in the tooltip and '/ll model'; against a logged boss the row sets your luckiest against the best kill", function()
+    local ns = reporter()
+    local L, W, G, M = ns.Loadout, ns.Window, ns.Logs, ns.Model
+    local logs = { read = "2026-12-27", bosses = { [3349] = "The Wild King" }, specs = {
+        ["SHAMAN/Enhancement"] = { kills = 50, ranks = 500, luck = 2, parses = { [3349] = { 1171, 1098, 1047, 1019, 209 } }, casts = {} } } }
+    local luck = L.Luck(W.view)
+    check(luck and luck.sd > 0, "the set has luck in it")
+    near(luck.average, W.view.model.set)
+    near(luck.low, luck.average - M.ONE_IN_TEN * luck.sd)
+    near(luck.high, luck.average + M.ONE_IN_TEN * luck.sd)
+    equal(L.Luck(W.view), luck, "worked out once for a view")
+    -- no logged boss: the row is the plain number, the range is in the lines
+    equal(W.TopWords().number, W.Number(W.view.model.set) .. " DPS")
+    local lines = W.LuckLines(W.view)
+    equal(lines[1], "Luck, in a fight of 3:00: one fight in ten comes out under " .. W.Number(luck.low) .. " DPS, one in ten over "
+        .. W.Number(luck.high) .. ". The number shown is the average.")
+    check(string.find(lines[2], "^What chance decides: "), lines[2])
+    check(string.find(lines[2], "crits of swings and strikes (20% of 78 rolls: 14% to 26%)", 1, true), lines[2])
+    check(string.find(lines[2], "Windfury Weapon (20% of 73 rolls: 14% to 26%)", 1, true), lines[2])
+    Mock.slash("model")
+    check(printed(lines[1]), "'/ll model' says the range")
+    -- against a boss the logs hold: your luckiest fight against the best logged kill
+    ns.LogData = logs
+    Mock.slash("target wild king")
+    Mock.frame()
+    luck = L.Luck(W.view)
+    local set = W.view.model.set
+    local luckiest = set + 2 * luck.sd
+    equal(W.TopWords().number, W.Number(set) .. " DPS \194\183 luckiest " .. W.Number(luckiest) .. " = "
+        .. math.floor(luckiest / 1171 * 100 + 0.5) .. "% of best logged 1171")
+    lines = W.LuckLines(W.view)
+    check(string.find(lines[#lines], "As lucky as the luckiest logged kill of Enhancement was (2 spreads out): " .. W.Number(luckiest) .. " DPS", 1, true), lines[#lines])
+    -- the saved report holds that number and your level: what tools/gen_gaps.py makes a measured row of
+    local held = ns.Logs.Report(W.view)
+    near(held.luckiest, luckiest)
+    equal(held.level, 60)
+    -- logs that tell no luck for the spec (an older table): the average is what is set against the kill
+    Mock.slash("target sonya")
+    Mock.frame()
+    logs.specs["SHAMAN/Enhancement"].luck = nil
+    Mock.slash("target wild king")
+    Mock.frame()
+    equal(W.TopWords().number, W.Number(W.view.model.set) .. " DPS \194\183 " .. math.floor(W.view.model.set / 1171 * 100 + 0.5) .. "% of best logged 1171")
+    -- a healer's number has its range too, and no log
+    Mock.slash("role healer")
+    Mock.frame()
+    check(not string.find(W.TopWords().number, "luck", 1, true), W.TopWords().number)
+    equal(#Mock.violations, 0)
+    equal(next(ns.errors), nil)
+end)
+
+------------------------------------------------------------------------
+-- A BUILT CHARACTER, step one: the probe (the user, 2026-12-28: "can i make it so i can view myself as
+-- another class at a desired level?" - his picks: "A built character", "BiS only")
+------------------------------------------------------------------------
+local ROGUE_SPELLS = { ROGUE = {
+    { "Sinister Strike", "Combat", "", { 2, 1757, 6, 3, 1758, 14, 4, 1759, 22, 5, 1760, 30 } },
+    { "Eviscerate", "Assassination", "C", { 2, 6760, 8, 3, 6761, 16, 4, 6762, 24, 5, 8623, 32 } },
+    { "Slice and Dice", "Assassination", "", { 1, 5171, 10, 2, 6774, 42 } },
+    { "Evasion", "Combat", "", { 1, 5277, 8 } },
+    { "Kidney Shot", "Assassination", "", { 1, 408, 30 } },
+} }
+
+scenario("a built character has the spells its class trains by its level: of each the highest rank", function()
+    local ns = start()
+    ns.ClassSpells = ROGUE_SPELLS
+    local B = ns.Built
+    equal(B.Class("rogue"), "ROGUE")
+    equal(B.Class("  Rogue "), "ROGUE")
+    equal(B.Class("ro"), nil, "no guessing from a part of a name")
+    equal(B.Class(nil), nil)
+    local by = {}
+    local list = B.Ranks("ROGUE", 29)
+    equal(#list, 4)
+    for _, row in ipairs(list) do
+        by[row.name] = row
+    end
+    equal(list[1].name, "Sinister Strike", "in the table's order")
+    equal(by["Sinister Strike"].rank, 4)
+    equal(by["Sinister Strike"].id, 1759)
+    equal(by["Sinister Strike"].level, 22)
+    equal(by["Sinister Strike"].tab, "Combat")
+    equal(by["Eviscerate"].id, 6762)
+    equal(by["Eviscerate"].flags, "C")
+    equal(by["Slice and Dice"].rank, 1)
+    equal(by["Kidney Shot"], nil, "trained at 30: not yet")
+    -- the level it is trained at counts as trained
+    list = B.Ranks("ROGUE", 30)
+    equal(#list, 5)
+    equal(list[1].rank, 5)
+    equal(list[1].id, 1760)
+    equal(#B.Ranks("ROGUE", 5), 0, "nothing trained yet")
+    equal(#B.Ranks("ROGUE", 6), 1)
+    equal(#B.Ranks("ROGUE", 60), 5)
+    -- what cannot be a built character says why
+    local none, why = B.Ranks("MAGE", 29)
+    equal(none, nil)
+    check(string.find(why, "no spell list", 1, true), why)
+    none, why = B.Ranks("BARD", 29)
+    equal(none, nil)
+    check(string.find(why, "no class", 1, true), why)
+    for _, level in ipairs({ 0, 61, 29.5, "x" }) do
+        none, why = B.Ranks("ROGUE", level)
+        equal(none, nil)
+        check(string.find(why, "1 to 60", 1, true), why)
+    end
+    ns.ClassSpells = nil
+    none, why = B.Ranks("ROGUE", 29)
+    equal(none, nil)
+    check(string.find(why, "no spell list", 1, true), why)
+end)
+
+local function rogueWorld(state)
+    state.idSpells = {
+        { id = 1760, name = "Sinister Strike", text = "An instant strike that causes 100 to 120 Physical damage.", cost = 45, powerType = 3 },
+        { id = 6762, name = "Eviscerate", text = "Finishing move.", cast = 1.5, cost = 35, powerType = 3 },
+        { id = 5171, name = "Slice and Dice", text = "Finishing move that increases melee attack speed by 20% for 9 sec.", unloaded = true },
+        { id = 5277, name = "Another Spell", text = "Increases your dodge chance by 50% for 15 sec.", cooldown = 300 },
+    }
+end
+
+scenario("the probe of a built character asks the game for another class's spells by their ids and keeps what it told", function()
+    local timers, asks = {}, {}
+    local ns, state = start(nil, rogueWorld)
+    _G.C_Timer = { After = function(delay, fn) timers[#timers + 1] = { delay = delay, fn = fn } end }
+    _G.C_Spell.RequestLoadSpellData = function(id) asks[#asks + 1] = id end
+    _G.C_Spell.GetSpellName = function(id)
+        for _, spell in ipairs(state.idSpells) do
+            if spell.id == id then
+                return spell.name
+            end
+        end
+    end
+    ns.ClassSpells = ROGUE_SPELLS
+    local B = ns.Built
+    local got
+    local first = B.Probe("ROGUE", 30, function(record) got = record end)
+    equal(#asks, 5, "every spell's data is asked for")
+    equal(first.waiting, true, "some had no words yet: a second look is set")
+    equal(got, nil, "not done before the second look")
+    equal(#timers, 1)
+    equal(timers[1].delay, B.WAIT)
+    equal(first.told, 2)
+    -- the words come in
+    state.idSpells[3].unloaded = nil
+    timers[1].fn()
+    check(got, "done after the second look")
+    equal(got.waiting, false)
+    equal(got.class, "ROGUE")
+    equal(got.level, 30)
+    equal(got.own, "SHAMAN", "who asked")
+    equal(got.ownLevel, 60)
+    equal(got.asked, 5)
+    equal(got.told, 3, "Sinister Strike, Eviscerate, Slice and Dice")
+    equal(got.read, 1, "one with an amount the model reads")
+    equal(got.late, 1, "Slice and Dice's words came on the second look")
+    equal(got.other, 1, "the id of Evasion is another spell to the client")
+    equal(#got.untold, 1)
+    equal(got.untold[1], "Kidney Shot")
+    local by = {}
+    for _, row in ipairs(got.rows) do
+        by[row.name] = row
+    end
+    local strike = by["Sinister Strike"]
+    equal(strike.id, 1760)
+    equal(strike.rank, 5)
+    equal(strike.level, 30)
+    equal(strike.told, true)
+    equal(strike.read, true)
+    equal(strike.damage, 110)
+    equal(strike.cost, 45)
+    equal(strike.power, "energy")
+    equal(strike.text, "An instant strike that causes 100 to 120 Physical damage.")
+    equal(by["Eviscerate"].told, true)
+    equal(by["Eviscerate"].read, false, "words, no amount")
+    equal(by["Slice and Dice"].late, true)
+    equal(by["Evasion"].told, false)
+    equal(by["Evasion"].namedAs, "Another Spell")
+    equal(by["Kidney Shot"].told, false)
+    equal(by["Kidney Shot"].namedAs, nil)
+    equal(ns.cdb.built, got, "kept for the saved file")
+    -- your own character's kept casts and costs are not written with another class's spells
+    equal(type(ns.cdb.spellCosts) == "table" and ns.cdb.spellCosts[1760] or nil, nil)
+    equal(type(ns.cdb.spellCasts) == "table" and ns.cdb.spellCasts[6762] or nil, nil, "Eviscerate here has a cast time")
+    -- a long text is cut for the saved file
+    state.idSpells[1].text = "An instant strike that causes 100 to 120 Physical damage. " .. string.rep("x", 400)
+    timers = {}
+    got = nil
+    local long = B.Probe("ROGUE", 30, function(record) got = record end)
+    equal(#long.rows[1].text, B.TEXT_MOST)
+    equal(long.rows[1].damage, 110, "read from the whole text")
+    equal(#timers, 1, "Kidney Shot is still untold: one more look")
+    timers[1].fn()
+    equal(got, long)
+    -- nothing left to wait for: done at once, no timer
+    state.idSpells[5] = { id = 408, name = "Kidney Shot", text = "Finishing move that stuns the target." }
+    state.idSpells[4].name = "Evasion"
+    timers = {}
+    got = nil
+    B.Probe("ROGUE", 30, function(record) got = record end)
+    equal(#timers, 0)
+    check(got, "done at once")
+    equal(got.told, 5)
+    equal(got.other, 0)
+    equal(#got.untold, 0)
+    for _, row in ipairs(got.rows) do
+        if row.name == "Evasion" then
+            equal(row.cooldown, 300)
+        end
+    end
+    -- a new probe before the second look of the last: the old one is dropped
+    state.idSpells[3].unloaded = true
+    timers = {}
+    local old, new
+    B.Probe("ROGUE", 30, function(record) old = record end)
+    B.Probe("ROGUE", 12, function(record) new = record end)
+    equal(#timers, 2, "each set its second look")
+    for _, timer in ipairs(timers) do
+        timer.fn()
+    end
+    equal(old, nil, "the dropped probe is not reported")
+    equal(new.level, 12)
+    equal(ns.cdb.built.level, 12)
+    -- without timers: one look, done at once
+    _G.C_Timer = nil
+    got = nil
+    local once = B.Probe("ROGUE", 30, function(record) got = record end)
+    equal(once.waiting, false)
+    equal(got, once)
+    -- what cannot be probed says why, and keeps the last record
+    local none, why = B.Probe("BARD", 30)
+    equal(none, nil)
+    check(string.find(why, "no class", 1, true), why)
+    equal(ns.cdb.built, once)
+    local spellApi = _G.C_Spell
+    _G.C_Spell = nil
+    none, why = B.Probe("ROGUE", 30)
+    equal(none, nil)
+    check(string.find(why, "spell", 1, true), why)
+    _G.C_Spell = spellApi
+    equal(#Mock.violations, 0)
+    equal(next(ns.errors), nil)
+end)
+
+scenario("the probe notes whether the game would show another class's talent tree: getters only, nothing is set", function()
+    local ns = start(nil, rogueWorld)
+    ns.ClassSpells = ROGUE_SPELLS
+    local B = ns.Built
+    local record = B.Probe("ROGUE", 30)
+    equal(record.api.viewLoadout, false, "this client stand-in has no view loadout")
+    equal(record.api.specs, nil)
+    local asked = {}
+    _G.C_ClassTalents = { InitializeViewLoadout = function() error("never called: it would set state") end,
+        GetTraitTreeForSpec = function(spec) asked.tree = spec return 77 end }
+    _G.C_SpecializationInfo.GetNumSpecializationsForClassID = function(class) asked.class = class return 3 end
+    _G.GetSpecializationInfoForClassID = function(class, index) asked.index = index return 1453, "Assassination" end
+    local nodes = _G.C_Traits.GetTreeNodes
+    _G.C_Traits.GetTreeNodes = function(tree) return tree == 77 and { 1, 2, 3, 4 } or {} end
+    record = B.Probe("ROGUE", 30)
+    equal(record.api.viewLoadout, true)
+    equal(record.api.specs, 3)
+    equal(asked.class, 4, "the rogue's class id")
+    equal(asked.index, 1)
+    equal(record.api.spec, 1453)
+    equal(asked.tree, 1453)
+    equal(record.api.tree, 77)
+    equal(record.api.nodes, 4)
+    _G.C_Traits.GetTreeNodes = nodes
+    _G.C_ClassTalents, _G.GetSpecializationInfoForClassID = nil, nil
+    _G.C_SpecializationInfo.GetNumSpecializationsForClassID = nil
+    equal(next(ns.errors), nil)
+end)
+
+scenario("'/ll as check <class> <level>' runs the probe alone and says what the game told", function()
+    local ns, state = start(nil, rogueWorld)
+    ns.ClassSpells = ROGUE_SPELLS
+    Mock.printed = {}
+    Mock.slash("as")
+    check(printed("/ll as <class> <level>"), "how to use it")
+    check(printed("Rogue"), "the classes are named")
+    Mock.printed = {}
+    Mock.slash("as bard 20")
+    check(printed("no class 'bard'"), table.concat(Mock.printed, " | "))
+    Mock.printed = {}
+    Mock.slash("as check rogue 99")
+    check(printed("1 to 60"), table.concat(Mock.printed, " | "))
+    Mock.printed = {}
+    Mock.slash("as rogue")
+    check(printed("/ll as <class> <level>"), "a level is needed")
+    Mock.printed = {}
+    Mock.slash("as check Rogue 30")
+    check(printed("As a Rogue of level 30: the game told 2 of 5 spells, 1 with an amount the model can read"), table.concat(Mock.printed, " | "))
+    check(printed("Not told: Slice and Dice, Kidney Shot"), table.concat(Mock.printed, " | "))
+    check(printed("Another spell under the id: Evasion"), table.concat(Mock.printed, " | "))
+    check(printed("/reload"), "how it gets saved")
+    equal(ns.as, nil, "the check alone changes nothing")
+    equal(ns.cdb.built.level, 30)
+    -- in the report of '/ll diag' too
+    Mock.slash("diag")
+    equal(ns.db.report.built.level, 30)
+    equal(ns.db.report.built.asked, 5)
+    equal(#Mock.violations, 0)
+    equal(next(ns.errors), nil)
+end)
+
+scenario("the spells of every class are in the addon: built from the trainer data, loaded before the built character", function()
+    local held = {}
+    assert(loadfile("Data/ClassSpells.lua"))("LoadoutLabForever", held)
+    local ns = start()
+    local classes = 0
+    for class, name in pairs(ns.Built.CLASSES) do
+        classes = classes + 1
+        local list = held.ClassSpells[class]
+        check(type(list) == "table" and #list >= 20, class .. ": twenty spells at least")
+        for _, spell in ipairs(list) do
+            check(type(spell[1]) == "string" and type(spell[2]) == "string" and type(spell[3]) == "string", class .. ": name, tab, flags")
+            check(#spell[4] >= 3 and #spell[4] % 3 == 0, spell[1] .. ": rank, id, level")
+            for at = 3, #spell[4], 3 do
+                check(spell[4][at] >= 1 and spell[4][at] <= 60, spell[1] .. ": a level")
+            end
+        end
+    end
+    equal(classes, 9)
+    ns.ClassSpells = held.ClassSpells
+    local by = {}
+    for _, row in ipairs(ns.Built.Ranks("ROGUE", 29)) do
+        by[row.name] = row
+    end
+    equal(by["Sinister Strike"].id, 1759)
+    equal(by["Sinister Strike"].rank, 4)
+    equal(by["Backstab"].id, 2591)
+    check(#ns.Built.Ranks("WARLOCK", 60) > #ns.Built.Ranks("WARLOCK", 20), "more spells at 60 than at 20")
+    local toc = io.open("LoadoutLabForever.toc"):read("a")
+    check(toc:find("Data\\ClassSpells.lua", 1, true) and toc:find("\nBuilt.lua", 1, true), "the game is told to load both")
+    check(toc:find("Data\\ClassSpells.lua", 1, true) < toc:find("\nBuilt.lua", 1, true), "the table first")
+    check(toc:find("\nSpells.lua", 1, true) < toc:find("\nBuilt.lua", 1, true), "after the spell reader")
+end)
+
+local STATS_SMALL = {
+    levels = { ROGUE = "21,23,21,20,20,25,0;22,24,22,20,20,32,0", MAGE = "20,20,20,23,22,30,100;20,20,20,24,23,40,110" },
+    races = {
+        Human = { name = "Human", add = { 0, 0, 0, 0, 0 }, percent = { spi = 10 } },
+        Orc = { name = "Orc", add = { 3, -3, 2, -3, 3 }, percent = {} },
+        Gnome = { name = "Gnome", add = { -5, 3, -1, 3, 0 }, percent = { mana = 5 } },
+        Tauren = { name = "Tauren", add = { 5, -5, 2, -5, 2 }, percent = { health = 5 } },
+        NightElf = { name = "Night Elf", add = { -3, 5, -1, 0, 0 }, percent = {} },
+    },
+    gnomeMana = { MAGE = true },
+    canBe = { ROGUE = { "Human", "Gnome", "Orc", "NightElf" }, MAGE = { "Human", "Gnome" } },
+}
+
+scenario("a built character starts from its class's row at its level, plus what its race adds", function()
+    local ns = start()
+    ns.ClassStats = STATS_SMALL
+    local B = ns.Built
+    local human = B.Stats("ROGUE", "Human", 2)
+    equal(human.str, 22)
+    equal(human.agi, 24)
+    equal(human.sta, 22)
+    equal(human.int, 20)
+    equal(human.spi, 20, "before the racial's per cent")
+    equal(human.health, 32, "the class's base health")
+    equal(human.mana, 0)
+    equal(human.percent.spi, 10, "The Human Spirit")
+    equal(human.class, "ROGUE")
+    equal(human.race, "Human")
+    equal(human.level, 2)
+    equal(human.classic, true, "under level 60: Classic's row")
+    equal(B.Stats("ROGUE", "Human", 1).agi, 23)
+    local orc = B.Stats("ROGUE", "Orc", 2)
+    equal(orc.str, 25)
+    equal(orc.agi, 21)
+    equal(orc.sta, 24)
+    equal(orc.int, 17)
+    equal(orc.spi, 23)
+    equal(next(orc.percent), nil)
+    -- a gnome's Expansive Mind is mana for a caster only
+    equal(B.Stats("ROGUE", "Gnome", 2).percent.mana, nil)
+    local gnome = B.Stats("MAGE", "Gnome", 2)
+    equal(gnome.percent.mana, 5)
+    equal(gnome.mana, 110)
+    equal(gnome.int, 27)
+    -- what comes back is the caller's own
+    human.str, human.percent.spi = 99, 99
+    equal(B.Stats("ROGUE", "Human", 2).str, 22)
+    equal(B.Stats("ROGUE", "Human", 2).percent.spi, 10)
+    equal(STATS_SMALL.races.Human.percent.spi, 10)
+    -- what cannot be built says why
+    local none, why = B.Stats("ROGUE", "Tauren", 2)
+    equal(none, nil)
+    check(string.find(why, "Tauren cannot be a Rogue", 1, true), why)
+    none, why = B.Stats("ROGUE", "Elf", 2)
+    equal(none, nil)
+    check(string.find(why, "no race", 1, true), why)
+    none, why = B.Stats("BARD", "Human", 2)
+    equal(none, nil)
+    check(string.find(why, "no class", 1, true), why)
+    none, why = B.Stats("ROGUE", "Human", 61)
+    equal(none, nil)
+    check(string.find(why, "1 to 60", 1, true), why)
+    none, why = B.Stats("ROGUE", "Human", 3)
+    equal(none, nil)
+    check(string.find(why, "no stats", 1, true), why)
+    -- a race by any spelling of its name
+    equal(B.Race("night elf"), "NightElf")
+    equal(B.Race("NIGHTELF"), "NightElf")
+    equal(B.Race(" Orc "), "Orc")
+    equal(B.Race("or"), nil)
+    equal(B.Race(nil), nil)
+    -- the races a class can be, in the table's order
+    local races = B.Races("MAGE")
+    equal(#races, 2)
+    equal(races[1].key, "Human")
+    equal(races[2].key, "Gnome")
+    equal(races[2].name, "Gnome")
+    equal(B.Races("ROGUE")[4].name, "Night Elf")
+    equal(B.Races("BARD"), nil)
+    ns.ClassStats = nil
+    none, why = B.Stats("ROGUE", "Human", 2)
+    equal(none, nil)
+    check(string.find(why, "no stats", 1, true), why)
+    equal(B.Races("MAGE"), nil)
+    equal(B.Race("orc"), nil)
+    equal(next(ns.errors), nil)
+end)
+
+scenario("the stats of every class at every level are in the addon: level 60 as measured on Forever, under it Classic's", function()
+    local held = {}
+    assert(loadfile("Data/ClassStats.lua"))("LoadoutLabForever", held)
+    local ns = start()
+    ns.ClassStats = held.ClassStats
+    local B = ns.Built
+    local classes = 0
+    for class in pairs(B.CLASSES) do
+        classes = classes + 1
+        local races = B.Races(class)
+        check(#races >= 3, class .. ": three races at least")
+        local was
+        for level = 1, 60 do
+            local row = B.Stats(class, races[1].key, level)
+            check(row, class .. " " .. level)
+            for _, stat in ipairs({ "str", "agi", "sta", "int", "spi" }) do
+                check(row[stat] >= 10 and row[stat] <= 140, class .. " " .. level .. " " .. stat)
+                check(not was or row[stat] >= was[stat], class .. " " .. level .. ": " .. stat .. " never falls with a level")
+            end
+            check(row.health > 0 and row.mana >= 0, class .. " " .. level .. ": base health and mana")
+            equal(row.classic, level < 60)
+            was = row
+        end
+        for _, race in ipairs(races) do
+            check(B.Stats(class, race.key, 60), class .. " " .. race.key)
+        end
+    end
+    equal(classes, 9)
+    -- level 60 is what was measured on Forever
+    local function row(class, race, level)
+        local stats = B.Stats(class, race, level)
+        return table.concat({ stats.str, stats.agi, stats.sta, stats.int, stats.spi, stats.health }, " ")
+    end
+    equal(row("WARRIOR", "Human", 60), "120 80 110 30 45 1689")
+    equal(row("SHAMAN", "Dwarf", 60), "90 48 98 86 99 1280", "the dwarf shaman's sheet the row was measured from")
+    equal(row("HUNTER", "Orc", 60), "58 122 92 62 73 1467")
+    equal(B.Stats("PRIEST", "Human", 60).health, 1397)
+    equal(B.Stats("MAGE", "Human", 60).health, 1370)
+    equal(B.Stats("MAGE", "Human", 60).mana, 1213)
+    equal(B.Stats("WARRIOR", "Human", 60).points.crit, 1)
+    equal(B.Stats("WARRIOR", "NightElf", 60).points.dodge, 1)
+    equal(B.Stats("WARRIOR", "Orc", 60).side, 2)
+    equal(B.Stats("WARRIOR", "Human", 60).side, 1)
+    -- under it, Classic's
+    equal(row("ROGUE", "Human", 29), "43 64 42 26 31 " .. B.Stats("ROGUE", "Human", 29).health, "a human's sheet shows 32: 31 and The Human Spirit")
+    equal(row("WARRIOR", "Human", 1):sub(1, 14), "23 20 22 20 20")
+    equal(B.Stats("WARRIOR", "Human", 60).percent.spi, 10)
+    equal(B.Stats("WARRIOR", "Tauren", 60).percent.health, 5)
+    local paladins = B.Races("PALADIN")
+    equal(#paladins, 3)
+    equal(paladins[1].key .. " " .. paladins[2].key .. " " .. paladins[3].key, "Human Dwarf Undead")
+    equal(B.Race("windshaper skyborne"), "WindshaperSkyborne")
+    local toc = io.open("LoadoutLabForever.toc"):read("a")
+    check(toc:find("Data\\ClassStats.lua", 1, true), "the game is told to load it")
+    check(toc:find("Data\\ClassStats.lua", 1, true) < toc:find("\nBuilt.lua", 1, true), "before the built character")
+end)
+
+-- within a tolerance of its own (near's is a thousandth: too wide for what a point of a stat gives)
+local function close(actual, expected, tolerance, message)
+    if type(actual) ~= "number" or math.abs(actual - expected) > tolerance then
+        error((message and (message .. ": ") or "") .. "expected " .. tostring(expected) .. ", got " .. tostring(actual), 2)
+    end
+end
+
+local function realStats(ns)
+    local held = {}
+    assert(loadfile("Data/ClassStats.lua"))("LoadoutLabForever", held)
+    ns.ClassStats = held.ClassStats
+    return held.ClassStats
+end
+
+scenario("a built character's sheet: attack power, crit, health and mana out of its stats, by its class's rules", function()
+    local ns = start()
+    realStats(ns)
+    local B = ns.Built
+    -- an orc rogue of 29: the class's row 43 64 42 26 31, the orc's 3 -3 2 -3 3
+    local known = B.Known("ROGUE", "Orc", 29)
+    equal(known.built, true)
+    equal(known.told, true)
+    equal(known.level, 29)
+    equal(table.concat({ known.str, known.agi, known.sta, known.int, known.spi }, " "), "46 61 44 23 34")
+    equal(known.apPerStr, 1)
+    equal(known.apPerAgi, 1)
+    equal(known.rapPerAgi, 1)
+    close(known.critPerAgi, 0.0800, 0.0003, "between level 25's 0.0952 and level 40's 0.0556, by the points for a per cent")
+    close(known.dodgePerAgi, 2 * known.critPerAgi, 1e-9, "a rogue dodges twice over")
+    equal(known.sheet.ap, 29 * 2 - 20 + 46 + 61)
+    equal(known.sheet.rap, 29 - 10 + 61)
+    close(known.sheet.crit, 61 * known.critPerAgi, 1e-9)
+    equal(known.sheet.power, "energy")
+    equal(known.sheet.manaMax, 0)
+    equal(known.sheet.told, true)
+    equal(known.sheet.health, B.Stats("ROGUE", "Orc", 29).health + 20 + 15 * (44 - 20))
+    equal(known.sheet.armor, 122)
+    close(known.sheet.main.low, 145 / 14 * 2, 1e-9, "bare hands: what the attack power alone lands")
+    equal(known.sheet.main.low, known.sheet.main.high)
+    equal(known.sheet.main.speed, 2)
+    close(known.sheet.shot.low, 80 / 14 * 2, 1e-9)
+    equal(known.guard.health, known.sheet.health)
+    close(known.guard.dodge, 61 * known.dodgePerAgi, 1e-9)
+    equal(known.guard.defense, 145)
+    equal(known.guard.parry, 5)
+    equal(known.hit.meleeHit, 0)
+    close(known.rating.meleeCrit, 1 / 14, 1e-9)
+    equal(known.castingShare, 0, "no talents: nothing of Spirit's regen runs on while casting")
+    for _, school in ipairs({ "holy", "fire", "nature", "frost", "shadow", "arcane" }) do
+        equal(known.sheet.spellPower[school], 0)
+    end
+    -- the user's level 21 hunter said 0.0633 crit a point of Agility, 0.0389 spell crit a point of Intellect,
+    -- 0.1266 dodge a point (2026-12-27): the 25-40 line run on under 25 gives them
+    local hunter = B.Known("HUNTER", "Orc", 21)
+    close(hunter.critPerAgi, 0.0633, 0.0006)
+    close(hunter.spellCritPerInt, 0.0389, 0.0012)
+    close(hunter.dodgePerAgi, 0.1266, 0.0012)
+    equal(hunter.rapPerAgi, 2)
+    equal(hunter.sheet.rap, 21 * 2 - 10 + 2 * hunter.agi)
+    equal(hunter.sheet.power, "mana")
+    close(hunter.mp5PerSpirit, 1.25, 1e-9, "as his level 21 hunter's")
+    close(hunter.sheet.mp5Idle, hunter.spi * 1.25, 1e-9)
+    equal(hunter.sheet.mp5Casting, 0)
+    -- level 60: Forever's own numbers
+    local shaman = B.Known("SHAMAN", "Orc", 60)
+    close(shaman.critPerAgi, 0.0508, 1e-9)
+    close(shaman.spellCritPerInt, 0.0169, 1e-9)
+    close(shaman.mp5PerSpirit, 0.625, 1e-9, "as his level 60 shaman's")
+    equal(shaman.apPerStr, 2)
+    equal(shaman.sheet.shot, nil, "no ranged attack power: nothing to shoot with")
+    close(shaman.sheet.crit, 1.7 + shaman.agi * 0.0508, 1e-9)
+    close(shaman.sheet.spellCrit, 2.3 + shaman.int * 0.0169, 1e-9)
+    equal(shaman.sheet.manaMax, 1520 + 20 + 15 * (shaman.int - 20))
+    local warrior = B.Known("WARRIOR", "Human", 60)
+    equal(warrior.sheet.ap, 400)
+    equal(warrior.spi, 49, "45 and The Human Spirit, floored")
+    close(warrior.sheet.crit, 80 * 0.05 + 1, 1e-9, "a human's point of crit")
+    equal(warrior.sheet.power, "rage")
+    equal(warrior.sheet.manaMax, 0)
+    equal(warrior.sheet.mp5Idle, 0)
+    close(B.Known("WARRIOR", "NightElf", 60).guard.dodge, 85 * 0.05 + 1, 1e-9, "a night elf's point of dodge")
+    -- a tauren's health, a gnome caster's mana
+    local tauren, orc = B.Known("WARRIOR", "Tauren", 60), B.Known("WARRIOR", "Orc", 60)
+    equal(tauren.sheet.health, math.floor((1689 + 20 + 15 * (tauren.sta - 20)) * 1.05))
+    equal(orc.sheet.health, 1689 + 20 + 15 * (orc.sta - 20))
+    local gnome = B.Known("MAGE", "Gnome", 60)
+    equal(gnome.sheet.manaMax, math.floor((1213 + 20 + 15 * (gnome.int - 20)) * 1.05))
+    equal(gnome.sheet.ap, -10 + gnome.str)
+    -- what is the same for every class is taken from your own sheet where it told
+    local lent = B.Known("ROGUE", "Orc", 29, { hpPerSta = 10, rating = { meleeHit = 0.5 } })
+    equal(lent.sheet.health, B.Stats("ROGUE", "Orc", 29).health + 20 + 10 * 24)
+    equal(lent.rating.meleeHit, 0.5)
+    close(lent.rating.meleeCrit, 1 / 14, 1e-9)
+    -- under the first level of the table the line runs on, down to a floor: never nothing, never absurd
+    for level = 1, 24 do
+        local low = B.Known("ROGUE", "Orc", level)
+        check(low.critPerAgi > 0.0952 and low.critPerAgi <= 0.0952 / B.CRIT_FLOOR + 1e-9, "level " .. level .. ": " .. low.critPerAgi)
+    end
+    close(B.Known("ROGUE", "Orc", 1).critPerAgi, 0.0952 / B.CRIT_FLOOR, 1e-9, "the floor")
+    close(B.Rate({ 0.10, 0.05 }, { 20, 40 }, 30), 1 / 15, 1e-9, "10 points at 20, 20 at 40: 15 at 30")
+    equal(B.Rate({ 0, 0 }, { 20, 40 }, 30), 0, "a class the stat gives nothing")
+    equal(B.Rate({ 0.10, 0.05 }, { 20, 40 }, 50), 0.05)
+    close(B.Rate({ 0.10, 0.05, 0.01 }, { 20, 40, 60 }, 50), 1 / 60, 1e-9, "between the second and the third: 20 points at 40, 100 at 60")
+    close(B.Known("ROGUE", "Orc", 45).critPerAgi, 1 / ((1 / 0.0556 + 1 / 0.0427) / 2), 1e-6, "half way from level 40 to level 50")
+    close(B.Known("ROGUE", "Orc", 55).critPerAgi, 1 / ((1 / 0.0427 + 1 / 0.0345) / 2), 1e-6, "half way from level 50 to level 60")
+    close(B.SpiritMp5(40.5), 0.9375, 1e-9)
+    equal(B.SpiritMp5(5), 1.25)
+    -- what cannot be built says why
+    local none, why = B.Known("ROGUE", "Tauren", 29)
+    equal(none, nil)
+    check(string.find(why, "cannot be", 1, true), why)
+    equal(next(ns.errors), nil)
+end)
+
+scenario("viewing as a built character: class, settings and sheet are its own, and yours come back whole", function()
+    local ns = reporter()
+    realStats(ns)
+    ns.ClassSpells = ROGUE_SPELLS
+    local B, L = ns.Built, ns.Loadout
+    local ownCdb, ownKnown = ns.cdb, ns.Rates.known
+    local ownClass, ownLevel, ownSide = ns.class, ns.Level(), ns.Faction()
+    equal(B.Active(), nil)
+    equal(B.Own(), ownCdb)
+    equal(B.Leave(), false, "nothing to leave")
+    ownCdb.target = "boss"
+    ownCdb.role = L.RoleKey()
+    equal(B.Enter("ROGUE", "Orc", 29), true)
+    equal(ns.class, "ROGUE")
+    equal(ns.as.level, 29)
+    equal(ns.as.raceName, "Orc")
+    equal(ns.as.className, "Rogue")
+    equal(ns.as.classic, true)
+    equal(B.Words(), "a level 29 Orc Rogue")
+    equal(ns.Level(), 29)
+    equal(ns.Faction(), "Horde")
+    check(ns.cdb ~= ownCdb, "settings of its own")
+    equal(B.Own(), ownCdb)
+    equal(ns.Rates.known.built, true)
+    equal(ns.Rates.Borrowed(), true)
+    equal(ns.Rates.Refresh(), true, "nothing is asked of the game")
+    equal(ns.Rates.known.level, 29)
+    equal(ownKnown.level, 60, "yours is not written over")
+    equal(ns.Rates.Ready(), true)
+    equal(L.Mode(), "bis", "nothing is owned: the best there is to get")
+    equal(L.SetMode("mine"), false, "BiS only")
+    equal(L.Mode(), "bis")
+    equal(#ns.Pool.Gather(), 0, "it owns nothing")
+    equal(next(ns.Consumes.Buffs()), nil, "no buff of yours is on it")
+    equal(next(ns.Consumes.Carried()), nil)
+    equal(ns.Talents.Of(), ns.Talents.NONE, "no talents")
+    equal(ns.Talents.WhatIf(), nil)
+    equal(ns.Talents.Specs().built, true)
+    check(ns.Equip.Blocked():find("built character", 1, true), "nothing of it can be put on")
+    equal(ownCdb.as.class, "ROGUE")
+    equal(ownCdb.as.level, 29)
+    -- its roles are its class's
+    local roles = {}
+    for _, key in ipairs(L.Roles()) do
+        roles[#roles + 1] = key
+    end
+    check(#roles >= 1, "a rogue has a role")
+    for _, key in ipairs(roles) do
+        check(key ~= "healer", "a rogue does not heal: " .. table.concat(roles, " "))
+    end
+    -- a few settings are yours all the same; the rest are its own
+    equal(ns.cdb.target, "boss")
+    ns.cdb.target = "player"
+    equal(ownCdb.target, "player")
+    ns.cdb.weaveTrip = 3
+    equal(ownCdb.weaveTrip, nil)
+    equal(rawget(ns.cdb, "target"), nil)
+    local rogueCdb = ns.cdb
+    -- another one while one is on
+    equal(B.Enter("MAGE", "Human", 60), true)
+    equal(ns.class, "MAGE")
+    equal(ns.as.classic, false)
+    equal(ns.Faction(), "Alliance")
+    check(ns.cdb ~= rogueCdb and ns.cdb ~= ownCdb, "each class its own settings")
+    equal(ns.Rates.known.level, 60)
+    equal(ns.Rates.known.sheet.power, "mana")
+    -- one that cannot be: whoever was chosen stays
+    local ok, why = B.Enter("ROGUE", "Tauren", 29)
+    equal(ok, nil)
+    check(string.find(why, "cannot be", 1, true), why)
+    equal(ns.class, "MAGE")
+    -- back to the rogue: its settings of this session are still there
+    equal(B.Enter("ROGUE", "Human", 19), true)
+    equal(ns.cdb, rogueCdb)
+    equal(ns.cdb.weaveTrip, 3)
+    equal(ns.Rates.known.level, 19)
+    -- and yourself again
+    equal(B.Leave(), true)
+    equal(ns.class, ownClass)
+    equal(ns.cdb, ownCdb)
+    equal(ns.Rates.known, ownKnown)
+    equal(ns.Rates.Borrowed(), false)
+    equal(ns.as, nil)
+    equal(ns.Level(), ownLevel)
+    equal(ns.Faction(), ownSide)
+    equal(L.Mode(), "mine")
+    equal(L.SetMode("mine"), true)
+    equal(ownCdb.target, "player")
+    check(#ns.Pool.Gather() > 0, "your own gear is back")
+    equal(#Mock.violations, 0)
+    equal(next(ns.errors), nil)
+end)
+
+scenario("a built character's best in slot: what ITS class can hold and wear, with ITS spells - whatever the tooltip paints red for you", function()
+    local ns, state = reporter(function(state)
+        item(state, 2001, "Leather Cowl", "INVTYPE_HEAD", { [AP] = 40 })
+        item(state, 2002, "Plate Helm", "INVTYPE_HEAD", { [AP] = 900 })
+        item(state, 2003, "Rogue's Own Cowl", "INVTYPE_HEAD", { [AP] = 60 }, { lines = { { left = "Classes: Rogue", red = true } } })
+        item(state, 2004, "Cowl For Level 35", "INVTYPE_HEAD", { [AP] = 500 })
+        item(state, 2005, "Mail Coif", "INVTYPE_HEAD", { [AP] = 700 })
+        item(state, 2006, "Cowl Behind A Standing", "INVTYPE_HEAD", { [AP] = 800 },
+            { lines = { { left = "Requires The Watchers - Revered", red = true } } })
+        item(state, 3001, "Quick Sword", "INVTYPE_WEAPON", { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 20 },
+            { lines = { { leftText = "30 - 50 Damage", rightText = "Speed 2.00" }, { left = "Swords", red = true } } })
+        item(state, 3002, "Huge Axe", "INVTYPE_2HWEAPON", { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 90 },
+            { lines = { { leftText = "200 - 340 Damage", rightText = "Speed 3.00" } } })
+        state.idSpells = {
+            { id = 1759, name = "Sinister Strike", text = "An instant strike that causes 60 to 80 Physical damage.", cost = 45, powerType = 3 },
+            -- the id of Evasion is another spell to this client: its words are not a rogue's
+            { id = 5277, name = "Another Strike", text = "An instant strike that causes 900 to 950 Physical damage.", cost = 5, powerType = 3 },
+        }
+        state.pet = { name = "Fluffy", family = "Cat", level = 60, damage = { 60, 80 }, speed = 2, ap = 200, spells = {} }
+        state.auras = { "Some Buff Of Yours" }
+    end)
+    realStats(ns)
+    ns.ClassSpells = ROGUE_SPELLS
+    gear(ns, {
+        [1] = {
+            entry(2001, { class = 4, sub = 2, level = 30 }),
+            entry(2002, { class = 4, sub = 4, level = 30 }),                 -- plate: never a rogue's
+            entry(2003, { class = 4, sub = 2, level = 30, classes = 8 }),    -- the rogue's bit
+            entry(2004, { class = 4, sub = 2, level = 40, need = 35 }),
+            entry(2005, { class = 4, sub = 3, level = 30 }),                 -- mail: never a rogue's
+            entry(2006, { class = 4, sub = 2, level = 30, kind = "v" }),
+        },
+        [13] = { entry(3001, { class = 2, sub = 7, level = 30 }) },
+        [17] = { entry(3002, { class = 2, sub = 1, level = 30 }) },          -- a two-handed axe: not a rogue's
+    })
+    local B, L, W = ns.Built, ns.Loadout, ns.Window
+    equal(B.Enter("ROGUE", "Orc", 29), true)
+    for _ = 1, 120 do
+        Mock.frame()
+    end
+    local view = W.view
+    check(view and view.ready, "a view: " .. tostring(view and view.why))
+    equal(view.as.class, "ROGUE")
+    equal(view.as.level, 29)
+    equal(view.level, 29)
+    check(view.bis and not view.bis.loading, "the BiS set is worked out")
+    local row, piece = rowOf(ns, "Head")
+    equal(piece, "Rogue's Own Cowl", "its class's own piece - red for you, not for it; not plate, mail, level 35 nor the standing's")
+    equal(row.pick.source, "bis")
+    row, piece = rowOf(ns, "Main hand")
+    equal(piece, "Quick Sword", "a rogue trains swords, whatever your tooltip says; not the two-handed axe")
+    check(view.model and (view.model.set or 0) > 0, "a number: " .. tostring(view.noModel))
+    local names = {}
+    for _, ability in ipairs(view.model.abilities or {}) do
+        names[#names + 1] = ability.name
+    end
+    check(table.concat(names, ","):find("Sinister Strike", 1, true), "the rogue's own strike is in the model: " .. table.concat(names, ","))
+    check(not table.concat(names, ","):find("Stormstrike", 1, true), "your own spellbook is not its: " .. table.concat(names, ","))
+    check(not table.concat(names, ","):find("Earth Shock", 1, true), "your own spellbook is not its: " .. table.concat(names, ","))
+    local spells = {}
+    for _, spell in ipairs(ns.Spells.Known()) do
+        spells[#spells + 1] = spell.name
+    end
+    equal(table.concat(spells, ","), "Sinister Strike", "what the game told under the right name, nothing else")
+    check((B.stats.other or 0) >= 1, "the id that is another spell here is counted")
+    equal(next(ns.Consumes.Buffs()), nil, "a buff of yours is not on it")
+    equal(view.model.state.level, 29)
+    equal(view.model.pet, nil)
+    -- two weapons from level 10
+    equal(view.dualWield, true)
+    -- a hunter wears mail from 40, not at 39
+    gear(ns, { [1] = { entry(2001, { class = 4, sub = 2, level = 30 }), entry(2005, { class = 4, sub = 3, level = 30 }) } })
+    equal(B.Enter("HUNTER", "Orc", 39), true)
+    for _ = 1, 120 do
+        Mock.frame()
+    end
+    row, piece = rowOf(ns, "Head")
+    equal(piece, "Leather Cowl")
+    check(W.view.model, "a hunter's number from its shots alone: " .. tostring(W.view.noModel))
+    equal(W.view.model.pet, nil, "the pet at your side is yours, not a built hunter's")
+    -- a level line that is red for YOU and out of its reach still stands in its way
+    check(ns.Upgrades.Needs({ red = { "Requires Level 50" } }, entry(1, {}), 44) == nil, "level 50 is out of reach at 44")
+    equal(ns.Upgrades.Needs({ red = { "Requires Level 40" } }, entry(1, {}), 44), "", "level 40 is not")
+    equal(ns.Upgrades.Needs({ red = { "Plate" } }, entry(1, {}), 44), "", "a line red for what you are says nothing of it")
+    equal(B.Enter("HUNTER", "Orc", 40), true)
+    for _ = 1, 120 do
+        Mock.frame()
+    end
+    row, piece = rowOf(ns, "Head")
+    equal(piece, "Mail Coif")
+    -- yourself again: your own set, your own class's list
+    equal(B.Leave(), true)
+    for _ = 1, 40 do
+        Mock.frame()
+    end
+    equal(W.view.as, nil)
+    equal(W.view.bis, nil)
+    equal(L.Mode(), "mine")
+    equal(#Mock.violations, 0)
+    equal(next(ns.errors), nil)
+end)
+
+scenario("'/ll as': a class and a level (and a race), the player you have targeted, and yourself again", function()
+    local ns, state = reporter()
+    realStats(ns)
+    ns.ClassSpells = ROGUE_SPELLS
+    local B = ns.Built
+    Mock.printed = {}
+    Mock.slash("as rogue 29 night elf")
+    equal(ns.as.class, "ROGUE")
+    equal(ns.as.race, "NightElf")
+    equal(ns.as.level, 29)
+    check(printed("Viewing as a level 29 Night Elf Rogue"), table.concat(Mock.printed, " | "))
+    check(printed(ns.Window.BIS_WARNING), "BiS has to read the game's list the first time: its warning comes with it")
+    check(printed("Approximate"), "what it is")
+    check(printed("/ll as me"), "the way back")
+    Mock.printed = {}
+    Mock.slash("as")
+    check(printed("Viewing as a level 29 Night Elf Rogue"), "who is on")
+    check(printed("/ll as <class> <level> [race]"), "how to use it")
+    -- no race named: your own where it can be the class, else the class's first
+    Mock.slash("as warrior 60")
+    equal(ns.as.class, "WARRIOR")
+    equal(ns.as.race, B.DefaultRace("WARRIOR"))
+    Mock.slash("as paladin 60")
+    equal(ns.as.race, B.DefaultRace("PALADIN"))
+    -- what cannot be says so, and whoever is on stays
+    Mock.printed = {}
+    Mock.slash("as rogue 29 tauren")
+    check(printed("Tauren cannot be a Rogue"), table.concat(Mock.printed, " | "))
+    equal(ns.as.class, "PALADIN")
+    Mock.printed = {}
+    Mock.slash("as rogue 29 elf")
+    check(printed("no race 'elf'"), table.concat(Mock.printed, " | "))
+    Mock.printed = {}
+    Mock.slash("as rogue 99")
+    check(printed("1 to 60"), table.concat(Mock.printed, " | "))
+    -- yourself again
+    Mock.printed = {}
+    Mock.slash("as me")
+    equal(ns.as, nil)
+    check(printed("yourself again"), table.concat(Mock.printed, " | "))
+    Mock.printed = {}
+    Mock.slash("as me")
+    check(printed("yourself already"), table.concat(Mock.printed, " | "))
+    -- YOUR TARGET (the user, 2026-12-28: "also to be able to sim 'as target'")
+    Mock.printed = {}
+    Mock.slash("as target")
+    check(printed("you have no target"), table.concat(Mock.printed, " | "))
+    equal(ns.as, nil)
+    local target = { exists = true, player = false, class = "MAGE", level = 42, race = "Gnome", raceToken = "Gnome" }
+    _G.UnitExists = function(unit) return unit == "target" and target.exists end
+    _G.UnitIsPlayer = function(unit) return unit == "target" and target.player end
+    local unitClass, unitLevel, unitRace = _G.UnitClass, _G.UnitLevel, _G.UnitRace
+    _G.UnitClass = function(unit)
+        if unit == "target" then return "Mage", target.class end
+        return unitClass(unit)
+    end
+    _G.UnitLevel = function(unit)
+        if unit == "target" then return target.level end
+        return unitLevel(unit)
+    end
+    _G.UnitRace = function(unit)
+        if unit == "target" then return target.race, target.raceToken end
+        return unitRace and unitRace(unit)
+    end
+    Mock.printed = {}
+    Mock.slash("as target")
+    check(printed("your target is not a player"), table.concat(Mock.printed, " | "))
+    target.player = true
+    Mock.slash("as target")
+    equal(ns.as.class, "MAGE")
+    equal(ns.as.race, "Gnome")
+    equal(ns.as.level, 42)
+    -- the game's own word for an undead; a race the class cannot be is taken as the class's own first
+    target.class, target.race, target.raceToken, target.level = "WARLOCK", "Untoter", "Scourge", 60
+    Mock.slash("as target")
+    equal(ns.as.class, "WARLOCK")
+    equal(ns.as.race, "Undead")
+    target.class, target.race, target.raceToken = "DRUID", "Someone New", "Newcomer"
+    Mock.printed = {}
+    Mock.slash("as target")
+    equal(ns.as.class, "DRUID")
+    equal(ns.as.race, B.DefaultRace("DRUID"))
+    check(printed("taken as"), "said so: " .. table.concat(Mock.printed, " | "))
+    -- a level the game keeps to itself (a skull)
+    target.level = -1
+    Mock.printed = {}
+    Mock.slash("as target")
+    check(printed("did not tell your target's level"), table.concat(Mock.printed, " | "))
+    equal(ns.as.class, "DRUID", "whoever was on stays")
+    Mock.slash("as me")
+    _G.UnitClass, _G.UnitLevel, _G.UnitRace = unitClass, unitLevel, unitRace
+    _G.UnitExists, _G.UnitIsPlayer = nil, nil
+    equal(#Mock.violations, 0)
+    equal(next(ns.errors), nil)
+end)
+
+scenario("the window: 'View as' under '+' - yourself, your target, a class and its races; a lit chip whose box is the level; Mine says why not", function()
+    local ns, state = reporter(function(state)
+        state.idSpells = {
+            { id = 1759, name = "Sinister Strike", text = "An instant strike that causes 60 to 80 Physical damage.", cost = 45, powerType = 3 },
+        }
+    end)
+    realStats(ns)
+    ns.ClassSpells = ROGUE_SPELLS
+    local B, L, W = ns.Built, ns.Loadout, ns.Window
+    Mock.frame()
+    local function chip()
+        for _, words in ipairs(W.TopWords().chips) do
+            if words:sub(1, 3) == "As:" then
+                return words
+            end
+        end
+        return nil
+    end
+    equal(chip(), nil, "yourself: no chip")
+    local branch
+    for _, entry in ipairs(Mock.menu(_G.LoadoutLabForeverAdd)) do
+        if entry.text == "View as (what-if)" then
+            branch = entry
+        end
+    end
+    check(branch, "'+' has it")
+    equal(branch.items[1].text, "Myself")
+    equal(branch.items[1].selected, true)
+    equal(branch.items[2].text, "The player I have targeted")
+    local classes, rogue = {}, nil
+    for _, entry in ipairs(branch.items) do
+        if entry.items and #entry.items > 0 then
+            classes[#classes + 1] = entry.text
+            rogue = entry.text == "Rogue" and entry or rogue
+        end
+    end
+    equal(table.concat(classes, " "), "Warrior Paladin Hunter Rogue Priest Shaman Mage Warlock Druid", "every class, side by side")
+    local races = {}
+    for _, entry in ipairs(rogue.items) do
+        races[#races + 1] = entry.text
+    end
+    equal(table.concat(races, ", "), "Human, Dwarf, Night Elf, Gnome, High Order Skyborne, Orc, Undead, Troll, Windshaper Skyborne", "the races a rogue can be")
+    -- a class and a race: at your own level to begin with
+    Mock.printed = {}
+    rogue.items[6].pick()
+    Mock.frame()
+    equal(ns.as.class, "ROGUE")
+    equal(ns.as.race, "Orc")
+    equal(ns.as.level, 60, "your own level")
+    equal(chip(), "As: Orc Rogue, level 60")
+    check(printed("Viewing as a level 60 Orc Rogue"), table.concat(Mock.printed, " | "))
+    equal(_G.LoadoutLabForeverBis.tinted, "lit")
+    -- the level is the chip's box
+    local box = _G.LoadoutLabForeverAsLevel
+    equal(box:GetText(), "60")
+    box:SetText("29")
+    box:GetScript("OnEnterPressed")(box)
+    Mock.frame()
+    equal(ns.as.level, 29)
+    equal(ns.as.race, "Orc", "the same class and race")
+    equal(chip(), "As: Orc Rogue, level 29")
+    -- a level there is none of: said, and nothing changes
+    Mock.printed = {}
+    box:SetText("99")
+    box:GetScript("OnEnterPressed")(box)
+    Mock.frame()
+    equal(ns.as.level, 29)
+    check(printed("1 to 60"), table.concat(Mock.printed, " | "))
+    -- the menu shows who is on; another class starts at the level in use
+    for _, entry in ipairs(Mock.menu(_G.LoadoutLabForeverAdd)) do
+        if entry.text == "View as (what-if)" then
+            branch = entry
+        end
+    end
+    equal(branch.items[1].selected, false)
+    local mage
+    for _, entry in ipairs(branch.items) do
+        if entry.text == "Rogue" then
+            equal(entry.items[6].selected, true)
+            equal(entry.items[1].selected, false)
+        end
+        mage = entry.text == "Mage" and entry or mage
+    end
+    for _, entry in ipairs(Mock.menu(_G.LoadoutLabForeverAdd)) do
+        check(entry.text ~= "Talents (what-if)", "a what-if tree is of your own class: not offered for a built character")
+    end
+    mage.items[1].pick()
+    Mock.frame()
+    equal(ns.as.class, "MAGE")
+    equal(ns.as.level, 29)
+    equal(chip(), "As: Human Mage, level 29")
+    -- Mine says why not
+    Mock.printed = {}
+    _G.LoadoutLabForeverMine:Click()
+    Mock.frame()
+    equal(L.Mode(), "bis")
+    check(printed("A built character owns nothing: BiS only"), table.concat(Mock.printed, " | "))
+    -- '/ll model' says who the number is of
+    B.Enter("ROGUE", "Orc", 29)
+    for _ = 1, 60 do
+        Mock.frame()
+    end
+    Mock.printed = {}
+    Mock.slash("model")
+    check(printed("As a level 29 Orc Rogue. A built character", true), table.concat(Mock.printed, "\n"))
+    -- the report has it
+    Mock.slash("diag")
+    equal(ns.db.report.as.class, "ROGUE")
+    equal(ns.db.report.as.level, 29)
+    -- the chip's x: yourself again
+    W.chips.aslevel.clear:Click()
+    Mock.frame()
+    equal(ns.as, nil)
+    equal(chip(), nil)
+    -- ... and "Myself" in the menu
+    B.Enter("ROGUE", "Orc", 29)
+    Mock.frame()
+    branch.items[1].pick()
+    Mock.frame()
+    equal(ns.as, nil)
+    equal(L.Mode(), "mine")
+    equal(_G.LoadoutLabForeverMine.tinted, "lit")
+    Mock.slash("diag")
+    equal(ns.db.report.as, nil)
+    equal(#Mock.violations, 0)
+    equal(next(ns.errors), nil)
+end)
+
+------------------------------------------------------------------------
+-- 2026-12-28: "the legibility of set bonuses and stuff - seeing 2/0 set bonus (what does that mean) and 1/1
+-- for a set of 5"; "the lag when you open /ll"
+------------------------------------------------------------------------
+scenario("a set's line says how many pieces of how many and when the next bonus comes - whatever number the tooltip's header holds", function()
+    -- Forever's headers, as the user's saved file had them: "(2/0)" on a set of eight, "(1/1)" on a set of five
+    local function setOf(name, header, pieces, ...)
+        local lines = { name .. " " .. header }
+        for index = 1, pieces do
+            lines[#lines + 1] = "  Piece " .. index .. " of it"
+        end
+        lines[#lines + 1] = " "
+        for _, line in ipairs({ ... }) do
+            lines[#lines + 1] = line
+        end
+        lines[#lines + 1] = "<Made by Somebody>" -- (what stands under the bonuses is no piece of the set)
+        return { lines = lines }
+    end
+    local ns = start(nil, function(state)
+        local thunders = { "(3) Set: +40 Attack Power.", "(5) Set: +20 Stamina.", "(8) Set: +10 Strength." }
+        item(state, 1001, "Thunder Helm", "INVTYPE_HEAD", { [AP] = 20 }, setOf("The Five Thunders", "(2/0)", 8, table.unpack(thunders)))
+        item(state, 1002, "Thunder Chest", "INVTYPE_CHEST", { [AP] = 20 }, setOf("The Five Thunders", "(2/0)", 8, table.unpack(thunders)))
+        item(state, 1005, "Thunder Legs", "INVTYPE_LEGS", { [AP] = 20 }, setOf("The Five Thunders", "(2/0)", 8, table.unpack(thunders)))
+        -- a tooltip that names no pieces: the last bonus says how many there are
+        item(state, 1010, "Defias Gloves", "INVTYPE_HAND", { [AP] = 20 }, setOf("Defias Enforcer's Garb", "(1/1)", 0,
+            "(2) Set: +10 Fire Resistance.", "(3) Set: +15 Stamina.", "(5) Set: +30 Attack Power."))
+        Mock.wear(1, 1001)
+        Mock.wear(5, 1002)
+        Mock.wear(7, 1005)
+        Mock.wear(10, 1010)
+    end)
+    open()
+    local W, L = ns.Window, ns.Loadout
+    local words = Mock.plain(W.SetWords(W.view))
+    check(string.find(words, "The Five Thunders, 3 of 8 pieces: +40 Attack Power (next bonus at 5)", 1, true), words)
+    check(string.find(words, "Defias Enforcer's Garb, 1 of 5 pieces: no bonus yet (first at 2)", 1, true), words)
+    check(not string.find(words, "/", 1, true), "no '2/0': " .. words)
+    equal(Mock.plain(W.w.sets:GetText()), words, "drawn under the stats")
+    local by = {}
+    for _, set in ipairs(W.view.sets) do
+        by[set.name] = set
+    end
+    equal(by["The Five Thunders"].total, 8, "the pieces the tooltip names")
+    equal(by["The Five Thunders"].header, "The Five Thunders (2/0)", "the game's own line is kept for the report")
+    equal(by["The Five Thunders"].listed, 8)
+    equal(by["Defias Enforcer's Garb"].total, 5, "the pieces its last bonus takes")
+    Mock.printed = {}
+    Mock.slash("sets")
+    check(printed("The Five Thunders: 3 of 8 pieces in the set shown."), table.concat(Mock.printed, " | "))
+    check(printed("Defias Enforcer's Garb: 1 of 5 pieces in the set shown."), table.concat(Mock.printed, " | "))
+    -- how many a set has: the most of what the tooltip names, what the last bonus takes, and a header's number that is no nonsense
+    equal(L.SetSize(0, 0, { { need = 3 }, { need = 5 }, { need = 8 } }), 8)
+    equal(L.SetSize(9, 0, { { need = 2 }, { need = 8 } }), 9)
+    equal(L.SetSize(0, 9, { { need = 2 }, { need = 8 } }), 9)
+    equal(L.SetSize(2, 8, { { need = 2 } }), 8)
+    equal(L.SetSize(0, 40, { { need = 2 } }), 2, "a header's forty is nonsense")
+    equal(L.SetSize(0, 1, { { need = 2, guessed = true } }), nil, "a guessed count is no size")
+    equal(L.SetSize(nil, nil, {}), nil)
+    -- in words
+    equal(W.SetCount({ count = 2 }), "2 pieces")
+    equal(W.SetCount({ count = 1 }), "1 piece")
+    equal(W.SetCount({ count = 1, total = 5 }), "1 of 5 pieces")
+    equal(W.SetCount({ count = 3, total = 2 }), "3 pieces", "fewer than are on: not said")
+    equal(next(ns.errors), nil)
+end)
+
+scenario("the window opens on what it last showed: the set is worked out again only when something changed - and then a frame after the window is up", function()
+    local clock = 0
+    _G.debugprofilestop = function()
+        clock = clock + 5
+        return clock
+    end
+    local ns, state = reporter()
+    ns.Job.BUDGET = math.huge -- (this clock is for what is timed here: the sums themselves stay whole)
+    local W, L, P = ns.Window, ns.Loadout, ns.Pool
+    for _ = 1, 80 do
+        Mock.frame()
+    end
+    local numbers = W.roleNumbers
+    check(next(numbers) ~= nil, "the other roles' numbers are in")
+    local sums, gathers, was = L.stats.computes, P.stats.gathers, W.view
+    local function settle()
+        for _ = 1, 80 do
+            Mock.frame()
+        end
+        sums, gathers, was = L.stats.computes, P.stats.gathers, W.view
+    end
+    local function close()
+        Mock.slash("")
+        equal(W.IsShown(), false)
+    end
+    local function reopen()
+        Mock.slash("")
+        equal(W.IsShown(), true)
+    end
+    -- closed and opened again with nothing changed: not one sum, not even for the other roles' tabs
+    close()
+    gathers = P.stats.gathers -- (closing writes the report: it looks through the bags once)
+    reopen()
+    for _ = 1, 80 do
+        Mock.frame()
+    end
+    equal(L.stats.computes, sums)
+    equal(P.stats.gathers, gathers, "nothing gathered: no sum for a tab either")
+    equal(W.view, was)
+    equal(W.roleNumbers, numbers)
+    equal(W.stats.reused, 1)
+    -- a choice made while it was closed: worked out again - once the window is up, not in the same breath
+    close()
+    L.SetAgainst("undead")
+    reopen()
+    equal(L.stats.computes, sums, "the window is up first")
+    Mock.frame()
+    equal(L.stats.computes, sums + 1)
+    check(W.view ~= was, "a new view")
+    equal(W.stats.reused, 1)
+    -- what no message tells: the sheet's numbers
+    settle()
+    close()
+    state.model.ap = state.model.ap + 100
+    reopen()
+    Mock.frame()
+    equal(L.stats.computes, sums + 1, "more attack power on the sheet")
+    -- ... a buff on you
+    settle()
+    close()
+    state.auras = { "Some New Buff" }
+    reopen()
+    Mock.frame()
+    equal(L.stats.computes, sums + 1, "a buff came")
+    -- ... or five minutes gone by
+    settle()
+    close()
+    state.now = state.now + W.REUSE_FOR + 1
+    reopen()
+    Mock.frame()
+    equal(L.stats.computes, sums + 1, "too long ago")
+    -- within the five minutes: as it stood
+    settle()
+    close()
+    state.now = state.now + W.REUSE_FOR - 1
+    reopen()
+    Mock.frame()
+    equal(L.stats.computes, sums)
+    equal(W.stats.reused, 2)
+    -- a fight came and went while it was closed
+    close()
+    Mock.combat(true)
+    Mock.combat(false)
+    reopen()
+    Mock.frame()
+    equal(L.stats.computes, sums + 1)
+    -- asked for while it is up: always
+    settle()
+    W.Refresh()
+    Mock.frame()
+    equal(L.stats.computes, sums + 1)
+    -- a BiS list still being read is never "what it last showed": the draw is what moves it on
+    settle()
+    equal(W.Reusable(), true)
+    W.view.bis = { loading = true }
+    equal(W.Reusable(), false)
+    W.view.bis = nil
+    equal(W.Reusable(), true)
+    -- how long things take is kept for the report: the sum by its stages, the window's sum and draw, a tab's number
+    local timing = W.stats.timing
+    check(timing.compute.count >= 5 and timing.compute.last > 0 and timing.compute.most >= timing.compute.last, "the sums are timed")
+    check(timing.draw.count == timing.compute.count and timing.draw.last > 0, "and the draws")
+    check(timing.tab.count >= 1 and timing.tab.sum > 0, "and the other roles' numbers")
+    for _, stage in ipairs({ "gather", "pieces", "search", "numbers", "enchants" }) do
+        local told = L.stats.stages[stage]
+        check(told and told.count >= 1 and told.last > 0 and told.sum >= told.last, "the stage '" .. stage .. "' is timed")
+    end
+    Mock.slash("diag")
+    local report = ns.db.report.timing
+    equal(report.opens, W.stats.opens)
+    equal(report.reused, 2)
+    check(report.stages.search.count >= 1 and report.window.compute.count >= 1, "in the report")
+    -- a client without that clock: nothing is timed, nothing breaks
+    _G.debugprofilestop = nil
+    local count = W.stats.timing.compute.count
+    W.Refresh()
+    Mock.frame()
+    equal(W.stats.timing.compute.count, count)
+    equal(#Mock.violations, 0)
+    equal(next(ns.errors), nil)
+end)
+
+-- (the user, 2026-12-28: "when i exclude raid gear im seeing the ony head ring reward: this is a quest reward
+-- but the drop comes from raid. i want that nuance recorded")
+scenario("a quest's reward that takes a raid drop is the raid's too: said on its source, and left out with Raids unticked", function()
+    local ns, state = bisWorld(function(state)
+        item(state, 2030, "Head Ring Helm", "INVTYPE_HEAD", { [AP] = 500 })
+        item(state, 2031, "Errand Helm", "INVTYPE_HEAD", { [AP] = 400 })
+        item(state, 2032, "Forged Helm", "INVTYPE_HEAD", { [AP] = 450 })
+    end)
+    local L, W, U = ns.Loadout, ns.Window, ns.Upgrades
+    ns.GearData.names[#ns.GearData.names + 1] = "The Forging"
+    local forging = #ns.GearData.names
+    ns.GearData.slots[1] = table.concat({ ns.GearData.slots[1], entry(2030, { kind = "q", level = 70 }),
+        entry(2031, { kind = "q", level = 68 }), entry(2032, { kind = "q", level = 69, name = forging, zone = 2159 }) }, ";")
+    ns.GearData.pieces = ns.GearData.pieces + 3
+    ns.GearData.zones[2159] = "Onyxia's Lair"
+    ns.GearData.through = { [2159] = "2030,2032" }
+    U.Forget()
+    -- the nuance, by the piece
+    local byId = {}
+    for _, each in ipairs(U.Entries(1)) do
+        byId[each.id] = each
+    end
+    local zone, name = U.Through(byId[2030])
+    equal(zone, 2159)
+    equal(name, "Onyxia's Lair")
+    equal(U.Through(byId[2031]), nil, "a plain quest's reward needs no raid")
+    equal(U.Through(nil), nil)
+    local tag, words = U.Source(byId[2030])
+    equal(tag, "Quest")
+    equal(words, "takes a raid drop: Onyxia's Lair")
+    tag, words = U.Source(byId[2032])
+    equal(words, "The Forging, Onyxia's Lair (takes the raid)")
+    tag, words = U.Source(byId[2031])
+    equal(words, "", "and a plain quest says nothing of a raid")
+    local function head()
+        local _, piece = rowOf(ns, "Head")
+        return piece
+    end
+    L.SetMode("bis")
+    Mock.frame()
+    equal(head(), "Head Ring Helm")
+    -- Quests stay ticked, Raids go: both pieces that take the raid are left out
+    U.SetSource("raid", false)
+    Mock.frame()
+    equal(head(), "Errand Helm")
+    equal(U.SourceAllowed(byId[2030], nil), false)
+    equal(U.SourceAllowed(byId[2032], nil), false)
+    equal(U.SourceAllowed(byId[2031], nil), true)
+    -- and the slot's list leaves them out as well
+    local list = U.List(W.view, 1)
+    for _, row in ipairs(list.rows) do
+        check(not (row.entry and (row.entry.id == 2030 or row.entry.id == 2032)), "not in the list with Raids unticked")
+    end
+    U.SetSource("raid", true)
+    U.SetSource("quest", false)
+    Mock.frame()
+    check(head() ~= "Head Ring Helm" and head() ~= "Errand Helm" and head() ~= "Forged Helm", "a quest's reward still goes with Quests")
+    U.SetSourcesAll()
+    -- the shipped list names the rings for Onyxia's head and the blade forged in her breath so
+    local holder = {}
+    assert(loadfile("Data/Gear.lua", "t", {}))("LoadoutLabForever", holder)
+    local ony = "," .. tostring(holder.GearData.through[2159]) .. ","
+    for _, id in ipairs({ 18403, 18404, 18406, 18348 }) do
+        check(string.find(ony, "," .. id .. ",", 1, true) ~= nil, "through Onyxia's Lair: " .. id)
+    end
+    equal(holder.GearData.zones[2159], "Onyxia's Lair")
+    equal(next(ns.errors), nil)
+end)
+
+-- (the user, 2026-12-28: "it also says sulfuron hammer is my bis in game although there are materials to craft
+-- it not currently available afaik")
+scenario("a crafted piece whose material only a closed raid gives is left out; the shipped recipes name the Sulfuron Hammer so", function()
+    local ns = start(nil, function(state)
+        item(state, 1001, "Old Helm", "INVTYPE_HEAD", { [STR] = 10 })
+        item(state, 2001, "Core Helm", "INVTYPE_HEAD", { [STR] = 60 })
+        item(state, 2002, "Thorium Helm", "INVTYPE_HEAD", { [STR] = 50 })
+        Mock.wear(1, 1001)
+    end)
+    gear(ns, { [1] = { entry(2001, { kind = "c" }), entry(2002, { kind = "c" }) } }, nil, { [2717] = "Molten Core" })
+    ns.CraftData = { behind = { [2717] = "2001,17193" } }
+    ns.Upgrades.Forget()
+    open()
+    click(ns, "Head")
+    equal(#listed(ns), 1)
+    equal(listed(ns)[1], "Thorium Helm +80 Crafted")
+    equal(ns.UpgradeList.list.closed, 1)
+    equal(ns.Upgrades.Closed({ id = 2001, zone = 0, kind = "c" }), "Molten Core")
+    equal(ns.Upgrades.Closed({ id = 2002, zone = 0, kind = "c" }), nil)
+    -- the raid opens: the piece is there
+    ns.Upgrades.CLOSED[2717] = nil
+    ns.UpgradeList.Draw()
+    equal(#listed(ns), 2)
+    ns.Upgrades.CLOSED[2717] = true
+    -- the shipped file: the hammer of eight Sulfuron Ingots waits for Molten Core; a Lionheart Helm does not
+    local holder = {}
+    local chunk = assert(loadfile("Data/Crafts.lua", "t", {}))
+    chunk("LoadoutLabForever", holder)
+    local data = holder.CraftData
+    check(type(data.recipes) == "string" and #data.recipes > 10000, "the recipes are there")
+    local function waits(id)
+        for zone, ids in pairs(data.behind) do
+            if string.find("," .. ids .. ",", "," .. id .. ",", 1, true) then
+                return zone
+            end
+        end
+        return nil
+    end
+    equal(waits(17193), 2717, "Sulfuron Hammer: Molten Core")
+    equal(waits(12640), nil, "Lionheart Helm: nothing of a closed raid")
+    for zone in pairs(data.behind) do
+        check(ns.Upgrades.CLOSED[zone] == true, "every raid named is a closed one: " .. tostring(zone))
+    end
+    equal(next(ns.errors), nil)
+end)
+
+-- (the user, 2026-12-28: "can we build a max spend on reagants/upgrade type of feature?")
+local function auctionator(prices, asked)
+    _G.Auctionator = { API = { v1 = {
+        GetAuctionPriceByItemID = function(caller, id)
+            if asked then
+                asked[#asked + 1] = caller
+            end
+            return prices[id]
+        end,
+        GetAuctionAgeByItemID = function()
+            return 3
+        end,
+    } } }
+end
+
+scenario("prices: Auctionator's first, AHledger's on request; a made thing costs the cheaper of the auction and its materials", function()
+    _G.Auctionator, _G.AHledgerAPI = nil, nil
+    local ns = start(nil, function(state)
+        item(state, 100, "Bar", "", {}, { classID = 7 })
+        Mock.carry(0, 1, 100, { count = 4 })
+    end)
+    local P = ns.Prices
+    equal(P.Source(), nil, "no price addon")
+    equal(P.Auction(100), nil)
+    local asked = {}
+    auctionator({ [100] = 500, [101] = 2000, [5000] = 9000, [5002] = 0 }, asked)
+    P.Forget()
+    equal(P.Source(), "auctionator")
+    local price, age = P.Auction(100)
+    equal(price, 500)
+    equal(age, 3)
+    equal(asked[1], "LoadoutLabForever", "asked under the addon's own name")
+    equal(P.Auction(5002), nil, "a price of nothing is no price")
+    equal(P.Auction("x"), nil)
+    local count = #asked
+    P.Auction(100)
+    equal(#asked, count, "asked once while a list is built")
+    P.Forget()
+    P.Auction(100)
+    equal(#asked, count + 1, "and again for the next list")
+    -- AHledger: only when you say so, or when Auctionator is not there
+    _G.AHledgerAPI = { GetPrice = function(id)
+        return ({ [100] = { minBuyout = 700 }, [101] = { median = 1500 }, [102] = {} })[id]
+    end }
+    equal(P.Source(), "auctionator", "Auctionator first")
+    equal(P.SetPreferred("ahledger"), true)
+    equal(ns.db.prices, "ahledger", "kept with the account")
+    equal(P.Source(), "ahledger")
+    equal(P.Auction(100), 700)
+    equal(P.Auction(101), 1500, "the median where nothing is listed")
+    equal(P.Auction(102), nil)
+    equal(P.SetPreferred("tsm"), false)
+    _G.AHledgerAPI = nil
+    P.Forget()
+    equal(P.Source(), "auctionator", "the one you prefer is not loaded: the other")
+    equal(P.SetPreferred("auctionator"), true)
+    equal(ns.db.prices, nil)
+    -- what things are made of
+    ns.CraftData = { professions = { "Blacksmithing" },
+        recipes = "5000,1,300,1,100:2,101:3;5001,1,300,5,100:10;5003,1,300,1,5001:2,103:1;5004,1,1,1,101:1;5004,1,1,1,100:1",
+        names = "100=Bar;101=Gem;103=Dust;5001=Bolt" }
+    P.Reset()
+    equal(#P.Recipes(5000), 1)
+    equal(P.Recipes(5000)[1].profession, "Blacksmithing")
+    equal(P.Recipes(5000)[1].mats[2][2], 3)
+    equal(P.Recipes(1), nil)
+    equal(P.Name(101), "Gem")
+    equal(P.Name(1), nil)
+    local one, how = P.Unit(5000)
+    equal(one, 7000, "two bars and three gems are cheaper than the 90 silver it is listed at")
+    equal(how, "materials")
+    one, how = P.Unit(5001)
+    equal(one, 1000, "five from ten bars")
+    equal(how, "materials")
+    one, how = P.Unit(100)
+    equal(one, 500)
+    equal(how, "auction")
+    equal(P.Unit(5003), nil, "a material without a price: none")
+    equal(P.Unit(5004), 500, "of two recipes the cheaper")
+    auctionator({ [100] = 500, [101] = 2000, [5000] = 6000 })
+    P.Forget()
+    one, how = P.Unit(5000)
+    equal(one, 6000, "listed below its materials: bought")
+    equal(how, "auction")
+    auctionator({ [100] = 500, [101] = 2000, [5000] = 9000 })
+    P.Forget()
+    -- the way to one of a thing
+    local need, way, unknown, profession = P.Way(5000)
+    equal(way, "materials")
+    equal(need[100], 2)
+    equal(need[101], 3)
+    equal(profession, "Blacksmithing")
+    need, way = P.Way(100)
+    equal(way, "auction")
+    equal(need[100], 1)
+    need, way, unknown = P.Way(5003)
+    equal(need, nil)
+    equal(unknown[1], "Dust")
+    need, way = P.Way(nil, { { 100, 3, "Bar" } })
+    equal(way, "materials", "materials named by the asker: an enchant's")
+    equal(need[100], 3)
+    need, way, unknown = P.Way(nil, { { 103, 1 } })
+    equal(need, nil)
+    equal(unknown[1], "Dust")
+    need, way, unknown = P.Way(777)
+    equal(need, nil)
+    equal(unknown, nil, "nobody lists it and nothing makes it")
+    equal(P.Way(5001)[100], 2, "one of five made: a fifth of the craft")
+    -- what you hold is not bought again - once for everything bought together
+    local cost, buy = P.Cost({ { [100] = 3 } })
+    equal(cost, 0)
+    equal(#buy, 0)
+    cost, buy = P.Cost({ { [100] = 3 }, { [100] = 3, [101] = 1 } })
+    equal(cost, 2 * 500 + 2000, "four of the six bars are in the bags")
+    equal(buy[1].id, 100)
+    equal(buy[1].count, 2)
+    equal(buy[2].cost, 2000)
+    equal((P.Cost({ { [103] = 1 } })), nil)
+    -- gold, said and read
+    equal(P.Gold(3100000), "310g")
+    equal(P.Gold(1234500), "123g", "from a hundred gold on, whole gold alone")
+    equal(P.Gold(124000), "12g 40s")
+    equal(P.Gold(120000), "12g")
+    equal(P.Gold(8500), "85s")
+    equal(P.Gold(40), "40c")
+    equal(P.Gold(0), "0g")
+    equal(P.Gold(nil), "?")
+    equal(P.Parse("150"), 1500000)
+    equal(P.Parse("150g"), 1500000)
+    equal(P.Parse("12.5"), 125000)
+    equal(P.Parse("20g 50s"), 205000)
+    equal(P.Parse(7), 70000)
+    equal(P.Parse("off"), nil)
+    equal(P.Parse("0"), nil)
+    equal(P.Parse("20g5x"), nil)
+    equal(P.Parse(""), nil)
+    equal(P.Report().source, "auctionator")
+    _G.Auctionator = nil
+    equal(next(ns.errors), nil)
+end)
+
+local function buysWorld()
+    _G.Auctionator, _G.AHledgerAPI = nil, nil
+    local ns = start(nil, function(state)
+        enchantWorld(state)
+        item(state, 100, "Dust", "", {}, { classID = 7 })
+        item(state, 2001, "Auction Helm", "INVTYPE_HEAD", { [STR] = 25 }, { bind = 2 })
+        item(state, 2002, "Dear Helm", "INVTYPE_HEAD", { [STR] = 45 }, { bind = 2 })
+        item(state, 2003, "Dungeon Helm", "INVTYPE_HEAD", { [STR] = 99 })                      -- binds when picked up: not for gold
+        item(state, 2004, "Smith's Bracers", "INVTYPE_WRIST", { [STR] = 15 }, { bind = 2 })    -- crafted
+        item(state, 2005, "Unlisted Helm", "INVTYPE_HEAD", { [STR] = 60 }, { bind = 2 })
+        item(state, 2006, "Poor Helm", "INVTYPE_HEAD", { [STR] = 15 }, { bind = 2 })           -- dearer than a better one
+        item(state, 2007, "Other Unlisted Helm", "INVTYPE_HEAD", { [STR] = 50 }, { bind = 2 })
+        item(state, 2008, "Third Unlisted Helm", "INVTYPE_HEAD", { [STR] = 40 }, { bind = 2 })
+        Mock.carry(0, 1, 100, { count = 10 })
+    end)
+    enchantData(ns)
+    local rows = ns.EnchantData.rows
+    rows[1].mats = { { 100, 2, "Dust" } }                              -- gloves +10 Strength
+    rows[2].mats = { { 100, 8, "Dust" }, { 101, 2, "Shard" } }          -- gloves +17 Strength
+    rows[5].mats = { { 101, 1, "Shard" } }                             -- bracer +9 Strength
+    gear(ns, { [1] = { entry(2001), entry(2002), entry(2003, { kind = "d" }), entry(2005), entry(2006), entry(2007), entry(2008) },
+        [9] = { entry(2004, { kind = "c" }) } })
+    ns.CraftData = { professions = { "Blacksmithing" }, recipes = "2004,1,300,1,100:4,102:2", names = "100=Dust;101=Shard;102=Bar" }
+    ns.Prices.Reset()
+    -- a gold the dust, five a shard, three a bar; the helms 20 and 300 gold (the poor one 25); the bracers listed at 40
+    auctionator({ [100] = 10000, [101] = 50000, [102] = 30000, [2001] = 200000, [2002] = 3000000, [2004] = 400000, [2006] = 250000 })
+    return ns
+end
+
+scenario("best buys: with a budget the list marks the pieces and enchants that gain the most within it, one a slot", function()
+    local ns = buysWorld()
+    local S, W, UL = ns.Spend, ns.Window, ns.UpgradeList
+    open()
+    equal(S.Budget(), nil)
+    equal(S.Typed("spend"), "")
+    local function shown(list)
+        local out = {}
+        for _, row in ipairs(list.rows) do
+            local name, gain, source = UL.RowText(row)
+            out[#out + 1] = (row.buy.picked and "[x] " or "[ ] ") .. Mock.plain(name) .. " " .. Mock.plain(gain) .. " " .. Mock.plain(source)
+        end
+        return out
+    end
+    -- no budget: everything gold can get, the most gained per gold first (what you hold the materials of
+    -- before anything), nothing marked; a piece that binds when picked up is not there, nor one that a
+    -- cheaper piece of its slot beats, and of those without a price a slot's best two
+    local list = S.List(W.view)
+    equal(list.picked, 0)
+    equal(list.source, "auctionator")
+    equal(table.concat(shown(list), " | "), table.concat({
+        "[ ] +10 Strength - Enchant Gloves - Greater Strength +6 Hands - free: you have the materials",
+        "[ ] +9 Strength - Enchant Bracer - Superior Strength +18 Wrist - 5g, materials - 3.60 per gold",
+        "[ ] Smith's Bracers +20 Wrist - 6g, materials - 3.33 per gold",       -- listed at 40g: its materials are cheaper
+        "[ ] Auction Helm +40 Head - 20g, auction - 2.00 per gold",
+        "[ ] +17 Strength - Enchant Gloves - Superior Strength +20 Hands - 10g, materials - 2.00 per gold",
+        "[ ] Dear Helm +80 Head - 300g, auction - 0.27 per gold",
+        "[ ] Unlisted Helm +110 Head - no price: nobody lists it",
+        "[ ] Other Unlisted Helm +90 Head - no price: nobody lists it",
+    }, " | "))
+    equal(S.Status(list), "8 to buy. Type a budget on the Spend chip to have the best of them marked. Prices: Auctionator.")
+    -- 30 gold: the helm (20), the bracers (6) and the enchant that costs nothing - one buy a slot
+    equal(S.SetBudget(30), true)
+    equal(S.SetBudget(30), false, "the same again changes nothing")
+    equal(S.Budget(), 300000)
+    equal(ns.cdb.spend, 30, "kept with the character")
+    list = S.List(W.view)
+    equal(table.concat(shown(list), " | "), table.concat({
+        "[x] Auction Helm +40 Head - 20g, auction - 2.00 per gold",
+        "[x] Smith's Bracers +20 Wrist - 6g, materials - 3.33 per gold",
+        "[x] +10 Strength - Enchant Gloves - Greater Strength +6 Hands - free: you have the materials",
+        "[ ] +9 Strength - Enchant Bracer - Superior Strength +18 Wrist - 5g, materials - 3.60 per gold",
+        "[ ] +17 Strength - Enchant Gloves - Superior Strength +20 Hands - 10g, materials - 2.00 per gold",
+        "[ ] Dear Helm +80 Head - 300g, auction, over your budget",
+        "[ ] Unlisted Helm +110 Head - no price: nobody lists it",
+        "[ ] Other Unlisted Helm +90 Head - no price: nobody lists it",
+    }, " | "))
+    equal(list.picked, 3)
+    near(list.gain, 66)
+    equal(list.cost, 260000)
+    equal(S.Status(list), "Marked: +66 attack power for 26g of 30g (each gain counted alone). Prices: Auctionator.")
+    -- what is still to buy: two bars - the bracers' four dust and the enchant's two are in the bags
+    equal(#list.shopping, 2)
+    equal(list.shopping[1].id, 102)
+    equal(list.shopping[1].count, 2)
+    equal(list.shopping[2].id, 2001)
+    -- 16 gold: the gloves' better enchant (10) and the bracers (6) fit by their own prices - but both counted
+    -- the same ten dust. Together they are 18: the bracers go, the wrist takes its enchant (5) - 15 gold, +38
+    S.SetBudget(16)
+    list = S.List(W.view)
+    local marked = {}
+    for _, row in ipairs(list.rows) do
+        if row.buy.picked then
+            marked[#marked + 1] = row.piece and row.piece.name or row.name
+        end
+    end
+    equal(table.concat(marked, " / "), "Enchant Gloves - Superior Strength / Enchant Bracer - Superior Strength")
+    near(list.gain, 38)
+    equal(list.cost, 150000, "eight dust of yours, three shards bought")
+    check(list.cost <= S.Budget(), "never over the budget")
+    -- a budget nothing fits
+    S.SetBudget(0.5)
+    list = S.List(W.view)
+    equal(list.picked, 1, "what costs nothing still does")
+    equal(list.cost, 0)
+    S.SetBudget(nil)
+    equal(S.Budget(), nil)
+    equal(ns.cdb.spend, nil)
+    equal(S.SetBudget(-3), false)
+    equal(S.SetBudget("many"), false)
+    -- no price addon: said, and nothing listed
+    local kept = _G.Auctionator
+    _G.Auctionator = nil
+    list = S.List(W.view)
+    equal(list.why, "No prices: neither Auctionator nor AHledger is loaded.")
+    equal(#list.rows, 0)
+    equal(S.Status(list), list.why)
+    _G.Auctionator = kept
+    equal(S.List(nil).why, "The set has not been worked out yet.")
+    -- the Sources ticks hold here too: no bind on equip, no helm to buy
+    ns.Upgrades.SetSource("boe", false)
+    Mock.frame()
+    list = S.List(W.view)
+    for _, row in ipairs(list.rows) do
+        check(not row.piece, "only enchants are left: " .. tostring(row.piece and row.piece.name))
+    end
+    ns.Upgrades.SetSourcesAll()
+    Mock.frame()
+    equal(next(ns.errors), nil)
+    _G.Auctionator = nil
+end)
+
+scenario("the Spend chip: '+' adds it, a budget typed opens the Best buys panel, a click opens it again, the x takes the budget back", function()
+    local ns = buysWorld()
+    local S, W, UL = ns.Spend, ns.Window, ns.UpgradeList
+    open()
+    local function chips()
+        return table.concat(W.TopWords().chips, " / ")
+    end
+    check(not chips():find("Spend", 1, true), "no budget: no chip")
+    local add
+    for _, entry in ipairs(Mock.menu(_G.LoadoutLabForeverAdd)) do
+        if entry.text == "Max spend (best buys)" then
+            add = entry
+        end
+    end
+    check(add ~= nil, "'+' offers it")
+    add.pick()
+    Mock.frame()
+    check(chips():find("Spend g", 1, true), "the chip is there to type in: " .. chips())
+    equal(UL.IsShown(), false)
+    local box = _G.LoadoutLabForeverSpend
+    local computes = ns.Loadout.stats.computes
+    box:SetText("30")
+    box:GetScript("OnEnterPressed")(box)
+    Mock.frame()
+    equal(S.Budget(), 300000)
+    check(chips():find("Spend 30 g", 1, true), chips())
+    equal(ns.Loadout.stats.computes, computes, "a budget works no set out again")
+    equal(UL.IsShown(), true, "typed: the panel opens")
+    equal(UL.slot, "buys")
+    equal(UL.Title(), "Best buys for 30g")
+    equal(UL.StatusText(), "Marked: +66 attack power for 26g of 30g (each gain counted alone). Prices: Auctionator.")
+    equal(UL.w.lower:IsShown(), false, "no downgrades and no enchant switch on this list")
+    equal(UL.w.mode:IsShown(), false)
+    local first = UL.rows[1]
+    equal(Mock.plain(first.name:GetText()), "Auction Helm")
+    equal(Mock.plain(first.gain:GetText()), "+40")
+    equal(Mock.plain(first.source:GetText()), "Head - 20g, auction - 2.00 per gold")
+    equal(first.mark:IsShown(), true, "marked: one of the best buys")
+    equal(UL.rows[4].mark:IsShown(), false)
+    -- its tooltip says the price too; a made piece who makes it
+    first.scripts.OnEnter(first)
+    check(table.concat(_G.GameTooltip.lines, " / "):find("20g, auction", 1, true), table.concat(_G.GameTooltip.lines, " / "))
+    local bracers = UL.rows[2]
+    bracers.scripts.OnEnter(bracers)
+    check(table.concat(_G.GameTooltip.lines, " / "):find("6g, materials - made by Blacksmithing", 1, true), table.concat(_G.GameTooltip.lines, " / "))
+    local enchant = UL.rows[3]
+    enchant.scripts.OnEnter(enchant)
+    check(table.concat(_G.GameTooltip.lines, " / "):find("free: you have the materials", 1, true), table.concat(_G.GameTooltip.lines, " / "))
+    -- another budget typed: marked again at once
+    box:SetText("16")
+    box:GetScript("OnEnterPressed")(box)
+    Mock.frame()
+    equal(UL.Title(), "Best buys for 16g")
+    check(UL.StatusText():find("+38 attack power for 15g of 16g", 1, true), UL.StatusText())
+    -- a click on the chip closes the panel, another opens it
+    local chip = W.chips.spend
+    chip:Click("LeftButton")
+    equal(UL.IsShown(), false)
+    chip:Click("LeftButton")
+    equal(UL.IsShown(), true)
+    equal(UL.slot, "buys")
+    -- a slot's own list takes the panel; the chip brings the buys back
+    click(ns, "Head")
+    equal(UL.slot, 1)
+    chip:Click("LeftButton")
+    equal(UL.slot, "buys")
+    -- the x: no budget; the list stays, unmarked
+    chip.clear:Click()
+    Mock.frame()
+    equal(S.Budget(), nil)
+    equal(UL.Title(), "What gold can buy")
+    -- a right click takes it back as well
+    S.SetBudget(30)
+    Mock.frame()
+    chip:Click("RightButton")
+    Mock.frame()
+    equal(S.Budget(), nil)
+    -- the report keeps what the list said
+    S.SetBudget(30)
+    S.List(W.view)
+    local report = S.Report(W.view)
+    equal(report.budget, 30)
+    equal(report.prices.source, "auctionator")
+    equal(report.list.picked, 3)
+    equal(report.list.buys[1].name, "Auction Helm")
+    equal(report.list.buys[1].cost, 200000)
+    equal(report.list.buys[1].picked, true)
+    equal(next(ns.errors), nil)
+    _G.Auctionator = nil
+end)
+
+scenario("'/ll spend' sets the budget and says the buys in chat; '/ll prices' says and changes whose prices they are", function()
+    local ns = buysWorld()
+    local S = ns.Spend
+    open()
+    Mock.printed = {}
+    Mock.slash("spend 30")
+    equal(S.Budget(), 300000)
+    check(printed("Marked: +66 attack power for 26g of 30g"), table.concat(Mock.printed, " / "))
+    check(printed("+40  Auction Helm (Head): 20g, auction"), table.concat(Mock.printed, " / "))
+    check(printed("+6  Enchant Gloves - Greater Strength (Hands): free: you have the materials"), table.concat(Mock.printed, " / "))
+    check(printed("buy 2x Bar: 6g"), "the shopping: " .. table.concat(Mock.printed, " / "))
+    check(not printed("Dear Helm"), "what is not marked is not said")
+    Mock.printed = {}
+    Mock.slash("spend 20g 50s")
+    equal(S.Budget(), 205000)
+    Mock.slash("spend many")
+    check(printed("'/ll spend <gold>'"), "a word that is no gold")
+    equal(S.Budget(), 205000)
+    Mock.printed = {}
+    Mock.slash("spend off")
+    equal(S.Budget(), nil)
+    check(printed("8 to buy."), table.concat(Mock.printed, " / "))
+    check(printed("Enchant Bracer - Superior Strength (Wrist): 5g, materials"), "without a budget: the best by gain per gold")
+    -- whose prices
+    Mock.printed = {}
+    Mock.slash("prices")
+    check(printed("Prices: Auctionator."), table.concat(Mock.printed, " / "))
+    Mock.printed = {}
+    Mock.slash("prices ahledger")
+    check(printed("Prices: Auctionator (AHledger is not loaded)."), table.concat(Mock.printed, " / "))
+    equal(ns.db.prices, "ahledger")
+    Mock.slash("prices auctionator")
+    Mock.printed = {}
+    Mock.slash("prices tsm")
+    check(printed("'/ll prices auctionator' or '/ll prices ahledger'."), table.concat(Mock.printed, " / "))
+    _G.Auctionator = nil
+    Mock.printed = {}
+    Mock.slash("prices")
+    check(printed("No prices: neither Auctionator nor AHledger is loaded."), table.concat(Mock.printed, " / "))
+    equal(next(ns.errors), nil)
+end)
+
+scenario("consumables by the hour: under a cap the row takes what fits together, the most gained per gold first; none without a price", function()
+    _G.Auctionator, _G.AHledgerAPI = nil, nil
+    local ns = start(nil, function(state)
+        enhancement(state)
+        kit(state)
+        item(state, 1001, "Old Helm", "INVTYPE_HEAD", { [AP] = 20 })
+        Mock.wear(1, 1001)
+    end)
+    local S, W = ns.Spend, ns.Window
+    consumables(ns, KIT, { "Alchemy", "Cooking", "Blacksmithing" })
+    local function names()
+        local out = {}
+        for _, pick in ipairs(W.view.consumes.picks) do
+            out[#out + 1] = pick.name
+        end
+        return table.concat(out, ", ")
+    end
+    -- how often a thing is used up in an hour
+    near(S.UsesAnHour({ minutes = 60 }), 1)
+    near(S.UsesAnHour({ minutes = 15 }), 4)
+    near(S.UsesAnHour({ minutes = 120 }), 0.5)
+    near(S.UsesAnHour({ kind = "weapon", minutes = 0 }), 2, "an oil or a stone: half an hour")
+    near(S.UsesAnHour({}), 1)
+    near(S.UsesAnHour(nil), 1)
+    open()
+    equal(names(), "Elixir of the Mongoose, Elixir of Giants, Smoked Desert Dumplings")
+    equal(W.view.consumes.spend.source, nil, "no price addon: the row as ever, nothing priced")
+    equal(W.view.consumes.picks[1].anHour, nil)
+    equal(W.ConsumePrice(W.view.consumes.picks[1]), nil)
+    -- prices: the Mongoose 8 gold, Giants 2, the dumplings 1 (four an hour: 4 gold), Greater Agility 1
+    auctionator({ [13452] = 80000, [9206] = 20000, [20452] = 10000, [9187] = 10000 })
+    W.Refresh()
+    Mock.frame()
+    equal(names(), "Elixir of the Mongoose, Elixir of Giants, Smoked Desert Dumplings", "no cap: nothing changes")
+    local spend = W.view.consumes.spend
+    equal(spend.cap, nil)
+    equal(spend.anHour, 80000 + 20000 + 40000)
+    equal(W.view.consumes.picks[3].anHour, 40000, "a quarter of an hour's food: four an hour")
+    equal(W.view.consumes.picks[3].each, 10000)
+    equal(W.ConsumePrice(W.view.consumes.picks[3]), "About 4g an hour (1g each).")
+    equal(W.ConsumePrice({ anHour = 40000, each = 10000, on = true }), nil, "one that is on you costs nothing more")
+    equal(W.ConsumePrice({ anHour = 40000, each = 10000, supply = true }), nil, "a potion to carry is not used by the hour")
+    equal(W.ConsumePrice(nil), nil)
+    local third = W.consumes[3]
+    third.scripts.OnEnter(third)
+    check(table.concat(_G.GameTooltip.lines, " / "):find("About 4g an hour (1g each).", 1, true), table.concat(_G.GameTooltip.lines, " / "))
+    -- a cap of 7 gold an hour: 14 is too much - the Mongoose (the least gained per gold) goes, and the
+    -- cheaper Agility elixir steps in: 1 + 2 + 4
+    local total = W.view.consumes.total
+    equal(S.SetSuppliesCap(7), true)
+    Mock.frame()
+    equal(S.SuppliesCap(), 70000)
+    equal(ns.cdb.suppliesCap, 7, "kept with the character")
+    equal(names(), "Elixir of Giants, Smoked Desert Dumplings, Elixir of Greater Agility")
+    spend = W.view.consumes.spend
+    equal(spend.anHour, 70000)
+    equal(table.concat(spend.left, ", "), "Elixir of the Mongoose")
+    check(W.view.consumes.total < total, "the number is with what is picked now")
+    -- 3 gold an hour: the food goes too
+    S.SetSuppliesCap(3)
+    Mock.frame()
+    equal(names(), "Elixir of Giants, Elixir of Greater Agility")
+    equal(W.view.consumes.spend.anHour, 30000)
+    -- one without a price is left out while a cap stands - and named
+    auctionator({ [13452] = 80000, [20452] = 10000, [9187] = 10000 })
+    S.SetSuppliesCap(20)
+    Mock.frame()
+    equal(names(), "Elixir of the Mongoose, Smoked Desert Dumplings")
+    equal(table.concat(W.view.consumes.spend.unpriced, ", "), "Elixir of Giants, Grilled Squid", "the ones that would add something")
+    -- the chip: '+' adds it, the box sets it, the x takes it back
+    local add
+    for _, entry in ipairs(Mock.menu(_G.LoadoutLabForeverAdd)) do
+        if entry.text == "Consumables: gold an hour" then
+            add = entry
+        end
+    end
+    check(add ~= nil, "'+' offers it")
+    check(table.concat(W.TopWords().chips, " / "):find("Consumables 20 g/h", 1, true), table.concat(W.TopWords().chips, " / "))
+    local box = _G.LoadoutLabForeverSupplies
+    box:SetText("12.5")
+    box:GetScript("OnEnterPressed")(box)
+    Mock.frame()
+    equal(S.SuppliesCap(), 125000)
+    equal(S.Typed("supplies"), "12.5")
+    W.chips.supplies.clear:Click()
+    Mock.frame()
+    equal(S.SuppliesCap(), nil)
+    -- '/ll supplies': what each costs, and the sum
+    auctionator({ [13452] = 80000, [9206] = 20000, [20452] = 10000, [9187] = 10000 })
+    Mock.printed = {}
+    Mock.slash("supplies 7")
+    equal(S.SuppliesCap(), 70000)
+    check(printed("Consumables: 7g an hour of 7g. Prices: Auctionator."), table.concat(Mock.printed, " / "))
+    check(printed("Smoked Desert Dumplings: 4g an hour (1g each)"), table.concat(Mock.printed, " / "))
+    check(printed("Left out for the cap: Elixir of the Mongoose."), table.concat(Mock.printed, " / "))
+    Mock.printed = {}
+    Mock.slash("supplies off")
+    equal(S.SuppliesCap(), nil)
+    check(printed("Consumables: 14g an hour (no cap: '/ll supplies <gold an hour>')"), table.concat(Mock.printed, " / "))
+    Mock.printed = {}
+    Mock.slash("supplies lots")
+    check(printed("'/ll supplies <gold an hour>'"), table.concat(Mock.printed, " / "))
+    _G.Auctionator = nil
+    equal(next(ns.errors), nil)
+end)
+
+-- (the user, 2026-12-28: "there's just so much lag" / "we need to urgently learn how to background processes
+-- and not have them take up the main ui")
+-- a clock that goes on by `step` milliseconds every time it is looked at
+local function ticking(step)
+    local now = 0
+    _G.debugprofilestop = function()
+        now = now + (step or 1)
+        return now
+    end
+end
+
+scenario("a job runs a sum in slices: a few milliseconds a frame, its answer once, when it is done", function()
+    local ns = start()
+    local J = ns.Job
+    -- outside a job: nothing
+    equal(J.Inside(), false)
+    J.Breathe()
+    equal(J.Busy(), false)
+    -- no clock (this harness, unless a scenario sets one): the sum runs whole inside Run
+    local got
+    local job = J.Run("sum", function()
+        local total = 0
+        for index = 1, 100 do
+            total = total + index
+            J.Breathe()
+        end
+        return total, "done"
+    end, function(ok, total, words)
+        got = { ok, total, words }
+    end)
+    equal(got[1], true)
+    equal(got[2], 5050)
+    equal(got[3], "done", "everything it returned")
+    equal(job.slices, 1)
+    equal(J.Running("sum"), false)
+    equal(J.Busy(), false)
+    -- a clock, a millisecond a look, three to a slice: the sum is cut
+    ticking(1)
+    J.BUDGET = 3
+    got = nil
+    local inside, steps = nil, 0
+    job = J.Run("sum", function()
+        inside = J.Inside()
+        for _ = 1, 20 do
+            steps = steps + 1
+            J.Breathe()
+        end
+        return steps
+    end, function(ok, total)
+        got = { ok, total }
+    end)
+    equal(inside, true)
+    equal(got, nil, "not done in its first slice")
+    check(steps > 0 and steps < 20, "the first slice ran at once, and stopped: " .. steps)
+    equal(J.Running("sum"), true)
+    equal(J.Busy(), true)
+    equal(J.Inside(), false, "between slices nothing is inside a job")
+    local before = steps
+    Mock.frame()
+    check(steps > before, "a frame: a slice more")
+    for _ = 1, 40 do
+        Mock.frame()
+    end
+    equal(got[1], true)
+    equal(got[2], 20)
+    equal(steps, 20, "every step once")
+    check(job.slices > 2, "in slices: " .. job.slices)
+    equal(J.Running("sum"), false)
+    -- in a fight: no slice
+    got, steps = nil, 0
+    J.Run("sum", function()
+        for _ = 1, 20 do
+            steps = steps + 1
+            J.Breathe()
+        end
+        return steps
+    end, function(ok, total)
+        got = { ok, total }
+    end)
+    before = steps
+    Mock.fire("PLAYER_REGEN_DISABLED")
+    for _ = 1, 10 do
+        Mock.frame()
+    end
+    equal(steps, before, "a fight: the sum waits")
+    Mock.fire("PLAYER_REGEN_ENABLED")
+    for _ = 1, 40 do
+        Mock.frame()
+    end
+    equal(got[2], 20, "and goes on after it")
+    -- a new job of the same name drops the old one: its answer never comes, and it is tidied up
+    local first, tidied, second = false, 0, nil
+    J.Run("sum", function()
+        for _ = 1, 20 do
+            J.Breathe()
+        end
+    end, function()
+        first = true
+    end, function()
+        tidied = tidied + 1
+    end)
+    J.Run("sum", function()
+        return "new"
+    end, function(ok, words)
+        second = words
+    end)
+    equal(second, "new")
+    for _ = 1, 40 do
+        Mock.frame()
+    end
+    equal(first, false, "the dropped job never answers")
+    equal(tidied, 1, "and what it left is tidied up")
+    -- dropped by name
+    local answered = false
+    J.Run("other", function()
+        for _ = 1, 20 do
+            J.Breathe()
+        end
+    end, function()
+        answered = true
+    end, function()
+        tidied = tidied + 1
+    end)
+    equal(J.Cancel("other"), true)
+    equal(J.Cancel("other"), false)
+    equal(tidied, 2)
+    for _ = 1, 40 do
+        Mock.frame()
+    end
+    equal(answered, false)
+    equal(J.Busy(), false)
+    -- two jobs: the older first, one slice a frame between them
+    local log = {}
+    for _, name in ipairs({ "a", "b" }) do
+        J.Run(name, function()
+            for _ = 1, 9 do
+                J.Breathe()
+            end
+            return name
+        end, function(ok, words)
+            log[#log + 1] = words
+        end)
+    end
+    for _ = 1, 60 do
+        Mock.frame()
+    end
+    equal(table.concat(log, ","), "a,b")
+    -- a sum that breaks: counted as the addon's error, tidied up, and answered with false
+    local broke
+    tidied = 0
+    J.Run("bad", function()
+        J.Breathe()
+        error("it broke", 0)
+    end, function(ok, why)
+        broke = { ok, why }
+    end, function()
+        tidied = tidied + 1
+    end)
+    for _ = 1, 10 do
+        Mock.frame()
+    end
+    equal(broke[1], false)
+    equal(broke[2], "it broke")
+    equal(tidied, 1)
+    equal(ns.errors["it broke"], 1)
+    Mock.errors = {}
+    equal(J.Report().failed, 1)
+    check(J.Report().yields > 0, "the stops are counted")
+end)
+
+scenario("the harness catches a job that stops inside a pcall: the game's Lua 5.1 cannot", function()
+    local ns = start()
+    ticking(1)
+    ns.Job.BUDGET = 1
+    ns.Job.Run("wrong", function()
+        ns.SafeCall(function()
+            for _ = 1, 5 do
+                ns.Job.Breathe()
+            end
+        end)
+    end, function() end)
+    for _ = 1, 10 do
+        Mock.frame()
+    end
+    check(#Mock.violations > 0 and Mock.violations[1]:find("stopped inside a pcall", 1, true) ~= nil, "seen: " .. tostring(Mock.violations[1]))
+    Mock.violations = {}
+end)
+
+scenario("the window works a whole raid's set out in the background: the same set and numbers, a slice a frame", function()
+    -- whole, as ever (no clock)
+    local ns = start(nil, resistWorld)
+    local L, W = ns.Loadout, ns.Window
+    open()
+    L.SetTargetKey(DEEPS)
+    Mock.frame()
+    for _ = 1, 30 do
+        Mock.frame() -- (the other roles' tabs)
+    end
+    local function picture(ns)
+        local W = ns.Window
+        local out = { tostring(W.TopWords().number) }
+        for index, row in ipairs(W.view.rows) do
+            out[#out + 1] = tostring(row.pick and row.pick.piece.name or "-")
+        end
+        local tabs = {}
+        for key, known in pairs(W.roleNumbers) do
+            tabs[#tabs + 1] = key .. "=" .. ns.Window.Number(known.number)
+        end
+        table.sort(tabs)
+        out[#out + 1] = table.concat(tabs, ",")
+        out[#out + 1] = tostring(W.view.raid and #W.view.raid.bosses)
+        return table.concat(out, " | ")
+    end
+    local whole = picture(ns)
+    check(W.view.raid ~= nil and #W.view.raid.bosses > 3, "a raid's sums: " .. tostring(W.view.raid and #W.view.raid.bosses))
+    local sums = L.stats.computes
+    -- the same in slices: a clock, a millisecond a look
+    ns = start(nil, resistWorld)
+    L, W = ns.Loadout, ns.Window
+    local J = ns.Job
+    open()
+    ticking(2) -- (two milliseconds a look at the clock, one to a slice: wherever a sum may stop, it does)
+    J.BUDGET = 1
+    L.SetTargetKey(DEEPS)
+    Mock.frame()
+    equal(W.working, true, "the sum is under way")
+    equal(W.w.working:IsShown(), true, "and the window says so")
+    equal(W.view == nil or W.view.raid == nil, true, "nothing of it is shown before it is done")
+    equal(J.Running("view"), true)
+    -- meanwhile a sum asked straight - a slash command - is made whole, for what is really chosen
+    local straight = L.Compute()
+    equal(straight.ready, true)
+    check(straight.raid ~= nil, "the whole raid, though the job stands in the middle of one boss")
+    equal(#Mock.violations, 0, tostring(Mock.violations[1]))
+    local frames = 0
+    while (J.Busy() or W.working) and frames < 5000 do
+        Mock.frame()
+        frames = frames + 1
+    end
+    check(frames > 5, "it took frames: " .. frames .. ", stops: " .. J.Report().yields)
+    equal(W.working, false)
+    equal(W.w.working:IsShown(), false)
+    -- the tabs: a job a role, one at a time - none beside the set's own sum, none dropped for the next
+    local dropped = J.Report().dropped
+    W.TAB_STEP = 0 -- (a tab's turn comes every frame: only "one sum at a time" holds the next one back)
+    for _ = 1, 3000 do
+        Mock.frame()
+        check(not (J.Running("view") and J.Running("tab")), "a tab's sum beside the set's")
+    end
+    equal(J.Report().dropped, dropped, "no tab's sum was dropped for another")
+    equal(picture(ns), whole, "the same set, numbers and tabs as worked out whole")
+    equal(#Mock.violations, 0, tostring(Mock.violations[1]))
+    check(J.Report().yields > 10, "stopped often: " .. J.Report().yields)
+    -- something changes under way: the sum starts again, and the old one never paints
+    local draws = W.stats.draws
+    L.SetTargetKey("boss")
+    Mock.frame()
+    equal(J.Running("view"), true)
+    L.SetTargetKey(DEEPS)
+    Mock.frame()
+    check(J.Report().dropped > dropped, "the sum under way was dropped")
+    frames = 0
+    while (J.Busy() or W.working) and frames < 5000 do
+        Mock.frame()
+        frames = frames + 1
+    end
+    check(W.view.raid ~= nil, "the last one asked for is the one shown")
+    -- closing drops what is under way; the report is of a finished view; opening makes it again
+    W.Refresh()
+    Mock.frame()
+    equal(J.Running("view"), true)
+    _G.LoadoutLabForeverWindow:Hide()
+    equal(J.Running("view"), false, "a closed window works nothing out")
+    equal(J.Busy(), false)
+    check(type(ns.db.report) == "table" and ns.db.report.ready == true, "the report at the close is of a finished view")
+    _G.LoadoutLabForeverWindow:Show()
+    Mock.frame()
+    equal(J.Running("view"), true, "opened again: made again")
+    frames = 0
+    while (J.Busy() or W.working) and frames < 5000 do
+        Mock.frame()
+        frames = frames + 1
+    end
+    check(W.view.raid ~= nil)
+    equal(#Mock.violations, 0, tostring(Mock.violations[1]))
+    equal(next(ns.errors), nil)
+end)
+
+scenario("the bags' own event says nothing while nothing in them moved: an arrow shot or a potion drunk works no set out again", function()
+    local ns, state = start(nil, function(state)
+        item(state, 1001, "Old Helm", "INVTYPE_HEAD", { [STR] = 10 })
+        item(state, 1002, "Bag Helm", "INVTYPE_HEAD", { [STR] = 20 })
+        item(state, 3001, "Arrows", "", {}, { classID = 6 })
+        Mock.wear(1, 1001)
+        Mock.carry(0, 1, 1002)
+        Mock.carry(0, 2, 3001, { count = 200 })
+    end)
+    local L, P = ns.Loadout, ns.Pool
+    open()
+    Mock.fire("BAG_UPDATE_DELAYED")
+    Mock.frame()
+    local computes = L.stats.computes
+    -- a stack that shrinks: the same things in the same places
+    state.bags[0][2].count = 199
+    Mock.fire("BAG_UPDATE_DELAYED")
+    Mock.frame()
+    equal(L.stats.computes, computes, "an arrow shot: nothing worked out")
+    equal(P.stats.quiet, 1)
+    Mock.fire("BAG_UPDATE_DELAYED")
+    Mock.frame()
+    equal(L.stats.computes, computes)
+    -- a piece moves to another place: worked out again (a click to equip goes by the place)
+    state.bags[0][3], state.bags[0][1] = state.bags[0][1], nil
+    state.bagSize[0] = 3
+    Mock.fire("BAG_UPDATE_DELAYED")
+    Mock.frame()
+    check(L.stats.computes > computes, "a piece moved")
+    computes = L.stats.computes
+    -- a stack used up: its place is empty now
+    state.bags[0][2] = nil
+    Mock.fire("BAG_UPDATE_DELAYED")
+    Mock.frame()
+    check(L.stats.computes > computes, "the last arrow")
+    check(type(P.BagsLine()) == "string" and P.BagsLine():find("0:3=", 1, true) ~= nil, P.BagsLine())
+    equal(next(ns.errors), nil)
+end)
+
+scenario("one target's sum in slices - the searches, each consumable - comes to the same set, number and consumables", function()
+    local function world()
+        local ns = start(nil, function(state)
+            enhancement(state)
+            kit(state)
+            item(state, 1001, "Old Helm", "INVTYPE_HEAD", { [AP] = 20 })
+            item(state, 1002, "New Helm", "INVTYPE_HEAD", { [AP] = 60 })
+            Mock.wear(1, 1001)
+            Mock.carry(0, 1, 1002)
+        end)
+        consumables(ns, KIT, { "Alchemy", "Cooking", "Blacksmithing" })
+        return ns
+    end
+    local function picture(ns)
+        local W = ns.Window
+        local out = { tostring(W.TopWords().number), tostring(W.view.model and W.view.model.set), tostring(W.view.consumes and W.view.consumes.total) }
+        for _, row in ipairs(W.view.rows) do
+            out[#out + 1] = tostring(row.pick and row.pick.piece.name or "-")
+        end
+        for _, pick in ipairs(W.view.consumes and W.view.consumes.picks or {}) do
+            out[#out + 1] = pick.name
+        end
+        return table.concat(out, " | ")
+    end
+    local ns = world()
+    open()
+    local whole = picture(ns)
+    check(whole:find("Elixir of the Mongoose", 1, true) ~= nil, whole)
+    ns = world()
+    local J, W = ns.Job, ns.Window
+    ticking(2)
+    J.BUDGET = 1
+    open()
+    equal(J.Running("view"), true, "under way")
+    local frames = 0
+    while (J.Busy() or W.working) and frames < 5000 do
+        Mock.frame()
+        frames = frames + 1
+    end
+    check(frames > 8, "in many slices: " .. frames)
+    equal(picture(ns), whole)
+    equal(#Mock.violations, 0, tostring(Mock.violations[1]))
+    equal(next(ns.errors), nil)
+end)
+
+scenario("the Best buys list is made in the background too: 'Working it out...', then the same rows", function()
+    local ns = buysWorld()
+    local S, UL, J = ns.Spend, ns.UpgradeList, ns.Job
+    open()
+    S.SetBudget(30)
+    UL.OpenBuys()
+    local function rows()
+        local out = {}
+        for _, row in ipairs(UL.list.rows) do
+            local name, gain = UL.RowText(row)
+            out[#out + 1] = (row.buy and row.buy.picked and "[x] " or "[ ] ") .. Mock.plain(name) .. " " .. Mock.plain(gain)
+        end
+        return table.concat(out, " | ")
+    end
+    local whole, status = rows(), UL.StatusText()
+    check(whole:find("[x] Auction Helm +40", 1, true) ~= nil, whole)
+    UL.Close()
+    ticking(2)
+    J.BUDGET = 1
+    UL.OpenBuys()
+    equal(J.Running("list"), true)
+    equal(UL.working, true)
+    equal(UL.StatusText(), "Working it out...")
+    local frames = 0
+    while J.Running("list") and frames < 5000 do
+        Mock.frame()
+        frames = frames + 1
+    end
+    check(frames > 5, "in slices: " .. frames)
+    equal(UL.working, false)
+    equal(rows(), whole)
+    equal(UL.StatusText(), status)
+    equal(UL.Title(), "Best buys for 30g")
+    -- closing the panel drops the sum under way
+    S.SetBudget(16)
+    equal(J.Running("list"), true, "another budget: made again")
+    UL.Close()
+    equal(J.Running("list"), false)
+    equal(#Mock.violations, 0, tostring(Mock.violations[1]))
+    equal(next(ns.errors), nil)
+    _G.Auctionator = nil
+end)
+
+-- (the user, 2026-12-28: "can we do some caching" - his saved timings: 48 ms a gathering, 640 ms the numbers of
+-- one boss's sum, a whole dungeon's set several seconds)
+scenario("the gathering is kept while what you wear, what lies where in the bags and the bank stay the same", function()
+    local ns, state = start(nil, function(state)
+        item(state, 1001, "Old Helm", "INVTYPE_HEAD", { [STR] = 10 })
+        item(state, 1002, "Bag Helm", "INVTYPE_HEAD", { [STR] = 20 })
+        item(state, 1003, "Other Helm", "INVTYPE_HEAD", { [STR] = 15 })
+        item(state, 3001, "Arrows", "", {}, { classID = 6 })
+        Mock.wear(1, 1001)
+        Mock.carry(0, 1, 1002)
+        Mock.carry(0, 2, 3001, { count = 200 })
+    end)
+    local P = ns.Pool
+    local first = P.Gather()
+    local gathers = P.stats.gathers
+    local again = P.Gather()
+    equal(P.stats.gathers, gathers, "the same things in the same places: not gathered again")
+    equal(P.stats.kept, 1)
+    equal(#again, #first)
+    check(again[1] ~= first[1], "each asker has candidates of its own")
+    check(again[1].piece == first[1].piece, "of the same pieces")
+    again[1].scribble = true
+    equal(P.Gather()[1].scribble, nil, "what a sum wrote on a candidate is not handed to the next")
+    -- a stack that shrinks changes nothing
+    state.bags[0][2].count = 150
+    P.Gather()
+    equal(P.stats.gathers, gathers)
+    -- another piece on: gathered anew
+    state.bags[0][3] = nil
+    Mock.wear(1, 1002)
+    local list = P.Gather()
+    equal(P.stats.gathers, gathers + 1, "what is worn changed")
+    equal(list[1].piece.name, "Bag Helm")
+    -- a piece comes into the bags
+    Mock.carry(0, 4, 1003)
+    P.Gather()
+    equal(P.stats.gathers, gathers + 2, "a piece came")
+    -- the bank opens: its pieces count now
+    P.Gather()
+    equal(P.stats.gathers, gathers + 2)
+    Mock.fire("BANKFRAME_OPENED")
+    P.Gather()
+    equal(P.stats.gathers, gathers + 3, "the bank stands open")
+    Mock.fire("BANKFRAME_CLOSED")
+    P.Gather()
+    equal(P.stats.gathers, gathers + 4)
+    -- what was read is thrown away (a level gained): gathered anew
+    P.Forget()
+    P.Gather()
+    equal(P.stats.gathers, gathers + 5)
+    -- asked for anew
+    P.Dirty()
+    P.Gather()
+    equal(P.stats.gathers, gathers + 6)
+    P.Gather()
+    equal(P.stats.gathers, gathers + 6)
+    -- the game still owes an answer about a piece: nothing is kept until it has come
+    P.pending = true
+    P.Gather()
+    P.Gather()
+    check(P.stats.gathers >= gathers + 8, "while something is being asked of the game, every gathering is made")
+    P.pending = false
+    check(type(P.Line()) == "string" and P.Line():find("closed", 1, true) ~= nil, P.Line())
+    equal(next(ns.errors), nil)
+end)
+
+scenario("a whole raid's set gathers once, and picks its consumables once - for the set shown, not per boss nor per role tab", function()
+    local ns = start(nil, function(state)
+        enhancement(state)
+        resistWorld(state)
+        kit(state)
+    end)
+    consumables(ns, KIT, { "Alchemy", "Cooking", "Blacksmithing" })
+    local L, W, P, C = ns.Loadout, ns.Window, ns.Pool, ns.Consumes
+    open()
+    Mock.slash("target chillhowl")
+    Mock.slash("need fire 30") -- (one boss asks for something: its sum is its own)
+    L.SetTargetKey(DEEPS)
+    Mock.frame()
+    check(W.view.raid ~= nil and W.view.raid.groups > 1, "several sums: " .. tostring(W.view.raid and W.view.raid.groups))
+    local gathers, picks = P.stats.gathers, C.stats.picks
+    W.Refresh()
+    Mock.frame()
+    equal(P.stats.gathers, gathers, "a raid's sums share one gathering - and it was kept from the last")
+    equal(C.stats.picks - picks, 1, "the consumables are picked once for the whole raid's sum")
+    equal(#W.view.consumes.picks, 3, "and the set shown has them")
+    equal(W.view.pickConsumes, nil)
+    picks = C.stats.picks
+    for _ = 1, 40 do
+        Mock.frame() -- the other roles' tabs
+    end
+    check(next(W.roleNumbers) ~= nil, "the tabs have their numbers")
+    equal(C.stats.picks, picks, "a role tab's number picks no consumables: none are in it")
+    -- one target: once, as ever
+    L.SetTargetKey("boss")
+    Mock.frame()
+    equal(C.stats.picks, picks + 1)
+    equal(#W.view.consumes.picks, 3)
+    -- where the time goes is told by stage, the consumables' on their own
+    local now = 0
+    _G.debugprofilestop = function()
+        now = now + 1
+        return now
+    end
+    ns.Job.BUDGET = math.huge
+    W.Refresh()
+    Mock.frame()
+    for _, stage in ipairs({ "gather", "pieces", "search", "model", "sets", "consumes", "numbers", "enchants" }) do
+        check(type(L.stats.stages[stage]) == "table" and L.stats.stages[stage].count > 0, "timed: " .. stage)
+    end
+    _G.debugprofilestop = nil
+    equal(next(ns.errors), nil)
+end)
+
+scenario("'/ll as target' reads what the player wears by inspecting: their own set and number first, BiS a click away - and never their name", function()
+    local timers, asked, can, named = {}, nil, false, 0
+    local ns, state = reporter(function(state)
+        item(state, 5001, "Their Helm", "INVTYPE_HEAD", { [AP] = 50 })
+        item(state, 5002, "Their Sword", "INVTYPE_WEAPON", { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 30 },
+            { lines = { { leftText = "40 - 80 Damage", rightText = "Speed 2.00" } } })
+        item(state, 5003, "Their Ring", "INVTYPE_FINGER", { ITEM_MOD_STAMINA_SHORT = 10, ITEM_MOD_AGILITY_SHORT = 10 })
+        item(state, 2001, "Better Cowl", "INVTYPE_HEAD", { [AP] = 90 })
+        state.idSpells = {
+            { id = 1759, name = "Sinister Strike", text = "An instant strike that causes 60 to 80 Physical damage.", cost = 45, powerType = 3 },
+        }
+    end)
+    realStats(ns)
+    ns.ClassSpells = ROGUE_SPELLS
+    gear(ns, { [1] = { entry(2001, { class = 4, sub = 2, level = 30 }) } })
+    local B, L, W = ns.Built, ns.Loadout, ns.Window
+    local theirs = { [1] = Mock.link(5001), [16] = Mock.link(5002), [11] = Mock.link(5003) }
+    local unitClass, unitLevel, unitRace, unitName, itemLink = _G.UnitClass, _G.UnitLevel, _G.UnitRace, _G.UnitName, _G.GetInventoryItemLink
+    _G.UnitExists = function(unit) return unit == "target" end
+    _G.UnitIsPlayer = function(unit) return unit == "target" end
+    _G.UnitGUID = function(unit) return unit == "target" and "Player-1-ABC" or "Player-1-ME" end
+    _G.UnitClass = function(unit)
+        if unit == "target" then return "Rogue", "ROGUE" end
+        return unitClass(unit)
+    end
+    _G.UnitLevel = function(unit)
+        if unit == "target" then return 29 end
+        return unitLevel(unit)
+    end
+    _G.UnitRace = function(unit)
+        if unit == "target" then return "Orc", "Orc" end
+        return unitRace and unitRace(unit)
+    end
+    _G.UnitName = function(unit, ...)
+        named = named + (unit == "target" and 1 or 0)
+        return unitName and unitName(unit, ...)
+    end
+    _G.GetInventoryItemLink = function(unit, slot)
+        if unit == "target" then return theirs[slot] end
+        return itemLink(unit, slot)
+    end
+    _G.NotifyInspect = function(unit) asked = unit end
+    _G.CanInspect = function(unit) return unit == "target" and can end
+    _G.C_Timer = { After = function(delay, fn) timers[#timers + 1] = { delay = delay, fn = fn } end }
+    local function run(delay)
+        local list = timers
+        timers = {}
+        for _, timer in ipairs(list) do
+            if timer.delay == delay then
+                timer.fn()
+            else
+                timers[#timers + 1] = timer
+            end
+        end
+    end
+    -- the game will not let you inspect (too far away): said, and the class's best in slot alone
+    Mock.printed = {}
+    Mock.slash("as target")
+    equal(asked, nil)
+    equal(ns.as.class, "ROGUE")
+    equal(ns.as.gear, nil)
+    equal(L.Mode(), "bis")
+    check(printed("Their gear was not read: the game does not let you inspect your target"), table.concat(Mock.printed, " | "))
+    Mock.slash("as me")
+    -- it does: asked, and nothing changes until the game answers
+    can = true
+    Mock.printed = {}
+    Mock.slash("as target")
+    equal(asked, "target")
+    equal(ns.as, nil, "waiting for the game's answer")
+    check(printed("Reading what your target wears"), table.concat(Mock.printed, " | "))
+    -- somebody else's inspect answer (another addon's) is not this one
+    Mock.fire("INSPECT_READY", "Player-1-OTHER")
+    run(B.INSPECT_SETTLE)
+    equal(ns.as, nil)
+    -- the answer: the links are read a moment later (the game fills them in), and the view is theirs
+    Mock.fire("INSPECT_READY", "Player-1-ABC")
+    equal(ns.as, nil, "a moment for the links")
+    Mock.printed = {}
+    run(B.INSPECT_SETTLE)
+    equal(ns.as.class, "ROGUE")
+    equal(ns.as.race, "Orc")
+    equal(ns.as.level, 29)
+    equal(ns.as.gear[1], theirs[1])
+    equal(ns.as.gear[16], theirs[16])
+    equal(L.Mode(), "mine", "their own set first")
+    check(printed("Viewing as a level 29 Orc Rogue in the 3 pieces it wears"), table.concat(Mock.printed, " | "))
+    run(B.INSPECT_WAIT) -- (the wait that was set for no answer finds it answered)
+    equal(ns.as.gear[1], theirs[1])
+    for _ = 1, 60 do
+        Mock.frame()
+    end
+    local view = W.view
+    check(view.ready, tostring(view.why))
+    equal(view.bis, nil)
+    local row, piece = rowOf(ns, "Head")
+    equal(piece, "Their Helm")
+    equal(row.pick.source, "worn")
+    row, piece = rowOf(ns, "Main hand")
+    equal(piece, "Their Sword")
+    equal(#view.changes, 0, "nothing to change: it wears what it has")
+    -- the sheet is the built one WITH what it wears: 50 attack power, 10 Agility (1 a point), 10 Stamina (15 health a point)
+    local naked, dressed = ns.as.naked, ns.Rates.known -- (naked: as Built.Known has it, with what your own sheet lends)
+    equal(naked.sheet.ap, B.Known("ROGUE", "Orc", 29).sheet.ap)
+    equal(dressed.dressed, true)
+    close(dressed.sheet.ap, naked.sheet.ap + 50 + 10, 1e-6, "the helm's and the ring's Agility")
+    close(dressed.sheet.health, naked.sheet.health + 10 * naked.hpPerSta, 1e-6)
+    close(dressed.sheet.crit, naked.sheet.crit + 10 * naked.critPerAgi, 1e-6)
+    equal(dressed.agi, naked.agi + 10)
+    equal(dressed.sta, naked.sta + 10)
+    close(dressed.sheet.armor, naked.sheet.armor + 20, 1e-6, "two armor a point of Agility")
+    close(dressed.guard.health, dressed.sheet.health, 1e-6)
+    close(dressed.guard.dodge, naked.guard.dodge + 10 * naked.dodgePerAgi, 1e-6)
+    close(dressed.sheet.main.low, (30 + dressed.sheet.ap / 14) * 2, 1e-6, "the sword's swing with its attack power")
+    equal(dressed.sheet.main.speed, 2)
+    check(view.model and view.model.now > 0, "a number as it stands: " .. tostring(view.noModel))
+    close(view.model.state.main.dps, 30, 1e-6)
+    close(view.model.state.main.extra, 0, 1e-6, "nothing but the sword and the attack power in the swing")
+    close(view.model.state.ap, dressed.sheet.ap, 1e-6)
+    close(view.model.now, view.model.set, 1e-6, "the set shown is what it wears")
+    equal(W.chips.aslevel.def.state() and select(4, W.chips.aslevel.def.state()), "As: Orc Rogue in their gear, level")
+    -- BiS a click away: the list's cowl over theirs, with what it gains
+    equal(L.SetMode("bis"), true)
+    for _ = 1, 120 do
+        Mock.frame()
+    end
+    row, piece = rowOf(ns, "Head")
+    equal(piece, "Better Cowl")
+    equal(row.pick.source, "bis")
+    check(row.gain > 0, "gains over their helm")
+    row, piece = rowOf(ns, "Main hand")
+    equal(piece, "Their Sword", "nothing on the list beats it")
+    close(W.view.model.state.ap, dressed.sheet.ap, 1e-6, "as it stands is still in their gear")
+    -- and back to theirs
+    equal(L.SetMode("mine"), true)
+    Mock.printed = {}
+    _G.LoadoutLabForeverMine:Click()
+    check(not printed("BiS only"), "Mine is theirs here")
+    -- nothing of it can be put on
+    check(ns.Equip.Blocked():find("built character", 1, true), "Equip stays blocked")
+    -- another level in the chip's box: a plain built character again - their gear is of that level alone
+    W.ChooseAs("ROGUE", "Orc", 30)
+    equal(ns.as.gear, nil)
+    equal(L.Mode(), "bis")
+    equal(ns.Rates.known.dressed, nil)
+    equal(#ns.Pool.Gather(), 0)
+    -- the game does not answer: after the wait, the class's best in slot alone, and why
+    Mock.slash("as me")
+    timers = {}
+    Mock.printed = {}
+    Mock.slash("as target")
+    equal(ns.as, nil)
+    run(B.INSPECT_WAIT)
+    equal(ns.as.class, "ROGUE")
+    equal(ns.as.gear, nil)
+    check(printed("Their gear was not read: the game did not answer the inspect"), table.concat(Mock.printed, " | "))
+    -- an answer that comes after that changes nothing
+    Mock.fire("INSPECT_READY", "Player-1-ABC")
+    run(B.INSPECT_SETTLE)
+    equal(ns.as.gear, nil)
+    -- asked again before the first answer was read: the first one's reading is dropped, the second one's enters - once
+    Mock.slash("as me")
+    timers = {}
+    local entered = 0
+    local enter = B.Enter
+    B.Enter = function(...)
+        entered = entered + 1
+        return enter(...)
+    end
+    Mock.slash("as target")
+    Mock.fire("INSPECT_READY", "Player-1-ABC")
+    Mock.slash("as target")
+    run(B.INSPECT_SETTLE)
+    equal(entered, 0, "the first asking is no longer the one awaited")
+    Mock.fire("INSPECT_READY", "Player-1-ABC")
+    run(B.INSPECT_SETTLE)
+    equal(entered, 1)
+    check(ns.as.gear, "with their gear")
+    run(B.INSPECT_WAIT)
+    equal(entered, 1)
+    B.Enter = enter
+    -- a target that wears nothing the game tells
+    Mock.slash("as me")
+    theirs = {}
+    Mock.printed = {}
+    Mock.slash("as target")
+    Mock.fire("INSPECT_READY", "Player-1-ABC")
+    run(B.INSPECT_SETTLE)
+    equal(ns.as.gear, nil)
+    check(printed("Their gear was not read: the game told none of your target's pieces"), table.concat(Mock.printed, " | "))
+    -- in a fight: not asked
+    Mock.slash("as me")
+    asked = nil
+    Mock.combat(true)
+    Mock.printed = {}
+    Mock.slash("as target")
+    equal(asked, nil)
+    check(printed("Their gear was not read: not in a fight"), table.concat(Mock.printed, " | "))
+    Mock.combat(false)
+    Mock.slash("as me")
+    -- their name was never asked for
+    equal(named, 0)
+    _G.UnitClass, _G.UnitLevel, _G.UnitRace, _G.UnitName, _G.GetInventoryItemLink = unitClass, unitLevel, unitRace, unitName, itemLink
+    _G.UnitExists, _G.UnitIsPlayer, _G.UnitGUID, _G.NotifyInspect, _G.CanInspect, _G.C_Timer = nil, nil, nil, nil, nil, nil
+    equal(#Mock.violations, 0)
+    equal(next(ns.errors), nil)
 end)
 
 Mock.realPrint(string.format("\n%d passed, %d failed", passed, #failures))

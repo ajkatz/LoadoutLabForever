@@ -11,12 +11,18 @@
 ## SavedVariables: LoadoutLabForeverDB
 
 Core.lua
+Job.lua
 Talents.lua
 Rates.lua
 Items.lua
 Worth.lua
 Model.lua
+Data\Ranks.lua
+Data\Procs.lua
 Spells.lua
+Data\ClassSpells.lua
+Data\ClassStats.lua
+Built.lua
 Pet.lua
 Pool.lua
 Place.lua
@@ -26,12 +32,18 @@ Equip.lua
 Window.lua
 Data\Gear.lua
 Data\Places.lua
+Data\Crafts.lua
 Upgrades.lua
 Data\Consumes.lua
 Consumes.lua
 WorldBuffs.lua
 Data\Enchants.lua
 Enchants.lua
+Prices.lua
+Spend.lua
 UpgradeList.lua
+Rotation.lua
+Data\Logs.lua
+Logs.lua
 Feedback.lua
 Diagnostics.lua

@@ -5,11 +5,12 @@
 -- attack power - and its own spellbook: Claw, Bite, Firebolt, Lash of Pain, with what their words say.
 -- That is kept with the character, so the number holds while the pet is away (mounted, dismissed).
 --
--- A pet takes stats from you. How much, on Forever, nobody has written down - so it is LEARNED: every
--- look notes your stat and the pet's, and once the two have been seen to move together (you changed a
--- piece with the pet out) the share is the one the game showed. Until then a starting rule stands:
--- Classic's for a hunter (22% of ranged attack power as the pet's attack power), the later games' for a
--- demon (57% of your spell damage as its attack power, 15% on a cast of its own) - a guess for Forever.
+-- A pet takes stats from you. How much is LEARNED: every look notes your stat and the pet's, and once
+-- the two have been seen to move together (you changed a piece with the pet out) the share is the one
+-- the game showed. Until then a starting rule stands, the open-source WoWSims Forever engine's (counted
+-- on Forever's logs and pet sheets, 2026-12): a hunter's pet takes a tenth of your HIGHER attack power
+-- (melee or ranged) as attack power; a demon 17% of your spell damage as attack power and a tenth of
+-- it on a cast of its own (that tenth read on one demon only).
 -- '/ll model' says which is in use.
 --
 -- The model (Model.PetDps) takes the pet as it was read and adds what your gear adds through that share:
@@ -30,8 +31,8 @@ Pet.MOST = 2             -- no share above this is believed
 
 -- the stat of yours a pet feeds on, and the starting shares
 Pet.START = {
-    HUNTER = { owner = "rap", ap = 0.22, spell = 0, from = "Classic's rule" },
-    WARLOCK = { owner = "spell", ap = 0.57, spell = 0.15, from = "the later games' rule - a guess for Forever" },
+    HUNTER = { owner = "power", ap = 0.10, spell = 0, from = "WoWSims Forever's rule" },
+    WARLOCK = { owner = "spell", ap = 0.17, spell = 0.10, from = "WoWSims Forever's rule" },
 }
 local OTHER = { owner = "ap", ap = 0, spell = 0, from = "no rule known" }
 
@@ -39,7 +40,8 @@ local function startOf(class)
     return Pet.START[class or ""] or OTHER
 end
 
--- your stat a pet feeds on, out of the model's state: "rap", "ap", or "spell" (the most of your schools)
+-- your stat a pet feeds on, out of the model's state: "power" (the higher of your melee and ranged
+-- attack power), "rap", "ap", or "spell" (the most of your schools)
 function Pet.OwnerOf(state, key)
     if type(state) ~= "table" then
         return 0
@@ -52,6 +54,9 @@ function Pet.OwnerOf(state, key)
             end
         end
         return most
+    end
+    if key == "power" then
+        return math.max(type(state.ap) == "number" and state.ap or 0, type(state.rap) == "number" and state.rap or 0)
     end
     return type(state[key]) == "number" and state[key] or 0
 end

@@ -345,6 +345,26 @@ local function initDB()
 end
 
 ------------------------------------------------------------------------
+-- WHO THE SET IS FOR. Yourself - or, while one is chosen, a built character (Built.lua: ns.as = { class,
+-- race, level, side, ... }; ns.class and ns.cdb are then ITS class and settings). The level and the side
+-- are asked here, never of the game directly.
+------------------------------------------------------------------------
+function ns.Level()
+    if type(ns.as) == "table" then
+        return ns.as.level
+    end
+    return ns.Number(_G.UnitLevel, "player")
+end
+
+-- "Alliance", "Horde" or nil
+function ns.Faction()
+    if type(ns.as) == "table" then
+        return ns.as.side == 1 and "Alliance" or (ns.as.side == 2 and "Horde" or nil)
+    end
+    return ns.ReadableString(ns.First(_G.UnitFactionGroup, "player"))
+end
+
+------------------------------------------------------------------------
 -- Slash commands: modules register their own sub-commands; '/ll' alone opens the window
 ------------------------------------------------------------------------
 local commands, commandOrder = {}, {}

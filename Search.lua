@@ -2,7 +2,8 @@
 --
 -- A piece's worth does not depend on the other pieces (a stat score adds up), so nearly every slot is
 -- simply its best piece. What is not that simple:
---   * two rings, two trinkets: the best two - and a piece marked Unique-Equipped only once;
+--   * two rings, two trinkets: the best two - and a piece marked Unique-Equipped only once, nor two of
+--     one Unique-Equipped family or name (Search.Clash);
 --   * the hands: a two-hander against the best main hand + off hand pair; a one-hander in the off hand
 --     only for a character that can dual wield, and worth what the role gives the OFF hand;
 --   * a piece you already wear stays where it is when it is as good as the best - no swap for nothing -
@@ -45,6 +46,23 @@ Search.SINGLE, Search.PAIRS, Search.HANDS = SINGLE, PAIRS, HANDS
 -- the order slots are swapped in: the main hand before the off hand
 local ORDER = { 16, 17, 18, 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 0, 20 }
 Search.ORDER = ORDER
+
+-- Can two pieces not be worn at once? A Unique-Equipped piece beside itself; two of one Unique-Equipped
+-- family that takes one ("Unique-Equipped: Argent Dawn Trinket (1)"); and two Unique-Equipped pieces of
+-- one name - the versions of one piece for other levels (the user, 2026-12-24: "it's double-equipping
+-- unique equipped items like defilers talisman").
+function Search.Clash(a, b)
+    if type(a) ~= "table" or type(b) ~= "table" then
+        return false
+    end
+    if a.family and a.family == b.family and (a.familyMost or 1) <= 1 then
+        return true
+    end
+    if not (a.unique and b.unique) then
+        return false
+    end
+    return (a.id ~= nil and a.id == b.id) or (type(a.name) == "string" and a.name ~= "" and a.name == b.name)
+end
 
 -- better: a higher score; equal: the one already worn; then a steady order
 local function better(a, b)
@@ -146,7 +164,7 @@ function Search.Best(candidates, scoreOf, options)
         local second
         for index = 2, #list do
             local entry = list[index]
-            if not (entry.candidate.piece.unique and entry.candidate.piece.id == first.candidate.piece.id) then
+            if not Search.Clash(entry.candidate.piece, first.candidate.piece) then
                 second = entry
                 break
             end
@@ -180,7 +198,7 @@ function Search.Best(candidates, scoreOf, options)
         for _, main in ipairs(hands.main) do
             local off
             for _, entry in ipairs(hands.off) do
-                if entry.candidate ~= main.candidate then
+                if entry.candidate ~= main.candidate and not Search.Clash(entry.candidate.piece, main.candidate.piece) then
                     off = entry
                     break
                 end
@@ -211,6 +229,17 @@ function Search.Best(candidates, scoreOf, options)
         else
             result.slots[MAIN], result.slots[OFF] = bestMain, bestOff
         end
+        -- how the hands were decided, for the report (the user, 2026-12-24: a staff over a dagger and a
+        -- shield he is sure of): the best three of each kind with their worth, and the pair's sum
+        local function top(list)
+            local out = {}
+            for index = 1, math.min(3, #list) do
+                out[index] = { name = list[index].candidate.piece.name, score = list[index].score, source = list[index].candidate.source }
+            end
+            return out
+        end
+        result.hands = { two = top(hands.two), main = top(hands.main), off = top(hands.off), pair = bestPair or false,
+            picked = pickTwo and "two" or "pair" }
     end
 
     -- the sums, and what changes

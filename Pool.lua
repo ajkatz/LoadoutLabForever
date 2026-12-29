@@ -266,6 +266,7 @@ end
 
 function Pool.Forget()
     pieces, fresh, round, grown = {}, {}, nil, {}
+    Pool.forgets = (Pool.forgets or 0) + 1
 end
 
 -- has a link been read already (asking for its piece again then costs nothing)?
@@ -382,9 +383,13 @@ function Pool.Count(id)
 end
 
 -- Everything this character could put on: { candidates }, in the order worn, bags, bank.
-function Pool.Gather()
+local function gatherAll()
     local list = {}
     Pool.stats.gathers = Pool.stats.gathers + 1
+    if ns.as then
+        -- a built character (Built.lua) owns nothing - and wears what the player it was read off wears, if any
+        return ns.Built and ns.Built.Worn() or list
+    end
     for _, slot in ipairs(Pool.SLOTS) do
         local link = ns.ReadableString(ns.First(_G.GetInventoryItemLink, "player", slot.id))
         if link then
@@ -505,6 +510,67 @@ function Pool.Gather()
     return list
 end
 
+-- THE GATHERING IS KEPT (the user, 2026-12-28: "can we do some caching" - his saved timings: 48 ms a
+-- gathering, and a whole dungeon's set asks for it once per boss and once more per role tab). What is worn
+-- and what lies where in the bags, as one line; the bank as it was kept; whether it stands open: while all
+-- of that is the same - and nothing is still being asked of the game - the last gathering is handed out
+-- again, each candidate a copy of its own (a sum may write on it).
+function Pool.Line()
+    local parts = { tostring(ns.class), Pool.bankOpen and "open" or "closed" }
+    for _, slot in ipairs(Pool.SLOTS) do
+        parts[#parts + 1] = ns.ReadableString(ns.First(_G.GetInventoryItemLink, "player", slot.id)) or "-"
+    end
+    if ns.class == "HUNTER" then
+        -- the ammunition that is on, and what hangs in the bag places (a quiver is one of them)
+        parts[#parts + 1] = ns.ReadableString(ns.First(_G.GetInventoryItemLink, "player", Pool.AMMO)) or "-"
+        local api = type(C_Container) == "table" and C_Container or nil
+        for bag = 1, api and lastBag() or 0 do
+            local at = ns.Number(api.ContainerIDToInventoryID, bag)
+            if not at and bag <= 4 then
+                at = ns.Number(_G.GetInventorySlotInfo, "BAG" .. (bag - 1) .. "SLOT")
+            end
+            parts[#parts + 1] = at and ns.ReadableString(ns.First(_G.GetInventoryItemLink, "player", at)) or "-"
+        end
+    end
+    parts[#parts + 1] = Pool.BagsLine() or "?"
+    local kept = type(ns.cdb) == "table" and type(ns.cdb.bank) == "table" and ns.cdb.bank.links or nil
+    parts[#parts + 1] = tostring(kept) .. ":" .. (type(kept) == "table" and #kept or 0) .. ":" .. tostring(Pool.bankNow)
+    return table.concat(parts, "|")
+end
+
+local gathered -- { line, list, forgot }: the last gathering and what it was made of
+
+-- the gathering is made anew the next time it is asked for (the tests, where the game answers differently)
+function Pool.Dirty()
+    gathered = nil
+end
+local forgets = 0 -- how often what was read was thrown away (Pool.Forget): a gathering before it is no good
+
+function Pool.Gather()
+    if ns.as then
+        return gatherAll() -- (a built character: nothing of yours)
+    end
+    local line = Pool.Line()
+    local list
+    forgets = Pool.forgets or 0
+    if gathered and gathered.line == line and gathered.forgot == forgets and not Pool.pending and not gathered.pending then
+        Pool.stats.kept = (Pool.stats.kept or 0) + 1
+        list = gathered.list
+    else
+        list = gatherAll()
+        gathered = { line = line, list = list, forgot = forgets, pending = Pool.pending and true or false }
+    end
+    local out = {}
+    for index, candidate in ipairs(list) do
+        local copy = {}
+        for key, value in pairs(candidate) do
+            copy[key] = value
+        end
+        out[index] = copy
+    end
+    return out
+end
+
 -- how many bag slots are free (a two-hander that pushes the off hand out needs one)
 function Pool.FreeSlots()
     local api = type(C_Container) == "table" and C_Container or nil
@@ -522,7 +588,37 @@ local function changed()
     ns:Fire("GEAR_CHANGED")
 end
 
-ns:On("BAG_UPDATE_DELAYED", changed)
+-- The bags tell of every change in them - an arrow shot, a potion drunk, a stack that grew: none of those
+-- changes what a set can be made of, and each used to have the whole set worked out again while the window
+-- was open (the user, 2026-12-28: "there's just so much lag"). What lies where, as one line (a link says
+-- the item, not how many): while the line stays the same, nothing is said.
+function Pool.BagsLine()
+    local api = type(C_Container) == "table" and C_Container or nil
+    if not api then
+        return nil
+    end
+    local parts = {}
+    for bag = 0, lastBag() do
+        for slot = 1, ns.Number(api.GetContainerNumSlots, bag) or 0 do
+            local link = ns.ReadableString(ns.First(api.GetContainerItemLink, bag, slot))
+            if link then
+                parts[#parts + 1] = bag .. ":" .. slot .. "=" .. link
+            end
+        end
+    end
+    return table.concat(parts, ";")
+end
+
+local bagsLine
+ns:On("BAG_UPDATE_DELAYED", function()
+    local line = Pool.BagsLine()
+    if line ~= nil and line == bagsLine then
+        Pool.stats.quiet = (Pool.stats.quiet or 0) + 1
+        return
+    end
+    bagsLine = line
+    changed()
+end)
 ns:On("PLAYER_EQUIPMENT_CHANGED", changed)
 ns:On("GET_ITEM_INFO_RECEIVED", function()
     if Pool.pending then

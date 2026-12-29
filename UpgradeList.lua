@@ -29,7 +29,9 @@ local QUALITY = { [0] = "|cff9d9d9d", [1] = "|cffffffff", [2] = "|cff1eff00", [3
 
 local panel, rows, w = nil, {}, {}
 List.rows = rows -- the row widgets, top to bottom
+List.w = w -- the panel's other widgets (title, status, the buttons): the tests look at them
 local slotId, offset, list = nil, 0, nil
+local BUYS = "buys" -- in place of a slot: what gold can get for the set, every slot together (Spend.List)
 local HERE = "here" -- in place of a slot: what the target's place has, every slot together (Upgrades.Here)
 local stale = false
 -- what the panel lists: the slot's "pieces", or its "enchants" (the same ladder for what can be put on
@@ -111,6 +113,19 @@ end
 
 -- A row's two lines, as the panel words them: the piece and its gain, then where it comes from.
 function List.RowText(row)
+    if row.buy then -- a buy (Spend.lua): its slot and its price in place of where it comes from
+        local buy = row.buy
+        local name = row.piece and ((QUALITY[row.piece.quality or 1] or QUALITY[1]) .. tostring(row.piece.name) .. "|r")
+            or ("|cffffffff" .. tostring(row.words) .. "|r" .. GREY .. " - |r" .. BLUE .. tostring(row.name) .. "|r")
+        local gain = ((not buy.cost or buy.over) and GREY or GREEN) .. "+" .. number(row.gain) .. "|r"
+        local price = ns.Spend.PriceWords(row)
+        local colour = buy.have and GREEN or ((not buy.cost or buy.over) and GREY or GOLD)
+        local source = GREY .. tostring(row.slotName) .. " - |r" .. colour .. price .. "|r"
+        if buy.rate and not buy.over then
+            source = source .. GREY .. " - " .. ns.Spend.Rate(buy.rate) .. " per gold|r"
+        end
+        return name, gain, source
+    end
     if not row.piece then
         return enchantText(row)
     end
@@ -179,6 +194,9 @@ local function showTooltip(self)
         if row.enchant then
             ns.Window.AddMats(GameTooltip, row.enchant) -- what it takes, and what you have of it
         end
+        if row.buy then
+            GameTooltip:AddLine(ns.Spend.PriceWords(row), 1, 0.82, 0, true)
+        end
         GameTooltip:Show()
         return
     end
@@ -209,6 +227,10 @@ local function showTooltip(self)
     end
     if row.note then
         GameTooltip:AddLine(row.note, 0.6, 0.6, 0.6, true)
+    end
+    if row.buy then
+        GameTooltip:AddLine(ns.Spend.PriceWords(row) .. (row.buy.profession and row.buy.how == "materials"
+            and (" - made by " .. tostring(row.buy.profession)) or ""), 1, 0.82, 0, true)
     end
     GameTooltip:Show()
 end
@@ -358,27 +380,61 @@ function List.Draw()
         List.Close() -- the target is no place any more: nothing to list of it
         return
     end
-    local enchants = not here and mode == "enchants" and ns.Enchants ~= nil
-    if here then
-        list = ns.Upgrades.Here(view, here)
+    local buys = slotId == BUYS and ns.Spend ~= nil
+    local enchants = not here and not buys and mode == "enchants" and ns.Enchants ~= nil
+    if buys or here then
+        -- every slot's list at once: a long sum, so a job (Job.lua) - a few milliseconds a frame, and the
+        -- panel is drawn when it is done (at once, where it fits one slice)
+        local which, late = slotId, false
+        ns.Job.Run("list", function()
+            if buys then
+                return ns.Spend.List(view)
+            end
+            return ns.Upgrades.Here(view, here)
+        end, function(ok, found)
+            List.working = false
+            if not ok then
+                return
+            end
+            list = found
+            if late and panel and panel:IsShown() and slotId == which then
+                List.Render(view, here, buys, false)
+            end
+        end)
+        late = true
+        if ns.Job.Running("list") then
+            List.working = true
+            w.title:SetText(buys and "What gold can buy" or ("Drops in " .. tostring(here.name)))
+            w.status:SetText("Working it out...")
+            return
+        end
     elseif enchants then
+        ns.Job.Cancel("list")
         list = ns.Enchants.Ladder(view, slotId, lowerShown())
     else
+        ns.Job.Cancel("list")
         list = ns.Upgrades.List(view, slotId, filterKey(), lowerShown())
     end
+    return List.Render(view, here, buys, enchants)
+end
+
+-- the panel shows the list that was made (List.Draw)
+function List.Render(view, here, buys, enchants)
     List.list = list
     offset = math.max(0, math.min(offset, math.max(0, #list.rows - rowsShown())))
     List.offset, List.shown = offset, rowsShown()
     w.lower:SetText(lowerShown() and "Hide downgrades" or "Show downgrades")
     w.mode:SetText(enchants and "Pieces" or "Enchants")
-    w.lower:SetShown(not here)
-    w.mode:SetShown(not here)
+    w.lower:SetShown(not here and not buys)
+    w.mode:SetShown(not here and not buys)
     -- "From": only where a slot has a narrowing of its own (the off hand's Shields) - where a piece comes
     -- from is the window's Sources ticks, the same for every list
-    local narrows = not enchants and not here and #ns.Upgrades.Choices(slotId) > 1
+    local narrows = not enchants and not here and not buys and #ns.Upgrades.Choices(slotId) > 1
     w.fromLabel:SetShown(narrows)
     w.from:SetShown(narrows)
-    if here then
+    if buys then
+        w.title:SetText(list.budget and ("Best buys for " .. ns.Prices.Gold(list.budget)) or "What gold can buy")
+    elseif here then
         w.title:SetText("Drops in " .. tostring(here.name))
     elseif enchants then
         w.title:SetText((lowerShown() and "Enchants for: " or "Better enchants for: ") .. (ns.Pool.SLOT_NAMES[slotId] or "?"))
@@ -396,7 +452,7 @@ function List.Draw()
             if type(button.icon.SetDesaturated) == "function" then
                 button.icon:SetDesaturated(false)
             end
-            if row.pick then
+            if row.pick or (row.buy and row.buy.picked) then
                 button.mark:Show()
             else
                 button.mark:Hide()
@@ -412,7 +468,7 @@ function List.Draw()
             if type(button.icon.SetDesaturated) == "function" then
                 button.icon:SetDesaturated(row.locked == true)
             end
-            if row.pick then
+            if row.pick or (row.buy and row.buy.picked) then
                 button.mark:Show()
             else
                 button.mark:Hide()
@@ -426,12 +482,13 @@ function List.Draw()
         end
     end
     local unit = view and view.role and view.role.unit or nil
-    local status = here and ns.Upgrades.HereStatus(list, unit) or (enchants and ns.Enchants.LadderStatus(list) or ns.Upgrades.Status(list, unit))
+    local status = buys and ns.Spend.Status(list)
+        or (here and ns.Upgrades.HereStatus(list, unit) or (enchants and ns.Enchants.LadderStatus(list) or ns.Upgrades.Status(list, unit)))
     if #list.rows > rowsShown() then
         status = status .. " " .. (offset + 1) .. "-" .. math.min(#list.rows, offset + rowsShown()) .. " shown (wheel)."
     end
     w.status:SetText(status)
-    if enchants or here then
+    if enchants or here or buys then
         return
     end
     if w.from.isMenu and type(w.from.GenerateMenu) == "function" then
@@ -484,6 +541,35 @@ function List.OpenHere()
     panel:Show()
     List.Draw()
 end
+-- the buys ("Best buys": the Spend chip, '/ll spend'); the same once more closes it
+function List.OpenBuys()
+    local main = _G.LoadoutLabForeverWindow
+    if not main or not ns.Spend then
+        return
+    end
+    if not panel then
+        build(main)
+    end
+    List.stats.opens = List.stats.opens + 1
+    slotId, offset = BUYS, 0
+    List.slot = BUYS
+    panel:Show()
+    List.Draw()
+end
+ns:Listen("BUYS_CLICKED", function()
+    if List.IsShown() and slotId == BUYS then
+        List.Close()
+    else
+        List.OpenBuys()
+    end
+end)
+-- a budget typed, another price addon chosen: the buys are marked again
+ns:Listen("SPEND_CHANGED", function()
+    if List.IsShown() and slotId == BUYS then
+        List.Draw()
+    end
+end)
+
 ns:Listen("HERE_CLICKED", function()
     if List.IsShown() and slotId == HERE then
         List.Close()
@@ -493,6 +579,8 @@ ns:Listen("HERE_CLICKED", function()
 end)
 
 function List.Close()
+    ns.Job.Cancel("list")
+    List.working = false
     slotId, List.slot = nil, nil
     if panel then
         panel:Hide()

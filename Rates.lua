@@ -317,6 +317,8 @@ local function readSheet()
     local regen = ns.Readable(_G.GetManaRegen)
     if regen and type(regen[2]) == "number" then
         sheet.mp5Casting = regen[2] * 5
+        -- and while NOT casting: what runs between casts more than five seconds apart (Model: the rule)
+        sheet.mp5Idle = type(regen[1]) == "number" and regen[1] * 5 or nil
     end
     local kind = number(_G.UnitPowerType, "player")
     sheet.power = POWER_NAMES[kind or -1] or sheet.power
@@ -348,9 +350,33 @@ end
 
 Rates.stats = { asked = 0, answered = 0 }
 
+-- ANOTHER SHEET IN PLACE OF YOURS (a built character, Built.lua): while one is in use nothing is asked of
+-- the game and nothing of yours is written over. Rates.Use(nil) puts your own back.
+local own
+function Rates.Use(other)
+    if type(other) == "table" then
+        own = own or known
+        known = other
+    elseif own then
+        known, own = own, nil
+    end
+    Rates.known = known
+    return known
+end
+
+function Rates.Borrowed()
+    return own ~= nil
+end
+
 -- Ask the client for everything again. True when the sheet answered; false when it kept its numbers to
 -- itself and the rates stand as they were.
 function Rates.Refresh()
+    if own then
+        if ns.Built then
+            ns.Built.Dress() -- (a built character in a player's gear: its sheet with the pieces that are read by now)
+        end
+        return true -- (a built character's sheet: nothing of it is asked of the game)
+    end
     Rates.stats.asked = Rates.stats.asked + 1
     local have = {}
     for name, index in pairs(STAT_INDEX) do

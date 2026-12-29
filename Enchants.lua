@@ -14,8 +14,8 @@
 --
 -- What an enchant adds is read from its words by Items.ReadAdds, the same reading as an enchant line on a
 -- tooltip. Not weighed, and said so: resistances, skills, speed, threat, and the effects that go off by
--- chance - save two, the usual picks for a melee weapon, counted by CLASSIC'S RATES, NOT MEASURED ON
--- FOREVER (the data's `proc`):
+-- chance - save two, the usual picks for a melee weapon, counted by Classic's rates (the data's `proc`;
+-- WoWSims Forever's item data lists the same two as measured on Forever: once and six times a minute):
 --   Crusader      about once a minute: its Strength for the share of a fight it is up, 1 - e^(-15/60) = 22%
 --   Fiery Weapon  about six times a minute: 40 damage each = 4 damage a second (hit and resistance left out)
 -- Only the role the model weighs in damage a second (melee) counts Fiery Weapon's damage.
@@ -220,7 +220,7 @@ function Enchants.Suggest(view)
         return view.enchants
     end
     Enchants.stats.suggests = Enchants.stats.suggests + 1
-    local faction = ns.First(_G.UnitFactionGroup, "player")
+    local faction = ns.Faction()
     local side = faction == "Alliance" and "A" or (faction == "Horde" and "H" or nil)
     local out = { rows = {}, total = 0, kept = 0, bare = 0, unit = view.role and view.role.unit or "" }
     for _, row in ipairs(view.rows or {}) do
@@ -292,10 +292,11 @@ end
 --   is worth less), and last the ones the number cannot weigh (unweighed).
 --   a row: { enchant (the data's row; nil for one the list does not know), name, words, how, says,
 --            worth, gain, pick, side, loses, unweighed, unread, none, estimate }
---   nothing: how many weighed ones add nothing for this role (left out); why: the reason for no rows.
+--   nothing: how many weighed ones add nothing for this role (left out; `left` names them, for the saved
+--   report); why: the reason for no rows.
 local SIDE = 0.05
 function Enchants.Ladder(view, slotId, withLower)
-    local out = { rows = {}, better = 0, sides = 0, downs = 0, unweighed = 0, nothing = 0, enchants = true,
+    local out = { rows = {}, left = {}, better = 0, sides = 0, downs = 0, unweighed = 0, nothing = 0, enchants = true,
         unit = type(view) == "table" and view.role and view.role.unit or "" }
     if type(view) ~= "table" or not view.ready or type(view.addsWorth) ~= "function" then
         out.why = "The set has not been worked out yet."
@@ -314,7 +315,7 @@ function Enchants.Ladder(view, slotId, withLower)
     end
     out.piece = piece
     local hand = HAND[slotId]
-    local faction = ns.First(_G.UnitFactionGroup, "player")
+    local faction = ns.Faction()
     local side = faction == "Alliance" and "A" or (faction == "Horde" and "H" or nil)
     local nowWorth = onOf(piece) and view.addsWorth(onOf(piece), piece, hand) or 0
     local nowKey = onOf(piece) and keyOf(onOf(piece)) or nil
@@ -345,6 +346,7 @@ function Enchants.Ladder(view, slotId, withLower)
                     mark = row
                 elseif row.worth <= NOTHING then
                     out.nothing = out.nothing + 1
+                    out.left[#out.left + 1] = row
                 elseif row.gain > NOTHING then
                     above[#above + 1] = row
                 else
@@ -518,6 +520,33 @@ function Enchants.Report(view)
         for index, row in ipairs(found.rows) do
             out.suggested[index] = { slot = row.slotName, piece = row.piece.name, best = row.best.name, words = row.words, gain = row.gain,
                 now = row.now, nowWorth = row.nowWorth, unread = row.unread, estimate = row.estimate }
+        end
+    end
+    -- what every enchant of a slot was weighed at, the best first - the ones its ladder leaves out as adding
+    -- nothing too (the user, 2026-12-26: "i'm not seeing rapidity as an option for my healing set": this
+    -- says whether it was weighed at nothing, or not weighed at all)
+    out.weighed = {}
+    for _, slotRow in ipairs(type(view) == "table" and view.ready and view.rows or {}) do
+        local ladder = Enchants.Ladder(view, slotRow.slot, true)
+        local rows = {}
+        for _, row in ipairs(ladder.rows) do
+            if row.enchant and not row.unweighed and not row.unread then
+                rows[#rows + 1] = { name = row.name, words = row.words, worth = row.worth, on = row.pick or nil }
+            end
+        end
+        for _, row in ipairs(ladder.left) do
+            rows[#rows + 1] = { name = row.name, words = row.words, worth = row.worth, left = true }
+        end
+        if #rows > 0 then
+            table.sort(rows, function(a, b)
+                if a.worth ~= b.worth then
+                    return a.worth > b.worth
+                end
+                return tostring(a.name) < tostring(b.name)
+            end)
+            local on = ladder.piece and onOf(ladder.piece)
+            out.weighed[slotRow.slotName or tostring(slotRow.slot)] = { piece = ladder.piece and ladder.piece.name or nil, rows = rows,
+                now = on and view.addsWorth(on, ladder.piece, HAND[slotRow.slot]) or 0 }
         end
     end
     return out

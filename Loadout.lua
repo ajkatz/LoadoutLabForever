@@ -90,7 +90,12 @@ function Loadout.NumberFor(roleKey)
     end
     local last, computes = Loadout.last, Loadout.stats.computes
     roleAs = roleKey
-    local ok, view = pcall(Loadout.Compute)
+    local ok, view
+    if ns.Job and ns.Job.Inside() then
+        ok, view = true, Loadout.Compute() -- (a job: no pcall to stop inside; Loadout.Abandon tidies up after an error)
+    else
+        ok, view = pcall(Loadout.Compute)
+    end
     roleAs = nil
     Loadout.last, Loadout.stats.computes = last, computes
     if not ok then
@@ -245,9 +250,13 @@ Loadout.TARGETS = {
     { key = "up1", text = "An enemy 1 level above you", short = "a mob 1 level up", offset = 1 },
     { key = "same", text = "An enemy of your level", short = "a mob of your level", offset = 0 },
     -- PvP (the user, 2026-12-14: "can you give pvp options which favor like stam and stuff?"): a player
-    -- of your level, and survival counts - the set is measured by the damage you do before you die
-    { key = "player", text = "A player (PvP)", short = "a player", offset = 0, player = true, survival = 1, healer = "Players (PvP): health counts" },
-    { key = "player2", text = "A player, survival first", short = "a player, survival first", offset = 0, player = true, survival = 2, healer = "Players, survival first" },
+    -- of your level, and survival counts. HALF AS MUCH AS WHAT YOU DO (the user, 2026-12-25, on a healing
+    -- set against a player: "still getting don julios band and a lot of non healing gear"; of four ways
+    -- he chose "Half as much"): the measure is what you do x effective health ^ 0.5, so a point of
+    -- Stamina is worth about three of healing, not six. "Survival first" is the full measure - what you
+    -- do before you die - which was the plain choice until then (and counted double there).
+    { key = "player", text = "A player (PvP)", short = "a player", offset = 0, player = true, survival = 0.5, healer = "Players (PvP): health counts" },
+    { key = "player2", text = "A player, survival first", short = "a player, survival first", offset = 0, player = true, survival = 1, healer = "Players, survival first" },
 }
 -- the armor a player is taken to wear at 60, between cloth (about 1200) and plate (about 5000): type your own
 Loadout.PLAYER_ARMOR = 2500
@@ -416,6 +425,48 @@ end
 -- the boss the sums are made against while a whole raid is the target (Loadout.Compute), and what the
 -- set must reach there, and how long its fight lasts, in place of that boss's own
 local bossAs, needsAs, fightAs
+
+-- IN THE BACKGROUND (Job.lua; the user, 2026-12-28: "we need to urgently learn how to background processes
+-- and not have them take up the main ui"). The window works a set out as a job: in slices of a few
+-- milliseconds, a frame apart. Between two pieces of a sum - two bosses of a raid, the gathering and the
+-- search - the sum may stop here until the next frame. While it is stopped, whom it was being made for
+-- (the role, the boss) is put away, so that anything worked out meanwhile - a slash command, the report - is
+-- made for what is really chosen; and "the last view" is the last finished one, never a half-made one.
+-- Called straight (no job), this does nothing: the sum runs whole, as it always did.
+local settled -- the last view a sum finished with (not one made for another role's tab)
+local stageClock -- when the stage being timed began (mark, below): a stop in the background is not its time
+local function breathe()
+    if not ns.Job or not ns.Job.Inside() then
+        return
+    end
+    local before = stageClock and type(_G.debugprofilestop) == "function" and ns.Number(_G.debugprofilestop) or nil
+    local role, boss, needs, fight, last, why = roleAs, bossAs, needsAs, fightAs, Loadout.last, Loadout.modelWhy
+    roleAs, bossAs, needsAs, fightAs = nil, nil, nil, nil
+    Loadout.last = settled
+    ns.Job.Breathe()
+    roleAs, bossAs, needsAs, fightAs = role, boss, needs, fight
+    Loadout.last, Loadout.modelWhy = last, why
+    local after = before and ns.Number(_G.debugprofilestop) or nil
+    if after and stageClock then
+        stageClock = stageClock + (after - before) -- (the frames it waited are nobody's stage)
+    end
+end
+Loadout.Breathe = breathe
+
+-- A job was dropped, or broke: nothing is being made for another role or boss any more.
+function Loadout.Abandon()
+    roleAs, bossAs, needsAs, fightAs = nil, nil, nil, nil
+    Loadout.last = settled
+end
+
+-- fn(), and whether it ran through: guarded where the sum runs straight; inside a job it is called plainly -
+-- the game's coroutines cannot stop inside a pcall - and an error is the job's (Loadout.Abandon tidies up)
+local function guarded(fn)
+    if ns.Job and ns.Job.Inside() then
+        return true, fn()
+    end
+    return pcall(fn)
+end
 
 local function bossOf(key)
     if type(key) ~= "string" then
@@ -719,7 +770,7 @@ function Loadout.Target(level)
         spec.zones, spec.dungeon, spec.kind, spec.kindFrom, spec.bossLevel = boss.zones, boss.dungeon, boss.type, boss.typeFrom, boss.level
         spec.place = boss.place
         if boss.level then -- its own level against yours: the model knows 0 to 3 levels above you
-            local mine = type(level) == "number" and level or ns.Number(_G.UnitLevel, "player") or 60
+            local mine = type(level) == "number" and level or ns.Level() or 60
             spec.offset = math.max(0, math.min(3, boss.level - mine))
         end
         preset = Loadout.TARGETS[1]
@@ -829,7 +880,7 @@ function Loadout.ReadTarget()
     if ns.First(_G.UnitExists, "target") ~= true or ns.First(_G.UnitCanAttack, "player", "target") ~= true then
         return false, "Target an enemy first."
     end
-    local mine, own = ns.Number(_G.UnitLevel, "player") or 60, ns.Number(_G.UnitLevel, "target")
+    local mine, own = ns.Level() or 60, ns.Number(_G.UnitLevel, "target")
     if not own then
         return false, "The client did not tell the target's level."
     end
@@ -870,7 +921,7 @@ function Loadout.TargetChoices()
     -- the individual bosses not the level above"), then its bosses. `label`: the words on the target's row.
     -- A dungeon says its levels; one that is not for your level is dimmed (`dim`).
     local function bosses()
-        local mine = ns.Number(_G.UnitLevel, "player") or 60
+        local mine = ns.Level() or 60
         for _, place in ipairs(Loadout.Raids()) do
             local dungeon = place.kind == "dungeon"
             local levels = dungeon and type(place.levels) == "table" and place.levels or nil
@@ -935,6 +986,9 @@ function Loadout.SetMode(to)
     if to ~= "mine" and to ~= "bis" then
         return false
     end
+    if to == "mine" and ns.as and not ns.as.gear then
+        return false -- a built character owns nothing: BiS only (the user, 2026-12-28) - but for a player's own gear
+    end
     if to ~= mode then
         mode = to
         ns:Fire("CHOICE_CHANGED")
@@ -953,7 +1007,7 @@ end
 
 -- is there anything above you to leave out: false at the highest level (and where the level is not told)
 function Loadout.CanCapLevel()
-    local mine = ns.Number(_G.UnitLevel, "player")
+    local mine = ns.Level()
     return mine ~= nil and mine < Loadout.HighestLevel()
 end
 
@@ -1095,6 +1149,10 @@ end
 -- Can this character hold a weapon in the off hand?
 ------------------------------------------------------------------------
 local function dualWield(candidates)
+    if ns.as and ns.Built then
+        local from = ns.Built.DualFrom(ns.class)
+        return from ~= nil and ns.as.level >= from, "a built character: by its class and level"
+    end
     local told = ns.First(_G.CanDualWield)
     if told == true or told == false then
         return told, "CanDualWield"
@@ -1169,6 +1227,69 @@ function Loadout.LifeTap()
     return nil
 end
 
+-- THE SHEET UNDER ANOTHER TALENT TREE (Talents.lua's what-if). The sheet's numbers hold your real talents:
+-- what a what-if tree has more or less of than they is taken to them - never a talent's whole effect.
+--   * a stat raised by a per cent: the points the stat would have (rates.<stat> is the sheet's total), and
+--     what those points give (Worth.Outputs, with the what-if's own shares);
+--   * attack power, spell damage, healing, armor from a share of a stat: the share's difference, of the stat
+--     as the sheet has it;
+--   * mana and health raised by a per cent; a chance to hit or to crit (Talents.Chances).
+-- real, new: Talents.Effects of your tree and of the what-if. Returns the state and the outputs it moved.
+local REBASE_SHARES = { ap = "ap", rap = "rap", spell = "spellDamage", heal = "healing", armor = "armor" }
+local REBASE_CHANCES = { "meleeCrit", "rangedCrit", "spellCrit", "meleeHit", "rangedHit", "spellHit" }
+function Loadout.Rebase(state, rates, real, new)
+    real, new = type(real) == "table" and real or ns.Talents.NONE, type(new) == "table" and new or ns.Talents.NONE
+    local delta = {}
+    local function add(output, amount)
+        if type(amount) == "number" and amount ~= 0 then
+            delta[output] = (delta[output] or 0) + amount
+        end
+    end
+    local moved, any = {}, false
+    for _, stat in ipairs(ns.Talents.STAT_ORDER) do
+        local have = rates[stat]
+        local was = type(real.stat) == "table" and real.stat[stat] or 1
+        local now = type(new.stat) == "table" and new.stat[stat] or 1
+        if type(have) == "number" and was > 0 and now ~= was then
+            moved[stat], any = have / was * (now - was), true
+        end
+    end
+    if any then
+        -- (the points are the stat's own change: weighed with no raise of a stat on top)
+        local plain = {}
+        for key, value in pairs(new) do
+            plain[key] = value
+        end
+        plain.stat = {}
+        for output, amount in pairs(ns.Worth.Outputs({ flat = moved }, rates, plain)) do
+            add(output, amount)
+        end
+    end
+    for kind, output in pairs(REBASE_SHARES) do
+        for _, stat in ipairs(ns.Talents.STAT_ORDER) do
+            local was = type(real[kind]) == "table" and real[kind][stat] or 0
+            local now = type(new[kind]) == "table" and new[kind][stat] or 0
+            if now ~= was and type(rates[stat]) == "number" then
+                add(output, rates[stat] * (now - was))
+            end
+        end
+    end
+    for _, pool in ipairs({ { "mana", "manaMax" }, { "health", "health" } }) do
+        local was = type(real[pool[1]]) == "number" and real[pool[1]] or 1
+        local now = type(new[pool[1]]) == "number" and new[pool[1]] or 1
+        if now ~= was and was > 0 and type(state[pool[2]]) == "number" then
+            add(pool[1], state[pool[2]] * (now / was - 1))
+        end
+    end
+    for _, output in ipairs(REBASE_CHANCES) do
+        add(output, (type(new.chance) == "table" and new.chance[output] or 0) - (type(real.chance) == "table" and real.chance[output] or 0))
+    end
+    if next(delta) == nil then
+        return state, delta
+    end
+    return ns.Model.Apply(state, delta), delta
+end
+
 function Loadout.Model(roleKey, rates, all, talents)
     Loadout.modelWhy = nil
     if not ns.Model or not ns.Model.UNITS[roleKey] then
@@ -1193,7 +1314,30 @@ function Loadout.Model(roleKey, rates, all, talents)
         end
     end
     local state, check = ns.Model.StateOf(sheet, rates, worn)
+    -- a what-if talent tree: the sheet's numbers as they would stand under it (Loadout.Rebase)
+    local what = ns.Talents.WhatIf()
+    if what then
+        state = Loadout.Rebase(state, rates, ns.Talents.Real(), what.effects)
+    end
     state.procDps = procDps
+    -- what the pieces that are on do to spells they name (a totem): the spellbook's numbers hold none of it
+    local wornMods = {}
+    for _, candidate in ipairs(all) do
+        if candidate.source == "worn" and type(candidate.piece.spellMods) == "table" then
+            for _, entry in ipairs(candidate.piece.spellMods) do
+                wornMods[#wornMods + 1] = entry
+            end
+        end
+    end
+    state.spellMods = ns.Model.Mods(wornMods)
+    -- ... and what they land by chance on a hit (Items.Procs): a weapon's by the hand it is in
+    local wornProcs = {}
+    for _, candidate in ipairs(all) do
+        if candidate.source == "worn" then
+            Loadout.ProcsIn(candidate.piece.procs, ({ [16] = "main", [17] = "off" })[candidate.invSlot or 0], wornProcs)
+        end
+    end
+    state.itemProcs = wornProcs
     -- what comes back while casting: the sheet's number holds Spirit's regen at the share of the moment
     -- it was read; a fight's share goes in its place (Rates.FightShare)
     if type(talents) == "table" and type(talents.castingShare) == "number" and type(rates.castingShare) == "number"
@@ -1222,16 +1366,25 @@ function Loadout.Model(roleKey, rates, all, talents)
         return ns.Number(C_PaperDollInfo.GetArmorEffectiveness, armor, level)
     end or nil)
     state.target.taken = enemy and enemy.taken or {}
+    -- Judgement of Wisdom on it: the mana a hit of yours that lands brings, on average (Model: state.hitMana);
+    -- Hunter's Mark: ranged attack power for your shots at it
+    if enemy and (enemy.mana or 0) > 0 then
+        state.hitMana = enemy.mana * ns.WorldBuffs.HIT_MANA_CHANCE
+    end
+    if enemy and (enemy.rap or 0) > 0 then
+        state.rap = (state.rap or 0) + enemy.rap
+    end
     spec.armorShare, spec.classicShare = state.target.armor, ns.Model.ArmorShare(under.armor, state.target.level)
     spec.armorRule = clientRule and state.target.armor ~= spec.classicShare and "the client's" or "Classic's"
-    spec.levelResist = state.target.levelResist
     local spells = ns.Spells.Known()
     local abilities, skipped = ns.Spells.For(roleKey, spells, ns.Spells.Off(), ns.Talents.Texts())
     local base = ns.Worth.BaseOf(roleKey)
     if base == "melee" then
-        state.procs = ns.Spells.Procs(spells, ns.Talents.Texts())
+        -- (the main hand as you stand: Maelstrom Weapon's chance in the talent's words was summed with its speed)
+        state.procs = ns.Spells.Procs(spells, ns.Talents.Texts(), type(state.main) == "table" and state.main.speed or nil)
         local off = ns.Spells.Off()
         if off["Windfury"] then state.procs.windfury = nil end
+        if off["Windfury Totem"] then state.procs.totemFury = nil end
         if off["Flurry"] then state.procs.flurry = nil end
     end
     if (base == "caster" or base == "healer") and #abilities == 0 then
@@ -1270,10 +1423,11 @@ function Loadout.Model(roleKey, rates, all, talents)
         abilities = kept
     end
     state.weaveTrip = Loadout.WeaveTrip()
+    state.rotation = Loadout.RotationState(roleKey)
     state.solo = Loadout.CanSolo(roleKey) and Loadout.BeingHit(roleKey) or nil
     -- your pet, where you have one (Pet.lua): its own damage is part of the number, and your stats feed it
     local petWhy
-    if ns.Pet and ns.Model.UNITS[roleKey] == "DPS" then
+    if ns.Pet and ns.Model.UNITS[roleKey] == "DPS" and not ns.as then -- (a built character has no pet)
         state.pet, petWhy = ns.Pet.State(state, ns.class)
     end
     -- The world buffs you ticked, and the ones on you (WorldBuffs.lua): counted against anything but a raid
@@ -1297,7 +1451,7 @@ function Loadout.Model(roleKey, rates, all, talents)
     -- spend. '/ll ability mana potion off' leaves it out.
     local potion
     if ns.Consumes and (state.manaMax or 0) > 0 and not ns.Spells.Off()["Mana Potion"] then
-        local faction = ns.First(_G.UnitFactionGroup, "player")
+        local faction = ns.Faction()
         potion = ns.Consumes.ManaPotion({ level = type(rates.level) == "number" and rates.level or 60,
             side = faction == "Alliance" and 1 or (faction == "Horde" and 2 or nil),
             classBit = ns.Upgrades and ns.Upgrades.CLASS_BIT[ns.class or ""] or nil })
@@ -1307,19 +1461,231 @@ function Loadout.Model(roleKey, rates, all, talents)
             state.potionMana = potion.mana * potion.uses / fight
         end
     end
+    -- Runes (Dark, Demonic): mana on a cooldown of their own, beside the potions - what top kills use
+    -- (Consumes.Parse). '/ll ability mana rune off' leaves them out. The health they cost is not counted.
+    local rune
+    if ns.Consumes and (state.manaMax or 0) > 0 and not ns.Spells.Off()["Mana Rune"] then
+        local faction = ns.Faction()
+        rune = ns.Consumes.ManaRune({ level = type(rates.level) == "number" and rates.level or 60,
+            side = faction == "Alliance" and 1 or (faction == "Horde" and 2 or nil),
+            classBit = ns.Upgrades and ns.Upgrades.CLASS_BIT[ns.class or ""] or nil })
+        if rune then
+            local fight = state.target.fight or ns.Model.TARGET.fight
+            rune.uses = ns.Model.PotionUses(rune.cooldown, fight)
+            state.potionMana = (state.potionMana or 0) + rune.mana * rune.uses / fight
+        end
+    end
     -- Life Tap: the mana a warlock is short of is tapped (Model: caster)
     local tap = (base == "caster") and Loadout.LifeTap() or nil
     if tap then
         state.lifeTap = { mana = tap.mana, health = tap.health }
     end
-    return { state = state, abilities = abilities, skipped = skipped, check = check, target = spec, survival = survival, potion = potion,
+    return { state = state, abilities = abilities, skipped = skipped, check = check, target = spec, survival = survival, potion = potion, rune = rune,
         lifeTap = tap, buffs = buffs, pet = state.pet, petWhy = petWhy }
+end
+
+------------------------------------------------------------------------
+-- YOUR ROTATION, a tab's own (the user, 2026-12-24; Model: toldOf). Kept with the character:
+--   cdb.rotation[roleKey] = { order = { "Stormstrike", "Earth Shock", ... } | nil, most = { [name] = a minute } }
+-- An ability left out altogether is Spells.Off's, as before ('/ll ability <name> off').
+------------------------------------------------------------------------
+local function rotationStore(roleKey, make)
+    local cdb = ns.cdb
+    if type(cdb) ~= "table" or type(roleKey) ~= "string" then
+        return nil
+    end
+    if type(cdb.rotation) ~= "table" then
+        if not make then
+            return nil
+        end
+        cdb.rotation = {}
+    end
+    local kept = cdb.rotation[roleKey]
+    if type(kept) ~= "table" then
+        if not make then
+            return nil
+        end
+        kept = { most = {} }
+        cdb.rotation[roleKey] = kept
+    end
+    if type(kept.most) ~= "table" then
+        kept.most = {}
+    end
+    return kept
+end
+
+-- is a tab's rotation yours (an order, a cap), or the model's own?
+function Loadout.RotationCustom(roleKey)
+    local kept = rotationStore(roleKey or Loadout.RoleKey())
+    return kept ~= nil and ((type(kept.order) == "table" and #kept.order > 0) or next(kept.most) ~= nil) or false
+end
+
+-- what the model is told (nil: nothing)
+function Loadout.RotationState(roleKey)
+    local kept = rotationStore(roleKey)
+    if not kept or not Loadout.RotationCustom(roleKey) then
+        return nil
+    end
+    local told = { order = {}, most = {} }
+    for place, name in ipairs(type(kept.order) == "table" and kept.order or {}) do
+        if type(name) == "string" then
+            told.order[string.lower(name)] = place
+        end
+    end
+    for name, perMinute in pairs(kept.most) do
+        if type(name) == "string" and type(perMinute) == "number" and perMinute > 0 then
+            told.most[string.lower(name)] = perMinute / 60
+        end
+    end
+    return told
+end
+
+-- "at most so many a minute" for an ability of a tab; nil, nought or less: no cap
+function Loadout.SetRotationMost(roleKey, name, perMinute)
+    local kept = rotationStore(roleKey, true)
+    if not kept or type(name) ~= "string" or name == "" then
+        return false
+    end
+    kept.most[name] = type(perMinute) == "number" and perMinute > 0 and perMinute or nil
+    ns:Fire("CHOICE_CHANGED")
+    return true
+end
+
+-- Move an ability one place up (-1) or down (1) in a tab's order. `rows`: the list as it stands
+-- (Loadout.RotationRows) - the first move makes the order shown your own.
+function Loadout.MoveRotation(roleKey, name, by, rows)
+    local kept = rotationStore(roleKey, true)
+    if not kept or type(name) ~= "string" or (by ~= -1 and by ~= 1) then
+        return false
+    end
+    local order = {}
+    for _, row in ipairs(type(rows) == "table" and rows or {}) do
+        if not row.passive and not row.off then
+            order[#order + 1] = row.name
+        end
+    end
+    local at
+    for index, entry in ipairs(order) do
+        if entry == name then
+            at = index
+        end
+    end
+    local to = at and at + by
+    if not at or to < 1 or to > #order then
+        return false
+    end
+    order[at], order[to] = order[to], order[at]
+    kept.order = order
+    ns:Fire("CHOICE_CHANGED")
+    return true
+end
+
+-- back to the model's own
+function Loadout.ResetRotation(roleKey)
+    local cdb = ns.cdb
+    if type(cdb) == "table" and type(cdb.rotation) == "table" then
+        cdb.rotation[roleKey] = nil
+    end
+    ns:Fire("CHOICE_CHANGED")
+end
+
+-- The rotation the set's number is made of, for the panel:
+--   { { name, perMinute, share, amount, each, mana (a minute), rank, most, pinned,    an ability used
+--       once (an opener from stealth: once a fight) }
+--     { name, share, amount, passive = true }                                         swings, a proc, the pet
+--     { name, unused = true, most, pinned }                                           known, and not used
+--     { name, off = true }, ... }                                                     left out by you
+-- The abilities in the order they are used, then what is no cast of yours (the biggest first), then the rest.
+function Loadout.RotationRows(view)
+    local rows = {}
+    local model = type(view) == "table" and view.model or nil
+    if not model then
+        return rows
+    end
+    local kept = rotationStore(view.roleKey) or { most = {} }
+    local pinned = {}
+    for place, name in ipairs(type(kept.order) == "table" and kept.order or {}) do
+        pinned[name] = place
+    end
+    local total = type(model.set) == "number" and model.set > 0 and model.set or 1
+    local used, passive, seen = {}, {}, {}
+    for _, part in ipairs(type(model.parts) == "table" and model.parts or {}) do
+        seen[part.name] = true
+        if part.rank then
+            used[#used + 1] = { name = part.name, perMinute = (part.uses or 0) * 60, share = part.amount / total, amount = part.amount, each = part.each,
+                mana = part.paid and part.cost and (part.uses or 0) * 60 * part.cost or nil, rank = part.rank,
+                most = kept.most[part.name], pinned = pinned[part.name], once = part.opens }
+        else
+            passive[#passive + 1] = { name = part.name, share = part.amount / total, amount = part.amount, passive = true }
+        end
+    end
+    table.sort(used, function(a, b)
+        if a.rank ~= b.rank then
+            return a.rank < b.rank
+        end
+        return a.name < b.name
+    end)
+    table.sort(passive, function(a, b)
+        if a.amount ~= b.amount then
+            return a.amount > b.amount
+        end
+        return a.name < b.name
+    end)
+    for _, row in ipairs(used) do
+        rows[#rows + 1] = row
+    end
+    for _, row in ipairs(passive) do
+        rows[#rows + 1] = row
+    end
+    local rest = {}
+    rows.hiddenRanks = 0
+    for _, ability in ipairs(type(model.abilities) == "table" and model.abilities or {}) do
+        if type(ability.name) == "string" and not seen[ability.name] then
+            seen[ability.name] = true
+            if ability.spell and not pinned[ability.name] and not kept.most[ability.name] then
+                -- a lower rank the number does not cast: a heal has many, and they are not listed one by one
+                rows.hiddenRanks = rows.hiddenRanks + 1
+            else
+                rest[#rest + 1] = { name = ability.name, unused = true, most = kept.most[ability.name], pinned = pinned[ability.name] }
+            end
+        end
+    end
+    table.sort(rest, function(a, b) return a.name < b.name end)
+    for _, row in ipairs(rest) do
+        rows[#rows + 1] = row
+    end
+    local off = {}
+    for name, isOff in pairs(ns.Spells.Off()) do
+        if isOff and type(name) == "string" and not seen[name] then
+            off[#off + 1] = { name = name, off = true }
+        end
+    end
+    table.sort(off, function(a, b) return a.name < b.name end)
+    for _, row in ipairs(off) do
+        rows[#rows + 1] = row
+    end
+    return rows
+end
+
+-- A piece's chances on hit (piece.procs) as the model takes them: a weapon's goes off on the hits of the
+-- hand it is in ("main" where the hand is not told), any other piece's on every hit. Added to `into`.
+function Loadout.ProcsIn(entries, hand, into)
+    into = into or {}
+    for _, entry in ipairs(type(entries) == "table" and entries or {}) do
+        local copy = {}
+        for key, value in pairs(entry) do
+            copy[key] = value
+        end
+        copy.hand = entry.weapon and (hand == "off" and "off" or "main") or nil
+        into[#into + 1] = copy
+    end
+    return into
 end
 
 -- The state with a search's picks on: every picked piece's outputs in place of the worn one's, and the
 -- weapons the picks put in the hands.
 function Loadout.StateWith(state, result, worth, hand, sets)
-    local delta, weapons = {}, {}
+    local delta, weapons, mods, procs = {}, {}, {}, {}
     -- (sets: the outputs the set bonuses of the picks give, less those of what is on - the view's setsDelta)
     for output, amount in pairs(sets and sets(result) or {}) do
         delta[output] = amount
@@ -1338,6 +1704,10 @@ function Loadout.StateWith(state, result, worth, hand, sets)
         end
         if pick then
             add(pick.candidate, hand[slot], 1)
+            for _, entry in ipairs(type(pick.candidate.piece.spellMods) == "table" and pick.candidate.piece.spellMods or {}) do
+                mods[#mods + 1] = entry
+            end
+            Loadout.ProcsIn(pick.candidate.piece.procs, hand[slot], procs)
         end
         if hand[slot] and (pick or now) then
             local piece = pick and pick.candidate.piece
@@ -1349,7 +1719,10 @@ function Loadout.StateWith(state, result, worth, hand, sets)
             end
         end
     end
-    return ns.Model.Apply(state, delta, weapons)
+    local after = ns.Model.Apply(state, delta, weapons)
+    after.spellMods = ns.Model.Mods(mods) -- the picks' in place of the worn pieces'
+    after.itemProcs = procs
+    return after
 end
 
 -- A tank as the sheet shows it, against the target (Model.TankTable's `tank`); nil where the sheet kept
@@ -1405,7 +1778,45 @@ end
 -- how many times at most the weights are taken again at the set they found
 Loadout.ROUNDS = 3
 
+-- WHERE THE TIME OF A SUM GOES (the user, 2026-12-28: "the lag when you open /ll"): milliseconds by stage -
+-- the last sum's, the most any took, all of them added up - for the report ('/ll diag'). Nothing where the
+-- client has no clock for it. (model: the sheet and the abilities; sets: the searches of the set; consumes:
+-- the consumables; numbers: what is left of the sum's numbers.)
+local function mark(name)
+    local now = type(_G.debugprofilestop) == "function" and ns.Number(_G.debugprofilestop) or nil
+    if not now then
+        return
+    end
+    if name and stageClock then
+        Loadout.stats.stages = Loadout.stats.stages or {}
+        local stage = Loadout.stats.stages[name] or { last = 0, most = 0, sum = 0, count = 0 }
+        Loadout.stats.stages[name] = stage
+        local took = now - stageClock
+        stage.last, stage.most, stage.sum, stage.count = took, math.max(stage.most, took), stage.sum + took, stage.count + 1
+    end
+    stageClock = now
+end
+
+-- HOW MANY PIECES A SET HAS. The tooltip's "(2/8)" is not to be trusted on Forever (Items.lua: it read 0 for a
+-- set of eight, 1 for a set of five), so it is the most of three things: the pieces the tooltip names under
+-- the header, the pieces the last bonus takes, and the header's own number where that is no nonsense. Nil
+-- when nothing says.
+function Loadout.SetSize(listed, total, bonuses)
+    local most = type(listed) == "number" and listed or 0
+    for _, bonus in ipairs(type(bonuses) == "table" and bonuses or {}) do
+        if type(bonus.need) == "number" and not bonus.guessed then
+            most = math.max(most, bonus.need)
+        end
+    end
+    if type(total) == "number" and total > most and total <= Loadout.SET_MOST then
+        most = total
+    end
+    return most >= 2 and most or nil
+end
+Loadout.SET_MOST = 12
+
 local function computeOne()
+    mark(nil)
     Loadout.stats.computes = Loadout.stats.computes + 1
     local view = { rows = {}, changes = {}, gain = 0, leftOut = { unusable = 0, bind = 0, thrown = 0 } }
     Loadout.last = view
@@ -1438,7 +1849,16 @@ local function computeOne()
                 waits[string.lower(ability.name)] = ability.cooldown or 0
             end
         end
-        talents.castingShare = ns.Rates.FightShare(rates.castingShare, talents, function(name)
+        -- (a what-if tree: the sheet's share is your real talents' - their always-on part out, the what-if's in)
+        local reading = rates.castingShare
+        local what = ns.Talents.WhatIf()
+        if what and type(reading) == "number" then
+            local real = ns.Talents.Real()
+            reading = math.max(0, math.min(1, (ns.Rates.FightShare(reading, real) or reading)
+                - (type(real.casting) == "number" and real.casting or 0) / 100 + (type(talents.casting) == "number" and talents.casting or 0) / 100))
+        end
+        view.whatIf = what and { key = what.key, label = what.label, name = what.name, points = what.points, count = what.count, gives = what.gives } or nil
+        talents.castingShare = ns.Rates.FightShare(reading, talents, function(name)
             return waits[name]
         end)
         view.castingShare, view.castingRead = talents.castingShare, rates.castingShare
@@ -1450,10 +1870,15 @@ local function computeOne()
     local against, againstFrom = Loadout.AgainstFor()
     view.against, view.againstFrom = against, againstFrom
     view.level = rates.level
+    -- a built character (Built.lua): who the set is worked out for, where it is not you
+    view.as = ns.as and { class = ns.as.class, race = ns.as.race, level = ns.as.level, raceName = ns.as.raceName,
+        className = ns.as.className, classic = ns.as.classic } or nil
 
     local all = ns.Pool.Gather()
+    mark("gather")
+    breathe()
     local level = type(rates.level) == "number" and rates.level or 60
-    local usable, banked, aside, ahead = {}, {}, {}, {}
+    local usable, aside, ahead = {}, {}, {}
     for _, candidate in ipairs(all) do
         local piece = candidate.piece
         -- (what is on, you can wear - whatever its tooltip paints red)
@@ -1467,9 +1892,10 @@ local function computeOne()
         elseif candidate.wouldBind then
             view.leftOut.bind = view.leftOut.bind + 1
             aside[#aside + 1] = candidate
-        elseif candidate.source == "bank" and not ns.Pool.bankOpen then
-            banked[#banked + 1] = candidate
-            aside[#aside + 1] = candidate
+        -- (THE BANK'S PIECES ARE YOURS, open or closed - the user, 2026-12-28, asked whether Mine should use them
+        -- with the bank closed: "Include bank pieces". They are in the set like what you carry, as the bank
+        -- was when you last stood at it; the window marks each "in your bank", and Equip leaves them until
+        -- the bank stands open (Equip.Plan). Until then a closed bank's piece was only a note on its slot.)
         else
             usable[#usable + 1] = candidate
         end
@@ -1552,6 +1978,8 @@ local function computeOne()
         view.bis = { pieces = #extra, waiting = unknown, looked = looked, loading = loading, paused = paused or nil, toGet = 0, have = 0, picked = {} }
     end
 
+    mark("pieces")
+    breathe()
     -- SET BONUSES (Items.lua: a tooltip's set). Every set a piece of yours belongs to, with its bonuses in
     -- the order of the pieces they take. A bonus whose words are read counts like a piece's own stats -
     -- for the set that holds enough pieces: it is in the set's worth, in the model's number (what is on
@@ -1563,10 +1991,11 @@ local function computeOne()
         if type(told) == "table" and type(told.name) == "string" and type(told.bonuses) == "table" then
             local set = setOf[told.name]
             if not set then
-                set = { name = told.name, total = told.total, bonuses = {}, byText = {}, bySlot = {} }
+                set = { name = told.name, total = told.total, listed = 0, header = told.header, bonuses = {}, byText = {}, bySlot = {} }
                 setOf[told.name] = set
                 sets[#sets + 1] = set
             end
+            set.listed = math.max(set.listed, type(told.listed) == "number" and told.listed or 0)
             for _, bonus in ipairs(told.bonuses) do
                 local key = string.lower(tostring(bonus.text))
                 local need = ns.Items.SetNeed(told.name, bonus.text)
@@ -1581,6 +2010,7 @@ local function computeOne()
     end
     table.sort(sets, function(a, b) return a.name < b.name end)
     for _, set in ipairs(sets) do
+        set.size = Loadout.SetSize(set.listed, set.total, set.bonuses)
         table.sort(set.bonuses, function(a, b)
             if a.need ~= b.need then
                 return a.need < b.need
@@ -1765,6 +2195,12 @@ local function computeOne()
         local weapon = state and function(inHand, dps, speed)
             return ns.Model.WeaponWorth(roleKey, weighAt or state, abilities, inHand, dps, speed)
         end or nil
+        local mods = state and function(entries)
+            return ns.Model.ModsWorth(roleKey, weighAt or state, abilities, entries)
+        end or nil
+        local procs = state and function(entries, inHand)
+            return ns.Model.ProcsWorth(roleKey, weighAt or state, abilities, Loadout.ProcsIn(entries, inHand))
+        end or nil
         -- a candidate's worth, worked out once per hand
         local made = {}
         local function worth(candidate, hand)
@@ -1772,7 +2208,7 @@ local function computeOne()
             local entry = made[id]
             if not entry then
                 local base = basisOf(candidate)
-                local score, parts = ns.Worth.Score(base.out, role, { rates = rates, hand = hand, piece = candidate.piece, weapon = weapon })
+                local score, parts = ns.Worth.Score(base.out, role, { rates = rates, hand = hand, piece = candidate.piece, weapon = weapon, mods = mods, procs = procs })
                 entry = { score = score, parts = parts, boosted = base.boosted, note = base.note, out = base.out }
                 made[id] = entry
             end
@@ -1914,7 +2350,10 @@ local function computeOne()
     -- cap and not at all past it. So three sets are searched - hit weighed like any stat, hit worth nothing
     -- but the cap demanded, hit worth nothing at all - each is worked out whole by the model, and the one
     -- that does the most is the set.
+    mark("search")
+    breathe()
     local modelled = Loadout.Model(roleKey, rates, all, talents)
+    mark("model")
     local result, worth
     if modelled then
         local state, best = modelled.state, nil
@@ -1927,6 +2366,7 @@ local function computeOne()
         -- expertise" - the weights were those of whatever was on when the window opened).
         local at, weights = state, nil
         local function try(hitCounts, wishAtLeast)
+            breathe() -- (each search of the set is a piece of the sum)
             local modelRole = ns.Worth.ModelRole(role, weights)
             if role.hit and not hitCounts then
                 modelRole.weights[role.hit] = 0
@@ -1964,8 +2404,9 @@ local function computeOne()
         view.model = {
             unit = role.unit, now = now.total, set = best.total.total, nowParts = now.parts, parts = best.total.parts,
             weights = best.weights.weights, skipped = modelled.skipped, abilities = modelled.abilities, procs = modelled.state.procs,
-            check = modelled.check, target = modelled.target, state = modelled.state, potion = modelled.potion,
+            check = modelled.check, target = modelled.target, state = modelled.state, setState = best.state, potion = modelled.potion, rune = modelled.rune,
             lifeTap = modelled.lifeTap, buffs = modelled.buffs, pet = modelled.pet, petWhy = modelled.petWhy,
+            roleFor = roleKey, -- the role the model was asked for (Loadout.Luck asks it again)
         }
         view.measure = function(slots)
             local after = Loadout.StateWith(modelled.state, { slots = slots, current = result.current }, worth, hand, setsDelta)
@@ -1976,16 +2417,28 @@ local function computeOne()
             view.model.survival = { power = survival, ehpNow = now.ehp, ehpSet = best.total.ehp,
                 gain = now.measure > 0 and (best.total.measure / now.measure - 1) or 0 }
         end
-        -- the consumables that add the most on top of the set (Consumes.lua)
-        if ns.Consumes then
-            local side = ns.First(_G.UnitFactionGroup, "player")
-            view.consumes = ns.Consumes.Pick({
-                roleKey = roleKey, state = best.state, abilities = modelled.abilities, survival = survival, rates = rates,
-                talents = talents, against = against, level = level,
-                side = side == "Alliance" and 1 or (side == "Horde" and 2 or nil),
-                classBit = ns.Upgrades and ns.Upgrades.CLASS_BIT[ns.class or ""] or nil,
-            })
+        -- the consumables that add the most on top of the set (Consumes.lua): each is a whole sum of the
+        -- model, so they are picked ONCE, for the set that is shown - not for a role tab's number (it has
+        -- none in it), and of a raid's sums only for the one the window shows (computeRaid asks for it)
+        mark("sets")
+        breathe()
+        if ns.Consumes and not roleAs then
+            local side = ns.Faction()
+            local function pick()
+                return ns.Consumes.Pick({
+                    roleKey = roleKey, state = best.state, abilities = modelled.abilities, survival = survival, rates = rates,
+                    talents = talents, against = against, level = level,
+                    side = side == "Alliance" and 1 or (side == "Horde" and 2 or nil),
+                    classBit = ns.Upgrades and ns.Upgrades.CLASS_BIT[ns.class or ""] or nil,
+                })
+            end
+            if bossAs then
+                view.pickConsumes = pick
+            else
+                view.consumes = pick()
+            end
         end
+        mark("consumes")
     else
         view.noModel = Loadout.modelWhy
         -- A tank's set: where the sheet told its dodge, a point is worth what the attack table says it
@@ -2068,7 +2521,7 @@ local function computeOne()
         return list
     end
     view.ahead = ahead -- yours, but you cannot wear it (yet)
-    view.worth, view.usable, view.aside = worth, mine, aside -- aside: yours, but not for the set (the closed bank's, unbound ones)
+    view.worth, view.usable, view.aside = worth, mine, aside -- aside: yours, but not for the set (pieces that would bind when put on)
     local function scoreOf(candidate, inHand)
         return worth(candidate, inHand).score
     end
@@ -2098,7 +2551,9 @@ local function computeOne()
     do
         local after, before = countsOf(result.slots), countsOf(result.current)
         for _, set in ipairs(sets) do
-            local said = { name = set.name, total = set.total, count = after[set.name] or 0, was = before[set.name] or 0, bonuses = {} }
+            -- (total: the set's size as Loadout.SetSize has it - never the tooltip's own number alone)
+            local said = { name = set.name, total = set.size, header = set.header, listed = set.listed, count = after[set.name] or 0,
+                was = before[set.name] or 0, bonuses = {} }
             for _, bonus in ipairs(set.bonuses) do
                 said.bonuses[#said.bonuses + 1] = { need = bonus.need, text = bonus.text, counted = bonus.adds ~= nil, guessed = bonus.guessed,
                     on = said.count >= bonus.need, wasOn = said.was >= bonus.need,
@@ -2123,21 +2578,6 @@ local function computeOne()
     view.shoots = result.slots[18] and result.slots[18].candidate.piece.shoots or nil
     view.total, view.currentTotal = result.total, result.currentTotal
 
-    -- with the bank closed: what the bank's pieces would change, as a note on the slot's row
-    local fromBank = {}
-    if #banked > 0 then
-        local wider = {}
-        for _, candidate in ipairs(usable) do wider[#wider + 1] = candidate end
-        for _, candidate in ipairs(banked) do wider[#wider + 1] = candidate end
-        local with = ns.Search.Best(wider, scoreOf, options)
-        for slot, pick in pairs(with.slots) do
-            local here = result.slots[slot]
-            if pick.candidate.source == "bank" and pick.score > (here and here.score or 0) + 0.0001 then
-                fromBank[slot] = { candidate = pick.candidate, gain = pick.score - (here and here.score or 0) }
-            end
-        end
-    end
-
     for _, slot in ipairs(ns.Pool.Slots()) do
         local now, pick = result.current[slot.id], result.slots[slot.id]
         local row = { slot = slot.id, slotName = slot.name }
@@ -2151,9 +2591,6 @@ local function computeOne()
             row.gain = pick.score - (now and now.score or 0)
         elseif now and slot.id == 17 and result.twoHanded then
             row.comesOff, row.changed, row.gain = true, true, -now.score
-        end
-        if fromBank[slot.id] then
-            row.bank = fromBank[slot.id]
         end
         if view.bis and pick then -- BiS: which of the picks are still to get
             if pick.candidate.source == "bis" then
@@ -2178,6 +2615,8 @@ local function computeOne()
     -- enchants"): on every piece of the set the enchant that adds the most, over the one it is counted
     -- with - named on the slot's row, and together in the set's number (Loadout.NumberOf leaves them out;
     -- the window adds view.bis.enchantGain).
+    mark("numbers")
+    breathe()
     if view.bis and not view.bis.loading and ns.Enchants then
         local found = ns.Enchants.Suggest(view)
         local bySlot = {}
@@ -2202,6 +2641,7 @@ local function computeOne()
             end
         end
     end
+    mark("enchants")
     return view
 end
 
@@ -2440,14 +2880,18 @@ local function computeRaid(raid)
     local computes = Loadout.stats.computes
     local function one(boss, needs, fight)
         bossAs, needsAs, fightAs = boss.key, needs, fight
-        local ok, view = pcall(computeOne)
+        local ok, view = guarded(computeOne)
         bossAs, needsAs, fightAs = nil, nil, nil
+        breathe() -- (a boss's sum is done: the next one can wait a frame)
         if not ok then
             error(view, 0)
         end
         return view
     end
     local function done(view)
+        if view.pickConsumes then -- (the sum that is shown: its consumables now)
+            view.consumes, view.pickConsumes = view.pickConsumes(), nil
+        end
         Loadout.stats.computes = computes + 1
         Loadout.last = view
         return view
@@ -2518,6 +2962,7 @@ local function computeRaid(raid)
     local budget, typed = Loadout.Swaps()
     local view, plan
     for _, candidate in ipairs(bases) do
+        breathe()
         local tried = Loadout.PlanSwaps(candidate.result.slots, groups, budget)
         if not plan or tried.shortWeight < plan.shortWeight - TINY
             or (tried.shortWeight <= plan.shortWeight + TINY and tried.number > plan.number * (1 + TINY)) then
@@ -2585,10 +3030,34 @@ end
 
 function Loadout.Compute()
     local raid = Loadout.Raid()
-    if raid then
-        return computeRaid(raid)
+    local forRole = roleAs
+    local view = raid and computeRaid(raid) or computeOne()
+    if not forRole then
+        settled = view
     end
-    return computeOne()
+    return view
+end
+
+-- THE LUCK OF THE SET SHOWN (Model.Luck; the user, 2026-12-27: "sim to 50th percentile of luck but also be
+-- able to achieve 100th"). The number stays the average and the gear is picked by it (his pick); this says
+-- how far a fight swings: { average, sd, fight, sources, low, high } - low and high the numbers one fight
+-- in ten falls under and one in ten goes over. Worked out once for a view, the first time it is asked
+-- for; nil where there is no model or no chance in it.
+function Loadout.Luck(view)
+    local model = type(view) == "table" and view.ready and view.model or nil
+    if type(model) ~= "table" or type(model.setState) ~= "table" or type(model.set) ~= "number" or not model.roleFor then
+        return nil
+    end
+    if model.luck == nil then
+        local luck = ns.Model.Luck(model.roleFor, model.setState, model.abilities)
+        if luck and luck.sd > 0 then
+            luck.low, luck.high = ns.Model.LuckAt(luck, -ns.Model.ONE_IN_TEN), ns.Model.LuckAt(luck, ns.Model.ONE_IN_TEN)
+            model.luck = luck
+        else
+            model.luck = false
+        end
+    end
+    return model.luck or nil
 end
 
 -- a raid's sums for the report: names and numbers, no piece

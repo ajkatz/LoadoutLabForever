@@ -206,6 +206,16 @@ function Worth.Outputs(piece, rates, talents, boosted, against)
     share = type(share) == "number" and math.max(0, math.min(1, share)) or 0
     out.mp5 = spirit + (flat.mp5 or 0)
     out.mp5Casting = spirit * share + (flat.mp5 or 0)
+    -- "Allows 8% of your Mana regeneration to continue while casting": that share of what your Spirit
+    -- gives back a second when you are not casting (as the sheet had it), said per five
+    local let = (type(text.castingShare) == "number" and text.castingShare or 0) + (type(named.castingShare) == "number" and named.castingShare or 0)
+    if let ~= 0 and type(rates.spiritRegen) == "number" then
+        out.mp5Casting = out.mp5Casting + let / 100 * rates.spiritRegen * 5
+    end
+    -- what the piece does to spells it names: the model's to count (Model.Mods), not a number of its own
+    out.spellMods = type(piece.spellMods) == "table" and piece.spellMods or nil
+    -- its chance on hit: the model's to count too (Model.ProcsWorth)
+    out.procs = type(piece.procs) == "table" and piece.procs or nil
 
     out.spellPen = flat.spellPen or 0
     -- Forever's Life Tap: "Spirit increases the amount converted" - a point of Spirit, a point of mana a tap
@@ -314,6 +324,7 @@ local SPEC_ROLES = {
 --   schools  { [school] = true }: nothing but spells of these schools
 --   never    { [name] = true }: these are another spec's (by name, and by the spellbook's own tab: notLines)
 --   notLines { [the spellbook tab's name, small letters] = true }
+--   always   { [name] = true }: its own all the same, whatever tab of the spellbook it stands on
 --   noDualWield  a two-hander's spec: no second weapon
 --   note     what the number leaves out
 -- The talents are the ones you have: the tab of your own spec is the true one, the others say what that
@@ -321,8 +332,11 @@ local SPEC_ROLES = {
 Worth.STYLES = {
     affliction = { base = "caster", name = "Affliction", short = "Affl", schools = { shadow = true } },
     demonology = { base = "caster", name = "Demonology", short = "Demo" },
+    -- (the Banes are every warlock's: Bane of Doom is in 86% of the top Destruction kills of Forever's
+    -- logs and 7% of their damage, Bane of Agony in 58% - read 2026-12-27; his pick: "Destruction Banes fix")
     destruction = { base = "caster", name = "Destruction", short = "Destro", notLines = { affliction = true },
-        never = { ["Corruption"] = true, ["Curse of Agony"] = true, ["Bane of Agony"] = true, ["Curse of Doom"] = true, ["Bane of Doom"] = true,
+        always = { ["Bane of Agony"] = true, ["Bane of Doom"] = true, ["Curse of Agony"] = true, ["Curse of Doom"] = true },
+        never = { ["Corruption"] = true,
             ["Siphon Life"] = true, ["Drain Life"] = true, ["Drain Soul"] = true, ["Wrack"] = true, ["Death Coil"] = true } },
     frost = { base = "caster", name = "Frost", short = "Frost", schools = { frost = true } },
     fire = { base = "caster", name = "Fire", short = "Fire", schools = { fire = true } },
@@ -364,7 +378,7 @@ function Worth.StyleAllows(key, spell, school)
         return false, "another spec's: not " .. style.name .. "'s"
     end
     local line = type(spell.line) == "string" and string.lower(spell.line) or nil
-    if style.notLines and line and style.notLines[line] then
+    if style.notLines and line and style.notLines[line] and not (style.always and style.always[spell.name or ""]) then
         return false, "another spec's: not " .. style.name .. "'s"
     end
     return true
@@ -498,6 +512,7 @@ local LABELS = {
     holyDamage = "holy damage", fireDamage = "fire damage", natureDamage = "nature damage", frostDamage = "frost damage",
     shadowDamage = "shadow damage", arcaneDamage = "arcane damage", tapMana = "mana a Life Tap",
     ammoDps = "damage per second on every shot", quiverHaste = "% faster shots",
+    spells = "effect on spells it names", procs = "chance on hit",
 }
 Worth.LABELS = LABELS
 
@@ -525,6 +540,22 @@ function Worth.Score(out, role, context)
     end
     -- by the model: what the weapon itself adds in that hand - its damage and its speed (a strike off a
     -- slow weapon lands more)
+    -- by the model: what the piece does to spells it names (a totem)
+    if role.modelled and type(context.mods) == "function" and type(out.spellMods) == "table" then
+        local worth = context.mods(out.spellMods)
+        if type(worth) == "number" and worth ~= 0 then
+            total = total + worth
+            parts[#parts + 1] = { output = "spells", label = LABELS.spells, amount = #out.spellMods, worth = worth }
+        end
+    end
+    -- by the model: what the piece's chance on hit lands (a weapon's by the hand it would be in)
+    if role.modelled and type(context.procs) == "function" and type(out.procs) == "table" then
+        local worth = context.procs(out.procs, context.hand)
+        if type(worth) == "number" and worth ~= 0 then
+            total = total + worth
+            parts[#parts + 1] = { output = "procs", label = LABELS.procs, amount = #out.procs, worth = worth }
+        end
+    end
     if role.modelled and context.hand and type(context.weapon) == "function" and (out.dps or 0) > 0 then
         local worth = context.weapon(context.hand, out.dps, type(context.piece) == "table" and context.piece.speed or nil)
         if worth ~= 0 then

@@ -38,10 +38,13 @@ local BACKDROP = {
 local GREY, GREEN, RED, GOLD = "|cff808080", "|cff40e060", "|cffff6060", "|cffffd100"
 local BLUE = "|cff99ccff" -- a BiS set's enchants
 local INFINITY = "\226\136\158" -- the sign for "no limit" (the Swaps chip)
-local BUTTONS_W = 100 + 6 + 64 + 8             -- Equip and Report, at the right of the consumables' row
+local BUTTONS_W = 100 + 6 + 64 + 6 + 70 + 8    -- Equip, Report and Rotation, at the right of the consumables' row
+local STAT_LINE, STAT_LINES, SET_LINES = 13, 2, 2 -- the block under the gear: the set's stats, then its set bonuses
+local STATS_H = (STAT_LINES + SET_LINES) * STAT_LINE + 6
 local ENCHANT_SQUARE = 15                      -- a slot's enchant square, on the corner of its picture
 
 local frame, slots, others, w = nil, {}, {}, {}
+Window.w = w
 local view
 
 local function number(value)
@@ -60,35 +63,201 @@ local function coloured(piece)
 end
 
 ------------------------------------------------------------------------
+-- THE BLOCK UNDER THE GEAR (the user, 2026-12-24: "can we display set bonuses earned, stats - like in
+-- osrs"; his pick: a compact block under the gear). The set's stats that matter for the tab, each with its
+-- change from what you wear now, on two lines; under them every set the gear holds pieces of, with the
+-- bonuses that are on. Plain strings: the tests read these.
+------------------------------------------------------------------------
+-- a tab's stats: { the model's field, the word, "%" for a per cent, only where the model weighs this output };
+-- "spell": the school you have most of - of the schools the tab casts, where the model says which
+-- (the user, 2026-12-28: "the output for enh shaman heavily depends on spell power but that is not a stat
+-- elected to be shown": a melee tab says its spell damage wherever a point of it moves the number)
+local STAT_ROWS = {
+    melee = { { "ap", "AP" }, { "spell", "Spell dmg", nil, "spellDamage" }, { "crit", "Crit", "%" }, { "spellCrit", "Spell crit", "%", "spellCrit" },
+        { "hit", "Hit", "%" }, { "spellHit", "Spell hit", "%", "spellHit" }, { "expertise", "Expertise", "%" }, { "haste", "Haste", "%" },
+        { "manaMax", "Mana" }, { "mp5Casting", "mp5" }, { "health", "Health" } },
+    ranged = { { "rap", "Ranged AP" }, { "rangedCrit", "Crit", "%" }, { "rangedHit", "Hit", "%" }, { "rangedHaste", "Haste", "%" },
+        { "manaMax", "Mana" }, { "mp5Casting", "mp5" }, { "health", "Health" } },
+    weave = { { "rap", "Ranged AP" }, { "rangedCrit", "Crit", "%" }, { "rangedHit", "Hit", "%" }, { "ap", "AP" }, { "crit", "Melee crit", "%" },
+        { "manaMax", "Mana" }, { "health", "Health" } },
+    caster = { { "spell", "Spell dmg" }, { "spellCrit", "Crit", "%" }, { "spellHit", "Hit", "%" }, { "manaMax", "Mana" },
+        { "mp5Casting", "mp5 casting" }, { "mp5Idle", "mp5 resting" }, { "health", "Health" } },
+    healer = { { "healing", "Healing" }, { "spellCrit", "Crit", "%" }, { "manaMax", "Mana" }, { "mp5Casting", "mp5 casting" },
+        { "mp5Idle", "mp5 resting" }, { "health", "Health" } },
+}
+-- 1214 -> "1,214"
+local function thousands(value)
+    local whole = string.format("%d", math.floor(math.abs(value) + 0.5))
+    local out = string.gsub(string.reverse(string.gsub(string.reverse(whole), "(%d%d%d)", "%1,")), "^,", "")
+    return (value < -0.5 and "-" or "") .. out
+end
+local function statOf(state, field, weights)
+    if field == "spell" then
+        -- the schools the tab casts (the model weighs each on its own: "natureDamage"); all of them where it names none
+        local cast
+        for output, school in pairs(type(weights) == "table" and ns.Model.SCHOOL_OF or {}) do
+            if (weights[output] or 0) > 0 then
+                cast = cast or {}
+                cast[school] = true
+            end
+        end
+        local most = 0
+        for school, amount in pairs(type(state.spellPower) == "table" and state.spellPower or {}) do
+            if not cast or cast[school] then
+                most = math.max(most, type(amount) == "number" and amount or 0)
+            end
+        end
+        return most
+    end
+    return type(state[field]) == "number" and state[field] or 0
+end
+-- { line, line }: at most STAT_LINES of them; {} where the tab has no model
+function Window.StatWords(current)
+    local model = type(current) == "table" and current.model or nil
+    local now, set = model and model.state, model and model.setState
+    if type(now) ~= "table" or type(set) ~= "table" then
+        return {}
+    end
+    local style = ns.Worth.STYLES[current.roleKey or ""]
+    local rows = STAT_ROWS[style and style.base or current.roleKey or ""]
+    if not rows then
+        return {}
+    end
+    local said = {}
+    local weights = type(model.weights) == "table" and model.weights or {}
+    for _, row in ipairs(rows) do
+        local was, is = statOf(now, row[1], weights), statOf(set, row[1], weights)
+        local counts = not row[4] or (weights[row[4]] or 0) > 0
+        if counts and (math.abs(was) > 0.005 or math.abs(is) > 0.005) then
+            local percent = row[3] == "%"
+            local value = percent and (string.format("%.1f", is) .. "%") or thousands(is)
+            local change = is - was
+            local words = GREY .. row[2] .. "|r " .. value
+            if math.abs(change) >= (percent and 0.05 or 0.5) then
+                local amount = percent and string.format("%.1f", math.abs(change)) or thousands(math.abs(change))
+                words = words .. " " .. (change > 0 and (GREEN .. "(+") or (RED .. "(-")) .. amount .. ")|r"
+            end
+            said[#said + 1] = words
+        end
+    end
+    -- onto the lines by their length, not their count, so that no line is far longer than another (a line
+    -- that is too long is cut): a line is closed once it holds its share of the letters
+    local lengths, total = {}, 0
+    for index, words in ipairs(said) do
+        lengths[index] = #(string.gsub(string.gsub(words, "|c%x%x%x%x%x%x%x%x", ""), "|r", "")) + 3
+        total = total + lengths[index]
+    end
+    local lines, line, held = {}, 1, 0
+    for index, words in ipairs(said) do
+        if line < STAT_LINES and lines[line] and held + lengths[index] / 2 > total * line / STAT_LINES then
+            line = line + 1
+        end
+        lines[line] = (lines[line] and (lines[line] .. "   ") or "") .. words
+        held = held + lengths[index]
+    end
+    return lines
+end
+
+-- how many pieces of a set are in the set shown, in words: "4 of 8 pieces", "1 of 5 pieces", "2 pieces" where
+-- nothing says how many the set has
+function Window.SetCount(set)
+    local count = set.count or 0
+    if type(set.total) == "number" and set.total >= count then
+        return count .. " of " .. set.total .. " pieces"
+    end
+    return count .. (count == 1 and " piece" or " pieces")
+end
+
+-- The sets the picked gear holds pieces of, one after the other; "" with none (the user, 2026-12-28: "the
+-- legibility of set bonuses and stuff - seeing 2/0 set bonus (what does that mean) and 1/1 for a set of 5"):
+--   "Battlegear of Might, 3 of 8 pieces: +40 Attack Power (next bonus at 4)"
+--   "Defias Enforcer's Garb, 1 of 5 pieces: no bonus yet (first at 2)"
+function Window.SetWords(current)
+    local said = {}
+    for _, set in ipairs(type(current) == "table" and current.sets or {}) do
+        if (set.count or 0) > 0 then
+            local on, next
+            for _, bonus in ipairs(set.bonuses) do
+                if bonus.on then
+                    on = (on and (on .. " + ") or "") .. (string.gsub(tostring(bonus.text), "%.%s*$", ""))
+                elseif not next or bonus.need < next then
+                    next = bonus.need
+                end
+            end
+            said[#said + 1] = GOLD .. set.name .. "|r, " .. Window.SetCount(set) .. ": "
+                .. (on and (GREEN .. on .. "|r") or (GREY .. "no bonus yet|r"))
+                .. (next and (GREY .. " (" .. (on and "next bonus" or "first") .. " at " .. next .. ")|r") or "")
+        end
+    end
+    return table.concat(said, "   ")
+end
+
+------------------------------------------------------------------------
 -- What a row says (plain strings: the tests read these)
 ------------------------------------------------------------------------
--- item, gain, note - for one row of the view
-function Window.RowText(row)
+-- Where a piece to get is to be had, short enough for a slot's line: a boss and its place for a dungeon or
+-- raid ("Sonya Darkhallow, Barrow Deeps" - the chest it lies in and a place's "The" left to the tooltip),
+-- anything else with its kind ("Quest: The Lost Tablets"). bis = a BiS candidate's { tag, words }.
+function Window.ShortSource(bis)
+    if type(bis) ~= "table" or type(bis.tag) ~= "string" then
+        return nil
+    end
+    local words = type(bis.words) == "string" and bis.words or ""
+    if words == "" then
+        return bis.tag
+    end
+    if bis.tag == "Dungeon" or bis.tag == "Raid" then
+        words = string.gsub(string.gsub(words, " %b()", ""), ", The ", ", ")
+        return (string.gsub(words, "^The ", ""))
+    end
+    return bis.tag .. ": " .. words
+end
+
+-- item, gain, note - for one row of the view. The note is the slot's line: a BiS piece's source short and
+-- first, and no enchant (its square on the picture has it) - the user, 2026-12-27: "in BIS view it is hard
+-- to see the source - it gets cut off a lot". whole: the note as the tooltip says it - the enchant, the
+-- source in full.
+function Window.RowText(row, whole)
     local item, gain, notes = GREY .. "-|r", "", {}
     if row.comesOff then
         item = GREY .. "comes off (a two-hander is picked)|r"
     elseif row.pick and row.changed then
-        local where = row.pick.source == "bank" and (" " .. GREY .. "(bank)|r") or ""
-        item = coloured(row.pick.piece) .. where
+        item = coloured(row.pick.piece)
         gain = (row.gain >= 0 and (GREEN .. "+") or RED) .. number(row.gain) .. "|r"
     elseif row.pick then
         item = GREY .. tostring(row.pick.piece.name) .. "|r"
     end
-    if row.bisEnchant then -- (BiS: the best enchant for the piece - first, so the row's end is not what cuts it)
+    -- THE BANK, said first and in gold (the user, 2026-12-28: "can it be sure to show if something is in the
+    -- bank when selected"): the set's piece lies in your bank - as the bank was when you last stood at it.
+    -- (Mine uses the bank's pieces with the bank closed too, his pick; Equip leaves them until it is open.)
+    if row.pick and row.pick.source == "bank" then
+        notes[#notes + 1] = GOLD .. "in your bank|r" .. GREY
+    end
+    if row.bisEnchant and whole then -- (BiS: the best enchant for the piece)
         notes[#notes + 1] = BLUE .. "enchant: " .. tostring(row.bisEnchant.words ~= "" and row.bisEnchant.words or row.bisEnchant.name) .. "|r" .. GREY
     end
-    if row.note then
-        notes[#notes + 1] = row.note
+    local note = row.note
+    local short = not whole and row.pick and Window.ShortSource(row.pick.bis) or nil
+    if short then
+        -- the note's own first words are the source in full (Loadout's noteOf): the short one stands for them
+        local bis = row.pick.bis
+        local full = "get: " .. bis.tag .. ((bis.words or "") ~= "" and (": " .. bis.words) or "")
+        if type(note) == "string" and string.sub(note, 1, #full) == full then
+            note = string.gsub(string.sub(note, #full + 1), "^; ", "")
+            note = note ~= "" and note or nil
+        end
+        notes[#notes + 1] = short
+    end
+    if note then
+        notes[#notes + 1] = note
     end
     if row.yours then -- (BiS: a pick that is yours already)
         notes[#notes + 1] = "yours"
     end
-    if row.bank then
-        notes[#notes + 1] = "in the bank: " .. tostring(row.bank.candidate.piece.name) .. " (+" .. number(row.bank.gain) .. ")"
-    end
     -- a whole raid: what a boss has here in place of the set's piece
     for _, swap in ipairs(row.swaps or {}) do
         notes[#notes + 1] = "swap for " .. Window.Names(swap.names) .. ": " .. (swap.to and tostring(swap.to.piece.name) or "nothing")
+            .. (swap.to and swap.to.source == "bank" and " (in your bank)" or "")
     end
     return item, gain, table.concat(notes, "; ")
 end
@@ -140,7 +309,7 @@ function Window.ConsumeNote(current)
     end
     local words
     if model.survival then
-        words = GREEN .. "+" .. number(consumes.measureGain * 100) .. "%|r before you die"
+        words = GREEN .. "+" .. number(consumes.measureGain * 100) .. "%|r " .. Window.SurvivalWords(model.survival.power)
     else
         words = number(consumes.total) .. " " .. model.unit .. " (" .. GREEN .. "+" .. number(consumes.total - consumes.base) .. "|r)"
     end
@@ -148,6 +317,14 @@ function Window.ConsumeNote(current)
 end
 
 -- one consumable of the strip: the item, what it adds, whether you carry it, where it comes from
+-- what a consumable of the row costs, in words: "About 4g 20s an hour (2g 10s each)."; nil without a price
+function Window.ConsumePrice(pick)
+    if type(pick) ~= "table" or not ns.Prices or not pick.anHour or pick.on or pick.supply then
+        return nil
+    end
+    return "About " .. ns.Prices.Gold(pick.anHour) .. " an hour (" .. ns.Prices.Gold(pick.each) .. " each)."
+end
+
 function Window.ConsumeTooltip(self)
     local pick = self.pick
     if not pick or type(GameTooltip) ~= "table" then
@@ -167,6 +344,10 @@ function Window.ConsumeTooltip(self)
         GameTooltip:AddLine("Adds " .. number(pick.gain) .. " " .. unit .. (view and view.model and view.model.survival and " (survival counted)" or ""), 1, 0.82, 0)
     end
     GameTooltip:AddLine(pick.have and ("You carry " .. pick.have .. ".") or ("You carry none. " .. tostring(pick.source)), 0.8, 0.8, 0.8, true)
+    local price = Window.ConsumePrice(pick)
+    if price then
+        GameTooltip:AddLine(price, 1, 0.82, 0, true)
+    end
     GameTooltip:Show()
 end
 
@@ -299,6 +480,44 @@ function Window.Disclaimer(unit)
         .. "on average it will come out to this with an optimal rotation."
 end
 
+-- LUCK in words (Model.Luck, Loadout.Luck; the user, 2026-12-27: "sim to 50th percentile of luck but also be
+-- able to achieve 100th (based on data not 100% crit rate)"): the range one fight in ten falls outside of
+-- either way, what chance decides in it - the three biggest gambles, each with its share in a fight as
+-- unlucky and as lucky - and, against a boss the logs hold, the fight as lucky as the luckiest logged
+-- kill of the spec was. For the target row's tooltip and '/ll model'. {} where there is no luck to tell.
+function Window.LuckLines(current)
+    local luck = ns.Loadout.Luck(current)
+    if not luck then
+        return {}
+    end
+    local unit = type(current.role) == "table" and current.role.unit or "DPS"
+    local function percent(share)
+        return math.floor(math.max(0, math.min(1, share)) * 100 + 0.5) .. "%"
+    end
+    local lines = {
+        "Luck, in a fight of " .. math.floor(luck.fight / 60) .. ":" .. string.format("%02d", luck.fight % 60) .. ": one fight in ten comes out under "
+            .. number(luck.low) .. " " .. unit .. ", one in ten over " .. number(luck.high) .. ". The number shown is the average.",
+    }
+    local said = {}
+    for index, source in ipairs(luck.sources) do
+        if index > 3 then
+            break
+        end
+        local one = ns.Model.ONE_IN_TEN * source.spread
+        said[#said + 1] = source.name .. " (" .. percent(source.chance) .. " of " .. math.floor(source.trials + 0.5) .. " rolls: "
+            .. percent(source.chance - one) .. " to " .. percent(source.chance + one) .. ")"
+    end
+    if #said > 0 then
+        lines[#lines + 1] = "What chance decides: " .. table.concat(said, ", ") .. "."
+    end
+    local parse = ns.Logs and ns.Logs.Of(current) or nil
+    if parse and type(parse.luck) == "number" then
+        lines[#lines + 1] = "As lucky as the luckiest logged kill of " .. tostring(parse.spec) .. " was (" .. number(parse.luck) .. " spreads out): "
+            .. number(luck.average + parse.luck * luck.sd) .. " " .. unit .. " - the number the row sets against the best logged kill."
+    end
+    return lines
+end
+
 -- WORLD BUFFS in words (WorldBuffs.lua). What a buff gives: "+140 attack power, 5% crit, 10% spell crit".
 local BUFF_FLAT = { { "ap", "attack power" }, { "spellPower", "spell damage and healing" }, { "health", "health" }, { "mp5", "mana per 5" },
     { "armor", "armor" },
@@ -324,6 +543,12 @@ function Window.BuffEffects(effects)
             if effects.taken[school] then
                 said[#said + 1] = number(effects.taken[school]) .. "% more " .. (school == "all" and "magic" or school) .. " damage taken"
             end
+        end
+        if (effects.mana or 0) > 0 then
+            said[#said + 1] = number(effects.mana) .. " mana back from half of your hits"
+        end
+        if (effects.rap or 0) > 0 then
+            said[#said + 1] = "+" .. number(effects.rap) .. " ranged attack power"
         end
         return table.concat(said, ", ")
     end
@@ -551,9 +776,132 @@ local function buffMenu(root, section)
     end
 end
 
+-- What a per cent against a player is a per cent of: the full measure is what you do before you die;
+-- the plain one counts your health half as much (Loadout.TARGETS).
+-- For '/ll model': Maelstrom Weapon's numbers, and the charge an ability leaves on the target (Stormstrike's)
+-- with the spells of yours it raises.
+function Window.ChargeLines(model)
+    local lines = {}
+    local procs = type(model) == "table" and type(model.procs) == "table" and model.procs or {}
+    local maelstrom = procs.maelstrom
+    if type(maelstrom) == "table" and type(maelstrom.ppm) == "number" then
+        local name = string.gsub(" " .. tostring(maelstrom.spell), "%s%l", string.upper)
+        lines[#lines + 1] = "Maelstrom Weapon: " .. number(maelstrom.ppm) .. " stacks a minute a weapon; at " .. maelstrom.stacks
+            .. string.gsub(name, "^%s", " ") .. " is instant, costs nothing and does " .. number(maelstrom.damage * maelstrom.stacks) .. "% more."
+    end
+    local charge = procs.next
+    if type(charge) == "table" and type(charge.spells) == "table" then
+        local yours = {}
+        for _, part in ipairs(type(model.parts) == "table" and model.parts or {}) do
+            if type(part.name) == "string" and charge.spells[string.lower(part.name)] then
+                yours[#yours + 1] = part.name
+            end
+        end
+        table.sort(yours)
+        if #yours > 0 then
+            lines[#lines + 1] = tostring(charge.by) .. ": your next " .. table.concat(yours, " or ") .. " does " .. number(charge.percent)
+                .. "% more - one spell a " .. tostring(charge.by) .. " that lands."
+        else
+            lines[#lines + 1] = tostring(charge.by) .. ": the next spell it names does " .. number(charge.percent) .. "% more - none of them is in your number."
+        end
+    end
+    return lines
+end
+
+-- For '/ll model': combo points, finishing moves and openers (the user, 2026-12-27: "does it account for stuff
+-- like starters out of stealth for rogues and druids and can that be in the rotation" / "and premeditation
+-- and stuff") - what is made and spent a minute, the talents that feed the points, what is assumed and what
+-- is not counted. Nothing for a class without combo points.
+function Window.ComboLines(model)
+    local lines = {}
+    if type(model) ~= "table" then
+        return lines
+    end
+    local any, bare = false, {}
+    for _, ability in ipairs(type(model.abilities) == "table" and model.abilities or {}) do
+        if ability.finisher or ability.opener or (ability.points or 0) > 0 then
+            any = true
+        end
+        if ability.noShare and type(ability.name) == "string" then
+            bare[#bare + 1] = ability.name
+        end
+    end
+    if not any then
+        return lines
+    end
+    local made, spent, openers = 0, 0, {}
+    for _, part in ipairs(type(model.parts) == "table" and model.parts or {}) do
+        made, spent = made + (part.points or 0), spent + (part.spends or 0)
+        if part.opens and type(part.name) == "string" then
+            openers[#openers + 1] = part.name
+        end
+    end
+    lines[#lines + 1] = "Combo points: " .. number(made * 60) .. " made a minute, " .. number(spent * 60)
+        .. " spent - a finishing move is taken to be used at five points, with the strikes that make them."
+    if #openers > 0 then
+        table.sort(openers)
+        lines[#lines + 1] = "From stealth: " .. table.concat(openers, " and ") .. " - once, to open: no time and no energy of the fight's, and "
+            .. "the points start the first finishing move."
+    end
+    local combo = type(model.procs) == "table" and type(model.procs.combo) == "table" and model.procs.combo or nil
+    if combo then
+        local fed = {}
+        if combo.sealFate then
+            fed[#fed + 1] = "Seal Fate " .. number(combo.sealFate) .. "% (a point more on a crit)"
+        end
+        if combo.ruthless then
+            fed[#fed + 1] = "Ruthlessness " .. number(combo.ruthless) .. "% (a point back on a finisher)"
+        end
+        if type(combo.relentless) == "table" then
+            fed[#fed + 1] = "Relentless Strikes " .. number(combo.relentless.chance) .. "% a point (" .. number(combo.relentless.energy) .. " energy back)"
+        end
+        if type(combo.initiative) == "table" then
+            fed[#fed + 1] = "Initiative " .. number(combo.initiative.chance) .. "% (a point more on the opener)"
+        end
+        if #fed > 0 then
+            lines[#lines + 1] = "Talents that feed the points: " .. table.concat(fed, ", ") .. "."
+        end
+    end
+    if #bare > 0 then
+        table.sort(bare)
+        lines[#lines + 1] = table.concat(bare, ", ") .. ": attack power's share is not known here - its words alone."
+    end
+    lines[#lines + 1] = "Not counted: Vanish to open again, poisons, energy from shifting forms or Tiger's Fury, what Expose Armor is worth to others, "
+        .. "a finishing move at fewer than five points."
+    return lines
+end
+
+-- For '/ll model': the chances on hit of what you wear, each with its rate and how sure the rate is
+-- (WoWSims Forever's: measured in logs, read from the game's files, observed, or an older version's).
+local SURE = { "measured", "from the game's files", "observed", "an older version's", "an older version's" }
+function Window.ProcLines(model)
+    local lines = {}
+    local state = type(model) == "table" and type(model.state) == "table" and model.state or {}
+    for _, proc in ipairs(type(state.itemProcs) == "table" and state.itemProcs or {}) do
+        -- (a rate to its second decimal: 1.95 a minute is not 2)
+        local function exact(value)
+            return (string.gsub(string.gsub(string.format("%.2f", value or 0), "0+$", ""), "%.$", ""))
+        end
+        local pace = proc.kind == "ppm" and (exact(proc.rate) .. " a minute") or (exact(proc.rate) .. "% of the hits")
+        if (proc.icd or 0) > 0 then
+            pace = pace .. ", " .. exact(proc.icd) .. " sec apart at least"
+        end
+        lines[#lines + 1] = "a chance on hit: " .. tostring(proc.name) .. " " .. pace
+            .. " (WoWSims Forever's rate" .. (SURE[proc.sure or 0] and (", " .. SURE[proc.sure]) or "") .. ")."
+    end
+    return lines
+end
+
+function Window.SurvivalWords(power, after)
+    if type(power) == "number" and power < 1 then
+        return after and ", health counted half" or "with health counted half"
+    end
+    return after and " before you die" or "before you die"
+end
+
 -- Your pet in words ('/ll model'): what it was read as, whether it is out, what it takes of your stat and
 -- where that share comes from - or why there is none.
-local OWNER_WORDS = { rap = "ranged attack power", ap = "attack power", spell = "spell damage" }
+local OWNER_WORDS = { power = "higher attack power", rap = "ranged attack power", ap = "attack power", spell = "spell damage" }
 function Window.PetLines(model)
     local pet = type(model) == "table" and model.pet or nil
     if type(pet) ~= "table" then
@@ -600,6 +948,108 @@ function Window.SourcesMenu(root)
         ns.SafeCall(U.SetSourcesAll)
     end)
 end
+
+-- THE TALENTS THE SET IS WORKED OUT WITH (Talents.lua's what-if; the user, 2026-12-27: "you should be able
+-- to set your talent tree, and hypothetical talent tree to sim with" - his pick: a saved build or a pasted
+-- string). The chip's menu: every choice side by side, and the box to paste a loadout string into.
+-- VIEW AS (the user, 2026-12-28: "can i make it so i can view myself as another class at a desired level?",
+-- "also to be able to sim 'as target'"): yourself, the player you have targeted, or a class - each class
+-- opens on the races it can be. The level is the chip's own box ("As: Orc Rogue, level [29]").
+function Window.ChooseAs(class, race, level)
+    local B = ns.Built
+    if class == nil then
+        B.Command("me")
+    elseif class == "target" then
+        B.Command("target")
+    else
+        local last = type(B.Own()) == "table" and type(B.Own().as) == "table" and B.Own().as.level or nil
+        level = level or (ns.as and ns.as.level) or last or ns.Number(_G.UnitLevel, "player") or 60
+        local ok, why = B.Enter(class, race or B.DefaultRace(class), level)
+        if not ok then
+            ns:Print("View as: " .. tostring(why) .. ".")
+            return false
+        end
+        B.Say()
+    end
+    return true
+end
+
+function Window.AsMenu(root)
+    local B = ns.Built
+    root:CreateRadio("Myself", function()
+        return B.Active() == nil
+    end, function()
+        ns.SafeCall(Window.ChooseAs, nil)
+    end)
+    root:CreateButton("The player I have targeted", function()
+        ns.SafeCall(Window.ChooseAs, "target")
+    end)
+    if type(root.CreateDivider) == "function" then
+        root:CreateDivider()
+    end
+    for _, class in ipairs(B.ORDER) do
+        local races = B.Races(class)
+        local made = races and root:CreateButton(B.CLASSES[class]) or nil
+        local sub = type(made) == "table" and type(made.CreateRadio) == "function" and made or nil
+        for _, race in ipairs(sub and races or {}) do
+            sub:CreateRadio(race.name, function()
+                local as = B.Active()
+                return as ~= nil and as.class == class and as.race == race.key
+            end, function()
+                ns.SafeCall(Window.ChooseAs, class, race.key)
+            end)
+        end
+    end
+end
+
+function Window.TalentsMenu(root)
+    local T = ns.Talents
+    for _, choice in ipairs(T.Choices()) do
+        root:CreateRadio(choice.label, function()
+            return choice.picked
+        end, function()
+            ns.SafeCall(Window.ChooseTalents, choice.key)
+        end)
+    end
+    if type(root.CreateDivider) == "function" then
+        root:CreateDivider()
+    end
+    root:CreateButton("Paste a loadout string...", function()
+        ns.SafeCall(Window.TalentPaste)
+    end)
+end
+
+-- choose, and say what came of it: the build's name and points, what it would teach that you have not
+function Window.ChooseTalents(key, text)
+    local T = ns.Talents
+    local ok, why = T.Choose(key, text)
+    if not ok then
+        ns:Print("Talents: " .. tostring(why) .. ".")
+        return false
+    end
+    for _, line in ipairs(Window.TalentLines()) do
+        ns:Print(line)
+    end
+    return true
+end
+
+-- what the talents in use are, in words ('/ll talents', and after a choice)
+function Window.TalentLines()
+    local T = ns.Talents
+    local what = T.WhatIf()
+    if not what then
+        local lines = { "Talents: your own" .. (T.whatIfWhy and (" (the build chosen could not be read: " .. T.whatIfWhy .. ")") or "") .. "." }
+        return lines
+    end
+    local lines = { "Talents: WHAT-IF - " .. tostring(what.label) .. (what.name and (", " .. what.name) or "") .. " " .. tostring(what.points)
+        .. ". " .. Window.WHAT_IF_NOTE }
+    if #what.gives > 0 then
+        lines[#lines + 1] = "It would teach you " .. table.concat(what.gives, ", ") .. ": not in the number - you do not know "
+            .. (#what.gives == 1 and "it" or "them") .. "."
+    end
+    return lines
+end
+Window.WHAT_IF_NOTE = "Approximate: what the talents give changes (stats, crit and hit, procs, 'increases the damage of'); your spells' own numbers stay as your real talents made them."
 
 -- A tank's number in words: the attack table with the set on, what armor and a block stop, what a
 -- point is worth - and what none of it was measured on.
@@ -723,7 +1173,7 @@ function Window.Summary(current)
         local s = model.survival
         text = changes .. (changes == 1 and " change: " or " changes: ") .. number(model.now) .. " -> " .. number(model.set) .. " " .. model.unit
             .. ", effective health " .. number(s.ehpNow) .. " -> " .. number(s.ehpSet) .. ": " .. (s.gain >= 0 and (GREEN .. "+") or RED)
-            .. number(s.gain * 100) .. "%|r " .. (model.unit == "HPS" and "healing" or "damage") .. " before you die"
+            .. number(s.gain * 100) .. "%|r " .. (model.unit == "HPS" and "healing" or "damage") .. Window.SurvivalWords(s.power, true)
     elseif model then
         -- by the model: the whole set worked out, before and after
         local gain = model.set - model.now
@@ -829,7 +1279,7 @@ local function showTooltip(self)
         GameTooltip:AddLine(Window.EnchantWords(enchant, view.role and view.role.unit or ""), 0.6, 0.8, 1, true)
         GameTooltip:AddLine("  " .. tostring(enchant.best.how), 0.5, 0.5, 0.5, true)
     end
-    local _, _, note = Window.RowText(row)
+    local _, _, note = Window.RowText(row, true)
     if note ~= "" then
         GameTooltip:AddLine(note, 0.6, 0.6, 0.6, true)
     end
@@ -985,6 +1435,11 @@ local function slotWidget(index, slot)
     button.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     button.name = text(frame, "GameFontHighlightSmall", textWidth, justify)
     button.gain = text(frame, "GameFontHighlightSmall", textWidth, justify)
+    -- "bank" across the picture's foot: the piece shown lies in your bank
+    button.bank = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    button.bank:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 1, 1)
+    button.bank:SetText(GOLD .. "bank|r")
+    button.bank:Hide()
     button.wordsAt = wordsAt
     if wordsAt == "LEFT" then
         button.name:SetPoint("TOPRIGHT", button, "TOPLEFT", -6, -4)
@@ -1170,6 +1625,7 @@ local top = { target = "", number = "" }
 local focusWanted, worker
 local queue, waited = {}, 0
 Window.chips, Window.tabs, Window.top = chips, tabs, top
+Window.w = w -- the window's other widgets (the tests look at them)
 Window.roleNumbers = {}
 Window.TAB_WAIT, Window.TAB_STEP = 0.25, 0.1 -- seconds: after a draw before the other roles are begun, and between two of them
 
@@ -1258,8 +1714,19 @@ local function valueChip(def)
         end)
     end
     chip.clear:SetScript("OnClick", clear)
-    chip:RegisterForClicks("RightButtonUp")
-    chip:SetScript("OnClick", clear)
+    if def.click then -- a chip a left click opens something from (the buys); the right click still takes it back
+        chip:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        chip:SetScript("OnClick", function(_, button)
+            if button == "RightButton" then
+                clear()
+            else
+                ns.SafeCall(def.click)
+            end
+        end)
+    else
+        chip:RegisterForClicks("RightButtonUp")
+        chip:SetScript("OnClick", clear)
+    end
     chip:SetScript("OnEnter", function(self)
         ns.SafeCall(function()
             if type(GameTooltip) ~= "table" then
@@ -1267,7 +1734,8 @@ local function valueChip(def)
             end
             GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
             GameTooltip:AddLine(def.tip, 1, 1, 1, true)
-            GameTooltip:AddLine("Type a number in it. The x, or a right click, takes it back.", 0.5, 0.5, 0.5, true)
+            GameTooltip:AddLine("Type a number in it. The x, or a right click, takes it back."
+                .. (def.clickTip and (" " .. def.clickTip) or ""), 0.5, 0.5, 0.5, true)
             GameTooltip:Show()
         end)
     end)
@@ -1305,6 +1773,53 @@ local HITS_CHOICES = {
 }
 
 -- what "+" offers: what this role can set
+-- the box a loadout string is pasted into (the talent window's Export, a site's): Enter reads it
+local pasteBox
+function Window.TalentPaste()
+    if not frame then
+        return
+    end
+    if not pasteBox then
+        local made, holder = pcall(CreateFrame, "Frame", "LoadoutLabForeverTalentPaste", frame)
+        if not made or type(holder) ~= "table" then
+            ns:Print("Paste it after '/ll talents '.")
+            return
+        end
+        holder:SetSize(330, 46)
+        holder:SetPoint("TOP", frame, "TOP", 0, -PAD - 82) -- under the chips
+        if type(holder.SetFrameStrata) == "function" then
+            holder:SetFrameStrata("DIALOG")
+        end
+        framed(holder)
+        holder.words = text(holder, "GameFontHighlightSmall")
+        holder.words:SetPoint("TOPLEFT", holder, "TOPLEFT", 8, -6)
+        holder.words:SetText("Paste a talent loadout string, then Enter (Escape closes):")
+        local box = CreateFrame("EditBox", "LoadoutLabForeverTalentString", holder, "InputBoxTemplate")
+        box:SetSize(306, 18)
+        box:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", 12, 6)
+        box:SetAutoFocus(false)
+        box:SetScript("OnEnterPressed", function(self)
+            local typed = self:GetText()
+            self:ClearFocus()
+            holder:Hide()
+            if type(typed) == "string" and string.match(typed, "%S") then
+                ns.SafeCall(Window.ChooseTalents, "string", typed)
+            end
+        end)
+        box:SetScript("OnEscapePressed", function(self)
+            self:ClearFocus()
+            holder:Hide()
+        end)
+        holder.box = box
+        pasteBox = holder
+    end
+    pasteBox.box:SetText("")
+    pasteBox:Show()
+    if type(pasteBox.box.SetFocus) == "function" then
+        pasteBox.box:SetFocus()
+    end
+end
+
 local function addMenu(_, root)
     local L = ns.Loadout
     local c = context()
@@ -1350,6 +1865,12 @@ local function addMenu(_, root)
     if L.CanCapLevel() then
         root:CreateButton("Max level", function() pin("maxlevel") end)
     end
+    if ns.Spend then -- what your gold buys: a budget for the best buys, and what consumables may cost an hour
+        root:CreateButton("Max spend (best buys)", function() pin("spend") end)
+        if c.model then
+            root:CreateButton("Consumables: gold an hour", function() pin("supplies") end)
+        end
+    end
     -- a role the class does not show by default (a hunter's Mana regen): a tick adds its tab
     for _, extra in ipairs(L.OptionalRoles()) do
         local tick = type(root.CreateCheckbox) == "function" and root.CreateCheckbox or root.CreateRadio
@@ -1364,6 +1885,12 @@ local function addMenu(_, root)
     end
     if ns.WorldBuffs and c.model then -- (players' buffs and the enemy's debuffs: against a raid too)
         buffMenu(branch("Natural buffs"), "natural")
+    end
+    if c.model and not ns.as then -- the talents the number is worked out with: yours, or a what-if build
+        Window.TalentsMenu(branch("Talents (what-if)"))
+    end
+    if ns.Built and ns.Built.Races("WARRIOR") then -- yourself as another class at a level: a built character
+        Window.AsMenu(branch("View as (what-if)"))
     end
     local against = branch("Against")
     for _, choice in ipairs(L.AgainstChoices()) do
@@ -1401,6 +1928,14 @@ local function buildTop()
         w.target.words:SetPoint("LEFT", w.target, "LEFT", 8, 0)
         w.target.number = text(w.target, "GameFontHighlight")
         w.target.number:SetPoint("RIGHT", w.target, "RIGHT", -8, 0)
+        -- the name gives way to the number (which may carry its share of the best logged kill): cut short, never under it
+        w.target.words:SetPoint("RIGHT", w.target.number, "LEFT", -10, 0)
+        if w.target.words.SetJustifyH then
+            w.target.words:SetJustifyH("LEFT")
+        end
+        if w.target.words.SetWordWrap then
+            w.target.words:SetWordWrap(false)
+        end
     end
     -- the number's row says what the number is
     w.target:SetScript("OnEnter", function(self)
@@ -1411,6 +1946,14 @@ local function buildTop()
             GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
             GameTooltip:AddLine("Click to pick a target", 1, 0.82, 0)
             GameTooltip:AddLine(Window.Disclaimer(view.role.unit), 0.8, 0.8, 0.8, true)
+            -- the best logged kill the row sets the number against
+            for _, line in ipairs(ns.Logs and ns.Logs.Lines(top.logged) or {}) do
+                GameTooltip:AddLine(line, 0.8, 0.8, 0.8, true)
+            end
+            -- how far luck moves the number
+            for _, line in ipairs(Window.LuckLines(view)) do
+                GameTooltip:AddLine(line, 0.8, 0.8, 0.8, true)
+            end
             GameTooltip:Show()
         end)
     end)
@@ -1526,6 +2069,25 @@ local function buildTop()
         end
         return L.Hits() ~= nil, "", "lit"
     end)
+    -- who the set is for, where it is not you: a built character (Built.lua). Its level is the box; the x
+    -- makes you yourself again
+    valueChip({ key = "aslevel", label = "As", box = "LoadoutLabForeverAsLevel", width = 24, letters = 2,
+        tip = ns.Built.NOTE .. " BiS only.",
+        apply = function(box)
+            local wish, as = tonumber((box:GetText())), ns.as
+            if wish and as and wish ~= as.level then
+                Window.ChooseAs(as.class, as.race, wish)
+            end
+        end,
+        clear = function() Window.ChooseAs(nil) end,
+        state = function()
+            local as = ns.as
+            if not as then
+                return nil
+            end
+            return true, tostring(as.level), "lit", "As: " .. tostring(as.raceName) .. " " .. tostring(as.className)
+                .. (as.gear and " in their gear" or "") .. ", level"
+        end })
     -- below the highest level: the level the lists stop at (a twink: your own)
     valueChip({ key = "maxlevel", label = "Max level", box = "LoadoutLabForeverMaxLevel", width = 24, letters = 2,
         tip = "Nothing that needs a higher level is listed: your own level for a character that stays where it is, a higher one to "
@@ -1543,6 +2105,50 @@ local function buildTop()
             end
             local cap = L.MaxLevel()
             return cap ~= nil, cap and tostring(cap) or "", cap and "lit" or nil
+        end })
+    -- what your gold buys (Spend.lua): a budget, and the side panel marks the best buys within it
+    valueChip({ key = "spend", label = "Spend", unit = "g", box = "LoadoutLabForeverSpend", width = 40, letters = 7,
+        tip = "A budget in gold. The Best buys list marks what gains the most within it: bind-on-equip and crafted pieces, "
+            .. "and enchants by their materials - at your price addon's prices, what you hold taken off. Nothing in the set changes.",
+        clickTip = "A click opens the list.",
+        click = function() ns:Fire("BUYS_CLICKED") end,
+        apply = function(box)
+            local wish = tonumber((box:GetText()))
+            wish = wish and wish > 0 and wish or nil
+            if (wish and string.format("%.10g", wish) or "") ~= ns.Spend.Typed("spend") then
+                ns.Spend.SetBudget(wish)
+                if wish and ns.UpgradeList and not (ns.UpgradeList.IsShown() and ns.UpgradeList.slot == "buys") then
+                    ns.UpgradeList.OpenBuys()
+                end
+            end
+        end,
+        clear = function() ns.Spend.SetBudget(nil) end,
+        state = function()
+            if not ns.Spend then
+                return nil
+            end
+            local typed = ns.Spend.Typed("spend")
+            return typed ~= "", typed, typed ~= "" and "lit" or nil
+        end })
+    -- and what the consumables under the gear may cost for an hour of fights
+    valueChip({ key = "supplies", label = "Consumables", unit = "g/h", box = "LoadoutLabForeverSupplies", width = 34, letters = 6,
+        tip = "What the consumables under the gear may cost an hour, in gold: each one's price times how often it is used up in an "
+            .. "hour. Only what fits together is picked, the most gained per gold first; one without a price is left out. "
+            .. "Potions and runes are not under it. '/ll supplies' lists what each costs.",
+        apply = function(box)
+            local wish = tonumber((box:GetText()))
+            wish = wish and wish > 0 and wish or nil
+            if (wish and string.format("%.10g", wish) or "") ~= ns.Spend.Typed("supplies") then
+                ns.Spend.SetSuppliesCap(wish)
+            end
+        end,
+        clear = function() ns.Spend.SetSuppliesCap(nil) end,
+        state = function(c)
+            if not ns.Spend or not c.model then
+                return nil
+            end
+            local typed = ns.Spend.Typed("supplies")
+            return typed ~= "", typed, typed ~= "" and "lit" or nil
         end })
     -- a whole raid: how many pieces are carried for swaps - always there; red where a boss goes without
     valueChip({ key = "swaps", label = "Swaps", box = "LoadoutLabForeverSwaps", width = 26, letters = 2,
@@ -1668,6 +2274,25 @@ local function buildTop()
         chips.sources = sources
         chipOrder[#chipOrder + 1] = sources
     end
+    -- the talents the set is worked out with, where they are not yours: a what-if (Window.TalentsMenu), lit
+    local hasTalents, talents = pcall(CreateFrame, "DropdownButton", "LoadoutLabForeverTalents", frame)
+    if hasTalents and type(talents) == "table" and type(talents.SetupMenu) == "function" then
+        talents:SetHeight(CHIP_H)
+        framed(talents)
+        talents.words = text(talents, "GameFontHighlightSmall")
+        talents.words:SetPoint("LEFT", talents, "LEFT", 7, 0)
+        talents:SetupMenu(function(_, root)
+            Window.TalentsMenu(root)
+        end)
+        talents.isMenu = true
+        talents.custom = function()
+            -- (a chip is what you have set: with your own talents there is none - "+" has the choices)
+            local what = ns.Talents.WhatIf()
+            return what ~= nil, what and ("Talents: " .. tostring(what.label) .. " (what-if)") or "", "lit"
+        end
+        chips.talents = talents
+        chipOrder[#chipOrder + 1] = talents
+    end
     -- "+"
     local made, add = pcall(CreateFrame, "DropdownButton", "LoadoutLabForeverAdd", frame)
     if made and type(add) == "table" and type(add.SetupMenu) == "function" then
@@ -1713,8 +2338,8 @@ local function buildTop()
     worker = CreateFrame("Frame", nil, frame)
     worker:Hide()
     worker:SetScript("OnUpdate", function(self, elapsed)
-        if ns.inCombat then
-            return
+        if ns.inCombat or ns.Job.Running("view") or ns.Job.Running("tab") then
+            return -- (one sum at a time: the set shown first, then a role's number after another)
         end
         waited = waited + (type(elapsed) == "number" and elapsed or 0)
         if waited < 0 then
@@ -1727,11 +2352,17 @@ local function buildTop()
         end
         waited = -Window.TAB_STEP
         ns.SafeCall(function()
-            local value, unit = ns.Loadout.NumberFor(key)
-            if type(value) == "number" then
-                Window.roleNumbers[key] = { number = value, unit = unit }
-                Window.DrawTabs()
-            end
+            local began = Window.Clock()
+            -- a role's number is a whole sum of its own: a job too, a few milliseconds a frame
+            ns.Job.Run("tab", function()
+                return ns.Loadout.NumberFor(key)
+            end, function(ok, value, unit)
+                Window.Timed("tab", began, Window.Clock())
+                if ok and type(value) == "number" then
+                    Window.roleNumbers[key] = { number = value, unit = unit }
+                    Window.DrawTabs()
+                end
+            end, ns.Loadout.Abandon)
         end)
     end)
 end
@@ -1799,6 +2430,7 @@ local function drawTop()
         end
     end
     local value, unit = L.NumberOf(view)
+    top.logged = nil
     if type(value) == "number" then
         top.number = number(value) .. " " .. tostring(unit)
         -- BiS: its number, and beside it your own best's - the one the window last showed for this role
@@ -1808,6 +2440,17 @@ local function drawTop()
             top.number = "BiS " .. number(value + (view.bis.enchantGain or 0)) .. " " .. tostring(unit) .. (yours and (" (yours " .. number(yours) .. ")") or "")
         elseif c.roleKey then
             Window.mineNumbers[c.roleKey] = value
+        end
+        -- against a raid boss: the number as a share of the best logged kill of it by this tab's spec
+        -- (Logs.lua; the user, 2026-12-27: "show the 100 parse in a fight is this much dps and set that as
+        -- like the max percentile" - his pick: on the target row)
+        local parse = ns.Logs and ns.Logs.Of(view) or nil
+        local shown = value + (view.bis and not view.bis.loading and view.bis.enchantGain or 0)
+        -- (a best logged kill is a lucky one: it is your luckiest fight that is set against it - Logs.RowWords)
+        local luck = parse and type(parse.luck) == "number" and L.Luck(view) or nil
+        local said = parse and ns.Logs.RowWords(shown, parse, luck and (shown + parse.luck * luck.sd) or nil) or nil
+        if said then
+            top.number, top.logged = top.number .. " " .. ns.Logs.DOT .. " " .. said, parse
         end
     end
     -- BiS while the game's list is still being read: how far it is (the set shown is your own until then)
@@ -1922,7 +2565,7 @@ end
 
 -- for the tests and the report: the words on the top of the window
 function Window.TopWords()
-    local out = { target = top.target, prefix = top.prefix, number = top.number, here = top.here, chips = {} }
+    local out = { target = top.target, prefix = top.prefix, number = top.number, here = top.here, logged = top.logged, chips = {} }
     for _, chip in ipairs(chipOrder) do
         if chip:IsShown() then
             out.chips[#out.chips + 1] = chip.said
@@ -1935,7 +2578,7 @@ local function build()
     frame = CreateFrame("Frame", "LoadoutLabForeverWindow", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
     -- (30: the roles' tabs; the window ends at the consumables; a hunter's is a line taller: ammo and quiver)
     local below = #ns.Pool.Slots() > #ns.Pool.SLOTS and STEP or 0
-    frame:SetSize(WIDTH, -TOP + SIDE_ROWS * STEP + 6 + STEP + UNDER_H + below + CONSUME_H + 19 + 30)
+    frame:SetSize(WIDTH, -TOP + SIDE_ROWS * STEP + 6 + STEP + UNDER_H + below + STATS_H + CONSUME_H + 19 + 30)
     frame:SetFrameStrata("HIGH")
     frame:SetClampedToScreen(true)
     frame:SetMovable(true)
@@ -1983,6 +2626,8 @@ local function build()
         button:SetScript("OnClick", function()
             if key == "bis" then
                 ns.SafeCall(Window.AskBis)
+            elseif ns.as and not ns.as.gear then
+                ns:Print("A built character owns nothing: BiS only. '/ll as me' brings you - and what is yours - back.")
             else
                 ns.SafeCall(Window.HideBisWarning)
                 ns.SafeCall(ns.Loadout.SetMode, key)
@@ -2015,6 +2660,11 @@ local function build()
     w.version = text(frame, "GameFontDisableSmall")
     w.version:SetPoint("LEFT", w.title, "RIGHT", 6, 0)
     w.version:SetText("v" .. ns.version)
+    -- (a sum running in the background: said beside the name until it is painted)
+    w.working = text(frame, "GameFontDisableSmall")
+    w.working:SetPoint("LEFT", w.version, "RIGHT", 8, 0)
+    w.working:SetText("working...")
+    w.working:Hide()
 
     buildTop()
 
@@ -2026,6 +2676,45 @@ local function build()
         others[index] = otherWidget(slot)
     end
     Window.others = others
+
+    -- the block under the gear, over the roles' tabs: two lines of the set's stats, then its set bonuses
+    local blockY = PAD + CONSUME + 10 + TAB_H + 6
+    w.stats = {}
+    for line = 1, STAT_LINES do
+        local words = text(frame, "GameFontHighlightSmall", WIDTH - 2 * PAD)
+        words:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", PAD, blockY + (SET_LINES + STAT_LINES - line) * STAT_LINE)
+        words:SetHeight(STAT_LINE)
+        w.stats[line] = words
+    end
+    w.sets = text(frame, "GameFontHighlightSmall", WIDTH - 2 * PAD)
+    w.sets:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", PAD, blockY)
+    w.sets:SetHeight(SET_LINES * STAT_LINE)
+    if type(w.sets.SetWordWrap) == "function" then
+        w.sets:SetWordWrap(true)
+    end
+    if type(w.sets.SetMaxLines) == "function" then
+        w.sets:SetMaxLines(SET_LINES)
+    end
+    -- hovering the sets says all of it: every bonus, which are counted, what each is worth ('/ll sets')
+    w.setsOver = CreateFrame("Frame", "LoadoutLabForeverSets", frame)
+    w.setsOver:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", PAD, blockY)
+    w.setsOver:SetSize(WIDTH - 2 * PAD, SET_LINES * STAT_LINE)
+    w.setsOver:EnableMouse(true)
+    w.setsOver:SetScript("OnEnter", function(self)
+        ns.SafeCall(function()
+            local lines = view and view.ready and Window.SetLines(view) or {}
+            if #lines == 0 then
+                return
+            end
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:AddLine("Set bonuses")
+            for _, line in ipairs(lines) do
+                GameTooltip:AddLine(line, 0.9, 0.9, 0.9, true)
+            end
+            GameTooltip:Show()
+        end)
+    end)
+    w.setsOver:SetScript("OnLeave", hideTooltip)
 
     -- "With:" and the consumables that add the most on top of the set, the best first (Consumes.lua)
     w.consumeLabel = text(frame, "GameFontHighlightSmall")
@@ -2095,12 +2784,40 @@ local function build()
     w.report:SetScript("OnLeave", function()
         GameTooltip:Hide()
     end)
+    -- "Rotation": what the number casts, and in what order - yours to change (Rotation.lua)
+    w.rotation = CreateFrame("Button", "LoadoutLabForeverRotationButton", frame, "UIPanelButtonTemplate")
+    w.rotation:SetSize(70, 22)
+    w.rotation:SetPoint("RIGHT", w.report, "LEFT", -6, 0)
+    w.rotation:SetText("Rotation")
+    w.rotation:SetScript("OnClick", function()
+        ns.SafeCall(function()
+            if ns.Rotation then
+                ns.Rotation.Toggle()
+            end
+        end)
+    end)
+    w.rotation:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("The rotation the number is made with")
+        GameTooltip:AddLine("Each ability with its casts a minute and its share. Leave one out, change the order, or say 'at most so many a minute'.", 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+    end)
+    w.rotation:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
 
     frame:SetScript("OnShow", function()
-        ns.SafeCall(Window.Draw)
+        ns.SafeCall(Window.Opened)
     end)
     frame:Hide()
     frame:SetScript("OnHide", function()
+        -- (a closed window works nothing out: what was under way is dropped, and made again when it opens)
+        ns.Job.Cancel("view")
+        ns.Job.Cancel("tab")
+        Window.working = false
+        if w.working then
+            w.working:Hide()
+        end
         ns:Fire("WINDOW_CLOSED")
     end)
 end
@@ -2164,12 +2881,11 @@ function Window.LoadStep()
     end
 end
 
-function Window.Draw()
-    if not frame or not frame:IsShown() then
-        return
-    end
-    Window.stats.draws = Window.stats.draws + 1
-    view = ns.Loadout.Compute()
+local dirty = true -- something the set depends on changed since it was drawn (set by `changed`, below)
+local drawnFor -- { signature, at }: what the last draw was made for (Window.Reusable)
+-- a set has been worked out: the window shows it
+local function paint(found, began, computed)
+    view = found
     Window.view = view
     if w.loader then
         w.loader:SetShown(view.bis ~= nil and view.bis.loading == true and not view.bis.paused)
@@ -2218,6 +2934,8 @@ function Window.Draw()
             square.better = false
             square:Hide()
         end
+        slot.inBank = data ~= nil and data.pick ~= nil and data.pick.source == "bank"
+        slot.bank:SetShown(slot.inBank)
         if data then
             local item, gain, note = Window.RowText(data)
             slot.name:SetText(item)
@@ -2240,6 +2958,11 @@ function Window.Draw()
         end
     end
     -- the consumables strip: only where the model speaks
+    local statLines = Window.StatWords(view)
+    for line, words in ipairs(w.stats) do
+        words:SetText(statLines[line] or "")
+    end
+    w.sets:SetText(Window.SetWords(view))
     local consumes = view.consumes
     w.consumeLabel:SetShown(consumes ~= nil)
     w.consumeNote:SetShown(consumes ~= nil)
@@ -2262,7 +2985,42 @@ function Window.Draw()
     w.equip:SetEnabled(enabled)
     drawTop()
     queueRoles()
+    -- what this was drawn for: while nothing of it changes, opening the window again shows it as it is
+    dirty = false
+    drawnFor = { signature = Window.Signature(), at = ns.Number(_G.GetTime) or 0 }
+    Window.Timed("compute", began, computed)
+    Window.Timed("draw", computed, Window.Clock())
     ns:Fire("WINDOW_DRAWN")
+end
+
+-- THE SET IS WORKED OUT IN THE BACKGROUND (Job.lua; the user, 2026-12-28: "there's just so much lag" - "we
+-- need to urgently learn how to background processes and not have them take up the main ui"). Draw starts
+-- the sum as a job - a few milliseconds a frame - and the window goes on showing what it showed, with
+-- "working..." beside its name, until the sum is done; then it is painted. A sum that fits one slice is
+-- painted before Draw returns (and so is every sum where the game has no clock to cut by: the tests).
+-- Something changing meanwhile starts the sum again from the start; a closed window drops it.
+function Window.Draw()
+    if not frame or not frame:IsShown() then
+        return
+    end
+    Window.stats.draws = Window.stats.draws + 1
+    local began = Window.Clock()
+    ns.Job.Cancel("tab") -- (the other roles' numbers are worked out after this one, of what it finds)
+    Window.working = true
+    ns.Job.Run("view", function()
+        return ns.Loadout.Compute()
+    end, function(ok, found)
+        Window.working = false
+        if w.working then
+            w.working:Hide()
+        end
+        if ok and frame and frame:IsShown() then
+            paint(found, began, Window.Clock())
+        end
+    end, ns.Loadout.Abandon)
+    if w.working then
+        w.working:SetShown(Window.working == true)
+    end
 end
 
 -- stale: draw again on the next frame, once (several events in one frame make one draw)
@@ -2278,7 +3036,92 @@ local function refresh()
         ns.SafeCall(Window.Draw)
     end)
 end
-Window.Refresh = refresh
+-- something the set depends on changed: what was drawn is out of date, shown or not
+local function changed()
+    dirty = true
+    refresh()
+end
+Window.Refresh = changed
+
+-- THE WINDOW OPENS ON WHAT IT LAST SHOWED (the user, 2026-12-28: "the lag when you open /ll" - every opening
+-- worked the whole set out again, and once more for each other role's tab: about 35 sums an opening in his
+-- saved file). The set is worked out again only when something it depends on has changed since it was
+-- drawn: your gear, a choice, talents, spells, consumables, a fight (all told by a message: `dirty`), or
+-- what no message tells - your sheet's numbers, the buffs on you, your pet, the bank standing open (the
+-- signature), a BiS list still being read, or five minutes gone by. (A target you read off the game is
+-- read when you ask, and kept: it does not change by itself.)
+-- And when it has to be worked out, the window is up first: the sum is made on the next frame.
+Window.REUSE_FOR = 300
+
+function Window.Signature()
+    ns.Rates.Refresh()
+    local known = ns.Rates.known
+    local sheet = type(known.sheet) == "table" and known.sheet or {}
+    local parts = { tostring(ns.class), tostring(known.level), tostring(ns.Loadout.RoleKey()), tostring(ns.Loadout.Mode()),
+        tostring(ns.Pool.bankOpen), tostring(ns.First(_G.UnitExists, "pet")) }
+    for _, key in ipairs({ "str", "agi", "sta", "int", "spi" }) do
+        parts[#parts + 1] = tostring(known[key])
+    end
+    for _, key in ipairs({ "ap", "rap", "crit", "rangedCrit", "spellCrit", "haste", "rangedHaste", "healing", "manaMax", "health", "armor",
+        "spellPen", "expertise", "power" }) do
+        parts[#parts + 1] = tostring(sheet[key])
+    end
+    for _, hand in ipairs({ "main", "off", "shot" }) do
+        local told = type(sheet[hand]) == "table" and sheet[hand] or {}
+        parts[#parts + 1] = tostring(told.low) .. "-" .. tostring(told.high) .. "@" .. tostring(told.speed)
+    end
+    for _, school in ipairs({ "holy", "fire", "nature", "frost", "shadow", "arcane" }) do
+        parts[#parts + 1] = tostring(type(sheet.spellPower) == "table" and sheet.spellPower[school] or nil)
+    end
+    for _, kind in ipairs({ "meleeHit", "rangedHit", "spellHit" }) do
+        parts[#parts + 1] = tostring(type(known.hit) == "table" and known.hit[kind] or nil)
+    end
+    local buffs = {}
+    for name in pairs(ns.Consumes and ns.Consumes.Buffs() or {}) do
+        buffs[#buffs + 1] = name
+    end
+    table.sort(buffs)
+    parts[#parts + 1] = table.concat(buffs, ",")
+    return table.concat(parts, "|")
+end
+
+function Window.Reusable()
+    if dirty or not drawnFor or not view or not view.ready then
+        return false
+    end
+    if view.bis and view.bis.loading then
+        return false -- (the list is still being read: the draw moves it on)
+    end
+    if (ns.Number(_G.GetTime) or 0) - drawnFor.at > Window.REUSE_FOR then
+        return false
+    end
+    return Window.Signature() == drawnFor.signature
+end
+
+function Window.Opened()
+    if Window.Reusable() then
+        Window.stats.reused = (Window.stats.reused or 0) + 1
+        return
+    end
+    refresh() -- (the window is up at once; the sum is made on the next frame)
+end
+
+-- the client's clock for timing, in milliseconds; nil where it has none
+function Window.Clock()
+    return type(_G.debugprofilestop) == "function" and ns.Number(_G.debugprofilestop) or nil
+end
+
+-- how long things take: Window.stats.timing[what] = { last, most, sum, count } in milliseconds
+function Window.Timed(what, from, to)
+    if not from or not to then
+        return
+    end
+    Window.stats.timing = Window.stats.timing or {}
+    local timing = Window.stats.timing[what] or { last = 0, most = 0, sum = 0, count = 0 }
+    Window.stats.timing[what] = timing
+    local took = to - from
+    timing.last, timing.most, timing.sum, timing.count = took, math.max(timing.most, took), timing.sum + took, timing.count + 1
+end
 
 function Window.Equip()
     if not view or not view.ready then
@@ -2357,11 +3200,11 @@ end
 
 for _, message in ipairs({ "GEAR_CHANGED", "CHOICE_CHANGED", "TALENTS_CHANGED", "SPELLS_CHANGED", "CONSUMES_CHANGED", "COMBAT_START",
     "COMBAT_END" }) do
-    ns:Listen(message, refresh)
+    ns:Listen(message, changed)
 end
 ns:Listen("LOGIN", function()
     ns.Place.OnChange(function()
-        ns.SafeCall(refresh)
+        ns.SafeCall(changed)
     end)
 end)
 
@@ -2642,7 +3485,8 @@ function Window.TargetLines(model)
         .. number(derived.armor * 100) .. "% of physical damage (" .. tostring(target.armorRule) .. " rule)."
     if model.survival then
         local s = model.survival
-        lines[#lines + 1] = "Survival counts" .. (s.power > 1 and " double" or "") .. ": the set is measured by what you do before you die. 1% more effective health is worth "
+        lines[#lines + 1] = "Survival counts " .. (s.power < 1 and "half: the set is measured by what you do, your effective health counted half as much."
+            or "in full: the set is measured by what you do before you die.") .. " 1% more effective health is worth "
             .. s.power .. "% more " .. (model.unit == "HPS" and "healing" or "damage") .. "."
         lines[#lines + 1] = "Yours: " .. number(state.health or 0) .. " health, " .. number(state.armor or 0) .. " armor = " .. number(s.ehpNow)
             .. " effective health (half of what hits you taken as physical). A point of health: "
@@ -2660,15 +3504,12 @@ function Window.TargetLines(model)
     if #own > 0 then
         lines[#lines + 1] = "Resistance: " .. table.concat(own, ", ") .. ". Your spell penetration: " .. number(pen) .. "."
     else
-        lines[#lines + 1] = "No resistance of its own" .. ((derived.levelResist or 0) > 0 and (" - its level alone resists "
-            .. number(ns.Model.Resisted(state, "nature") * 100) .. "% of a spell, which no spell penetration removes") or "")
-            .. ": spell penetration is worth nothing here."
+        lines[#lines + 1] = "No resistance of its own: spell penetration adds damage here"
+            .. (pen > 0 and (" (yours: " .. number(pen) .. ", " .. number(-ns.Model.Resisted(state, "fire") * 100) .. "% more on a spell that is not holy)") or "") .. "."
     end
     local worth = model.weights and model.weights.spellPen or 0
-    if #own > 0 then
-        lines[#lines + 1] = worth > 0 and ("A point of spell penetration: " .. string.format("%.3f", worth) .. " " .. model.unit .. ".")
-            or "Spell penetration adds nothing: no spell you use is of a school it resists, or you penetrate it all."
-    end
+    lines[#lines + 1] = worth > 0 and ("A point of spell penetration: " .. string.format("%.3f", worth) .. " " .. model.unit .. ".")
+        or "Spell penetration adds nothing: no spell you use takes it (holy, or none at all)."
     return lines
 end
 
@@ -2706,7 +3547,7 @@ ns:RegisterCommand("consumes", "the food, flask, elixirs and weapon oil or stone
         return
     end
     ns:Print("With these on top of the set: " .. GOLD .. number(consumes.total) .. "|r " .. current.model.unit .. " (" .. GREEN .. "+"
-        .. number(consumes.total - consumes.base) .. "|r)" .. (current.model.survival and (", " .. number(consumes.measureGain * 100) .. "% more before you die") or "")
+        .. number(consumes.total - consumes.base) .. "|r)" .. (current.model.survival and (", " .. number(consumes.measureGain * 100) .. "% more " .. Window.SurvivalWords(current.model.survival.power)) or "")
         .. (consumes.waiting > 0 and (" - still asking about " .. consumes.waiting) or "") .. ":")
     for _, pick in ipairs(consumes.picks) do
         print("   " .. GOLD .. (pick.on and "on" or ("+" .. number(pick.gain))) .. "|r  " .. tostring(pick.name) .. " (" .. pick.kind .. ") - "
@@ -2853,7 +3694,7 @@ function Window.SetLines(current)
     local lines = {}
     local unit = current.role and current.role.unit or ""
     for _, set in ipairs(current.sets or {}) do
-        lines[#lines + 1] = GOLD .. set.name .. "|r: " .. set.count .. " of " .. tostring(set.total or "?") .. " in the set"
+        lines[#lines + 1] = GOLD .. set.name .. "|r: " .. Window.SetCount(set) .. " in the set shown"
             .. (set.was ~= set.count and (" (" .. set.was .. " on now)") or "") .. "."
         for _, bonus in ipairs(set.bonuses) do
             local state = bonus.on and (GREEN .. "on|r") or (bonus.wasOn and (RED .. "given up|r") or (GREY .. "not reached|r"))
@@ -3113,6 +3954,38 @@ local function soloCommand(rest)
         .. (solo and (" - it parries your swings, what must come from behind is out, and what answers a dodge is counted by your dodge chance, an enemy swing every "
             .. number(ns.Model.ENEMY_SWING) .. " s.") or " - no parries, and what answers a dodge of yours is not counted."))
 end
+ns:RegisterCommand("talents", "the talents the set is worked out with: 'mine', 'other' (your other spec), the name of a build saved in AKForeverTalents, or a talent loadout string pasted after it - a what-if, nothing is bought", function(rest)
+    local T = ns.Talents
+    local word = string.match(rest or "", "^%s*(.-)%s*$")
+    if word ~= "" then
+        local low = string.lower(word)
+        local key, text
+        if low == "mine" or low == "off" or low == "reset" then
+            key = "mine"
+        elseif low == "other" then
+            key = "other"
+        else
+            for _, build in ipairs(T.Saved()) do
+                if string.lower(build.name) == low then
+                    key = "saved:" .. build.name
+                end
+            end
+            if not key then
+                key, text = "string", word -- anything else: a loadout string
+            end
+        end
+        Window.ChooseTalents(key, text)
+        return
+    end
+    for _, line in ipairs(Window.TalentLines()) do
+        ns:Print(line)
+    end
+    local said = {}
+    for _, choice in ipairs(T.Choices()) do
+        said[#said + 1] = (choice.picked and GOLD or "") .. choice.label .. (choice.picked and "|r" or "")
+    end
+    ns:Print("To choose from: " .. table.concat(said, ", ") .. ". '/ll talents <name>', '/ll talents mine', or '/ll talents <a loadout string>'.")
+end)
 ns:RegisterCommand("solo", "on | off | auto: solo the enemy faces you (it parries, Backstab is out, Mongoose Bite is in); off: with a tank, you stand behind it", soloCommand)
 ns:RegisterCommand("tanking", "the same as '/ll solo'", soloCommand)
 ns:RegisterCommand("mine", "the best set of what you have (after '/ll bis')", function()
@@ -3244,12 +4117,86 @@ ns:RegisterCommand("maxlevel", "<level> | off: below the highest level, list not
     end
     local cap = L.MaxLevel()
     if cap then
-        local mine = ns.Number(_G.UnitLevel, "player") or cap
+        local mine = ns.Level() or cap
         ns:Print("Nothing that needs more than level " .. math.max(cap, mine) .. " is listed."
             .. (cap < mine and (" (" .. cap .. " is below your own level: yours counts.)") or "")
             .. (cap > mine and " What you cannot wear yet is in grey." or ""))
     else
         ns:Print("No max level: the lists hold up to five levels above yours, in grey. '/ll maxlevel <level>' sets one.")
+    end
+end)
+
+-- a budget typed or taken back, another price addon: the chips say it (the set itself does not change)
+ns:Listen("SPEND_CHANGED", function()
+    if frame and frame:IsShown() and view then
+        drawTop()
+    end
+end)
+
+ns:RegisterCommand("spend", "<gold> | off: a budget - the Best buys list marks the pieces and enchants that gain the most within it", function(rest)
+    local S = ns.Spend
+    local word = string.lower(string.match(rest or "", "^%s*(.-)%s*$"))
+    if word == "off" or word == "reset" then
+        S.SetBudget(nil)
+    elseif word ~= "" then
+        local copper = ns.Prices.Parse(word)
+        if not copper then
+            ns:Print("'/ll spend <gold>' (150, 12.5, 20g 50s) or '/ll spend off'.")
+            return
+        end
+        S.SetBudget(copper / 10000)
+    end
+    local current = ns.Loadout.Compute()
+    if not current.ready then
+        ns:Print(current.why)
+        return
+    end
+    local lines = S.Lines(S.List(current))
+    ns:Print(lines[1])
+    for index = 2, #lines do
+        print(" " .. lines[index])
+    end
+end)
+
+ns:RegisterCommand("supplies", "<gold an hour> | off: what the consumables under the gear may cost an hour; alone: what each costs", function(rest)
+    local S = ns.Spend
+    local word = string.lower(string.match(rest or "", "^%s*(.-)%s*$"))
+    if word == "off" or word == "reset" then
+        S.SetSuppliesCap(nil)
+    elseif word ~= "" then
+        local copper = ns.Prices.Parse(word)
+        if not copper then
+            ns:Print("'/ll supplies <gold an hour>' (20, 7.5) or '/ll supplies off'.")
+            return
+        end
+        S.SetSuppliesCap(copper / 10000)
+    end
+    local current = ns.Loadout.Compute()
+    if not current.ready then
+        ns:Print(current.why)
+        return
+    end
+    local lines = S.SupplyLines(current.consumes)
+    ns:Print(lines[1])
+    for index = 2, #lines do
+        print(" " .. lines[index])
+    end
+end)
+
+ns:RegisterCommand("prices", "auctionator | ahledger: whose prices the spending is counted in (Auctionator first)", function(rest)
+    local P = ns.Prices
+    local word = string.lower(string.match(rest or "", "^%s*(.-)%s*$"))
+    if word ~= "" and not P.SetPreferred(word) then
+        ns:Print("'/ll prices auctionator' or '/ll prices ahledger'.")
+        return
+    end
+    local source = P.Source()
+    if not source then
+        ns:Print(P.NO_SOURCE)
+    elseif source ~= P.Preferred() then
+        ns:Print("Prices: " .. P.SOURCES[source] .. " (" .. P.SOURCES[P.Preferred()] .. " is not loaded).")
+    else
+        ns:Print("Prices: " .. P.SOURCES[source] .. ".")
     end
 end)
 
@@ -3300,7 +4247,33 @@ ns:RegisterCommand("model", "what the DPS or HPS number is made of, and what it 
     ns:Print(current.role.name .. ", against " .. (model.target and model.target.label or "a boss") .. ": " .. GOLD .. number(model.now) .. "|r "
         .. model.unit .. " as you stand, " .. GOLD .. number(model.set) .. "|r with the set.")
     print("   " .. GREY .. Window.Disclaimer(model.unit) .. "|r")
+    if current.whatIf then -- a what-if talent tree: said with the number, every time
+        for _, line in ipairs(Window.TalentLines()) do
+            print("   " .. GOLD .. line .. "|r")
+        end
+    end
+    if current.as then -- a built character: said with the number, every time
+        print("   " .. GOLD .. "As " .. tostring(ns.Built.Words(current.as)) .. ". " .. ns.Built.NOTE .. "|r")
+    end
+    for _, line in ipairs(Window.LuckLines(current)) do
+        print("   " .. line)
+    end
+    -- the public logs' top kills for this tab's spec: the best on this boss, and what they cast
+    if ns.Logs then
+        for _, line in ipairs(ns.Logs.Lines(ns.Logs.Of(current))) do
+            print("   " .. line)
+        end
+        local specs = ns.Talents.Specs()
+        local spec = type(specs) == "table" and specs[specs.active] or nil
+        local cast = ns.Logs.CastWords(ns.class, current.roleKey, type(spec) == "table" and spec.name or nil)
+        if cast then
+            print("   " .. cast)
+        end
+    end
     -- your pet: what it was read as, and what it takes of your stat
+    for _, line in ipairs(ns.Spells and ns.Spells.CostLines() or {}) do
+        ns:Print(line)
+    end
     for _, line in ipairs(Window.PetLines(model)) do
         print("   " .. line)
     end
@@ -3322,6 +4295,9 @@ ns:RegisterCommand("model", "what the DPS or HPS number is made of, and what it 
             taps = part -- no damage of its own: said in its own line below
         else
             local pace = part.uses and part.uses > 0 and ("  (every " .. number(1 / part.uses) .. " sec, " .. number(part.each) .. " a use)") or ""
+            if part.opens then
+                pace = "  (once, to open, " .. number(part.each) .. " a use)"
+            end
             print("   " .. GOLD .. number(part.amount) .. "|r  " .. tostring(part.name) .. pace)
         end
     end
@@ -3334,12 +4310,29 @@ ns:RegisterCommand("model", "what the DPS or HPS number is made of, and what it 
     if procs.windfury then
         print("   Windfury: " .. number(procs.windfury.chance) .. "% a hit, " .. procs.windfury.attacks .. " attacks with " .. number(procs.windfury.ap) .. " more attack power.")
     end
+    if procs.totemFury then
+        print("   Windfury Totem: " .. number(procs.totemFury.chance) .. "% a hit of the main hand, " .. procs.totemFury.attacks .. " attack with "
+            .. number(procs.totemFury.ap) .. " more attack power. '/ll ability windfury totem off' leaves it out.")
+    end
     if procs.flurry then
         print("   Flurry: " .. number(procs.flurry.haste) .. "% faster for " .. procs.flurry.swings .. " swings after a crit.")
+    end
+    for _, line in ipairs(Window.ProcLines(model)) do
+        print("   " .. line)
+    end
+    for _, line in ipairs(Window.ChargeLines(model)) do
+        print("   " .. line)
+    end
+    for _, line in ipairs(Window.ComboLines(model)) do
+        print("   " .. line)
     end
     if model.potion then
         print("   Mana potions: " .. tostring(model.potion.name) .. ", " .. model.potion.uses .. " a fight (" .. number(model.potion.mana)
             .. " mana each). '/ll ability mana potion off' leaves them out.")
+    end
+    if model.rune then
+        print("   Mana runes: " .. tostring(model.rune.name) .. ", " .. model.rune.uses .. " a fight (" .. number(model.rune.mana)
+            .. " mana each, for " .. number(model.rune.health or 0) .. " health). '/ll ability mana rune off' leaves them out.")
     end
     local names = {}
     for output in pairs(model.weights) do names[#names + 1] = output end
@@ -3363,7 +4356,7 @@ ns:RegisterCommand("ability", "<name> off | on: leave an ability out of the mode
         ns:Print("'/ll ability <name> off' or '... on' - the names are in '/ll model' (Windfury and Flurry too; 'pet' is your pet).")
         return
     end
-    local known = { Windfury = true, Flurry = true, ["Mana Potion"] = true, Pet = true }
+    local known = { Windfury = true, Flurry = true, ["Mana Potion"] = true, ["Mana Rune"] = true, Pet = true }
     for _, spell in ipairs(ns.Spells.Known()) do
         known[spell.name] = true
     end

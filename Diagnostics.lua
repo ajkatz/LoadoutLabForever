@@ -97,7 +97,7 @@ local function pieceReport(candidate)
         name = piece.name, id = piece.id, slot = piece.equipLoc, source = candidate.source, level = piece.level,
         flat = plain(piece.flat), rating = plain(piece.rating), textPercent = plain(piece.textPercent),
         enchant = plain(piece.enchant), enchantUnread = piece.enchantUnread, speed = piece.speed,
-        unusable = piece.unusable, unique = piece.unique, wouldBind = candidate.wouldBind,
+        unusable = piece.unusable, unique = piece.unique, uniqueText = piece.uniqueText, family = piece.family, spellMods = piece.spellMods, wouldBind = candidate.wouldBind,
         boosts = plain(piece.boosts), versus = plain(piece.versus), bind = piece.bind, uncounted = plain(piece.uncounted), noStats = piece.noStats, fromText = piece.fromText,
     }
 end
@@ -147,6 +147,16 @@ function ns.BuildReport()
         log = plain(ns.sessionLog),
     }
     report.ready, report.why = view.ready, view.why
+    -- a built character's probe ('/ll as <class> <level>'): what the game told of another class's spells
+    report.built = ns.Built and type(ns.Built.Own()) == "table" and plain(ns.Built.Own().built) or nil
+    report.as = plain(ns.as) -- who the set was worked out for, where it was not you
+    -- how long things took, in milliseconds (the user, 2026-12-28: "the lag when you open /ll"): a sum by
+    -- its stages, the window's sum and draw, a tab's number; how often it opened and how often on what it had
+    report.timing = { stages = plain(ns.Loadout.stats.stages), window = ns.Window and plain(ns.Window.stats.timing) or nil,
+        opens = ns.Window and ns.Window.stats.opens or nil, reused = ns.Window and ns.Window.stats.reused or nil,
+        draws = ns.Window and ns.Window.stats.draws or nil, computes = ns.Loadout.stats.computes,
+        jobs = ns.Job and ns.Job.Report() or nil, -- the sums run in the background: slices, stops, the longest slice (ms)
+        quietBags = ns.Pool.stats.quiet } -- bag events that moved nothing: no set worked out
     report.needs = plain(view.needs) -- what the fight asks of the set, and what the set reaches
     if view.ready then
         report.role, report.placeChoice = view.roleKey, view.placeChoice
@@ -171,14 +181,24 @@ function ns.BuildReport()
             report.model = {
                 unit = model.unit, now = model.now, set = model.set, parts = plain(model.parts), nowParts = plain(model.nowParts),
                 weights = plain(model.weights), skipped = plain(model.skipped), abilities = plain(model.abilities),
-                procs = plain(model.procs), check = plain(model.check), target = plain(model.target), potion = plain(model.potion),
+                procs = plain(model.procs), check = plain(model.check), target = plain(model.target), potion = plain(model.potion), rune = plain(model.rune),
                 targetNumbers = plain(model.state and model.state.target), survival = plain(model.survival),
+                itemProcs = plain(model.state and model.state.itemProcs), -- the worn pieces' chances on hit, with their rates
             }
         end
         report.spells = ns.Spells and plain(ns.Spells.Report()) or nil
+        -- the top kills of the public logs for this tab's spec beside the model: the best logged on this boss,
+        -- and casts a minute and share spell by spell (Logs.lua)
+        report.logs = ns.Logs and plain(ns.Logs.Report(view)) or nil
         report.consumes = ns.Consumes and plain(ns.Consumes.Report(view.consumes)) or nil
         report.enchants = ns.Enchants and plain(ns.Enchants.Report(view)) or nil
+        report.spend = ns.Spend and plain(ns.Spend.Report(view)) or nil
         report.rounds = view.rounds
+        report.hands = plain(type(view.result) == "table" and view.result.hands or nil) -- two-hander or pair: the best three of each, by worth
+        report.mode = view.bis and "bis" or "mine"
+        -- the tab's rotation where it is yours (an order, caps), and what the pieces do to spells they name
+        report.rotation = plain(type(ns.cdb) == "table" and type(ns.cdb.rotation) == "table" and ns.cdb.rotation[view.roleKey or ""] or nil)
+        report.spellMods = plain(view.model and view.model.setState and view.model.setState.spellMods or nil)
         report.rows = {}
         for _, row in ipairs(view.rows) do
             report.rows[#report.rows + 1] = {
@@ -187,7 +207,7 @@ function ns.BuildReport()
                 pick = row.pick and row.pick.piece.name or false, pickScore = plain(row.pickScore),
                 from = row.pick and row.pick.source or nil, changed = row.changed or false,
                 note = row.note, boosted = row.boosted or nil, parts = plain(row.parts),
-                bank = row.bank and row.bank.candidate.piece.name or nil,
+                bank = row.pick and row.pick.source == "bank" or nil, -- the pick lies in the bank
             }
         end
         report.pieces = {}

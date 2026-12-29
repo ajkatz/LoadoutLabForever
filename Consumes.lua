@@ -129,9 +129,30 @@ function Consumes.Parse(name, lines, subclass)
     local text = string.lower(use)
     text = string.gsub(text, "%s*%(%d[%d%.]* %a+ cooldown%)", "")
     local lowerName = string.lower(type(name) == "string" and name or "")
+    -- A rune: mana paid for in health, on a cooldown of its own beside the potions' ("Restores 900 to 1500
+    -- mana at the cost of 600 to 1000 life."). A Dark or a Demonic Rune was used in 4 of 10 top kills of
+    -- Forever's public logs (2026-12-27): the model counts the best one like a potion (Consumes.ManaRune).
+    if string.find(text, "at the cost", 1, true) and not string.find(text, " mana over ", 1, true) then
+        local low, high = string.match(text, "restores " .. N .. " to " .. N .. " mana")
+        if not low then
+            low = string.match(text, "restores " .. N .. " mana")
+            high = low
+        end
+        local least, most = string.match(text, "at the cost of " .. N .. " to " .. N)
+        if not least then
+            least = string.match(text, "at the cost of " .. N)
+            most = least
+        end
+        if low and number(low) and number(high) then
+            local wait, unit = string.match(string.lower(use), "%((%d[%d%.]*) (%a+) cooldown%)")
+            local seconds = tonumber(wait) and (string.sub(unit, 1, 3) == "min" and tonumber(wait) * 60 or tonumber(wait)) or 120
+            return { kind = "rune", mana = (number(low) + number(high)) / 2, health = least and number(least) and (number(least) + number(most)) / 2 or 0,
+                cooldown = seconds, flat = {}, percent = {}, minutes = 0, text = use }
+        end
+    end
     -- A mana potion: drunk in the fight, as often as its cooldown lets you - the model counts it
     -- (Loadout.Model; the user, 2026-12-19: "Count mana potions"). Not water (mana over a while), not a
-    -- rune paid for in health (a cooldown of its own).
+    -- rune paid for in health (a cooldown of its own: above).
     if not string.find(text, " mana over ", 1, true) and not string.find(text, "at the cost", 1, true) then
         local low, high = string.match(text, "restores " .. N .. " to " .. N .. " mana")
         if not low then
@@ -538,6 +559,9 @@ end)
 -- how many of each item are in your bags: { [id] = count }
 function Consumes.Carried()
     local have = {}
+    if ns.as then
+        return have -- (a built character carries nothing)
+    end
     local api = type(C_Container) == "table" and C_Container or nil
     if not api then
         return have
@@ -558,6 +582,9 @@ end
 -- the names of the buffs on you (lower case), where the client tells them: { [name] = true }
 function Consumes.Buffs()
     local names = {}
+    if ns.as then
+        return names -- (the buffs on YOU are in your sheet, not in a built character's)
+    end
     local api = type(C_UnitAuras) == "table" and C_UnitAuras.GetAuraDataByIndex or nil
     if type(api) ~= "function" then
         return names
@@ -604,6 +631,23 @@ function Consumes.ManaPotion(context)
     return best
 end
 
+-- The rune that restores the most mana of those you can use: { id, name, icon, mana, health, cooldown } - nil
+-- when the list has none or the game has not said yet (then it is asked). Of two alike, the first.
+function Consumes.ManaRune(context)
+    local best, asked = nil, 0
+    for _, entry in ipairs(Consumes.Entries()) do
+        if entry.sub == 1 and inReach(entry, context) then
+            local known = Consumes.Known(entry, asked < PER_PASS)
+            if known == nil then
+                asked = asked + 1
+            elseif known and known.kind == "rune" and (not best or known.mana > best.mana) then
+                best = { id = entry.id, name = known.name, icon = known.icon, mana = known.mana, health = known.health, cooldown = known.cooldown }
+            end
+        end
+    end
+    return best
+end
+
 -- The healing potion that restores the most of those you can drink: the entry and what the game said of
 -- it ({ kind = "healing", name, icon, health, cooldown }) - nil when the list has none or the game has not
 -- said yet (then it is asked).
@@ -638,7 +682,13 @@ function Consumes.Pick(context)
         local out = ns.Worth.Outputs(piece, context.rates, context.talents, false, context.against)
         local after = ns.Model.Apply(state, out)
         if parsed.kind == "weapon" and type(state.procs) == "table" and state.procs.windfury then
-            after.procs = { flurry = state.procs.flurry } -- an oil or a stone goes where Windfury was
+            -- an oil or a stone goes where Windfury Weapon was: the imbue's attacks go, the rest stays
+            after.procs = {}
+            for key, value in pairs(state.procs) do
+                if key ~= "windfury" then
+                    after.procs[key] = value
+                end
+            end
         end
         return after
     end
@@ -646,6 +696,9 @@ function Consumes.Pick(context)
     local candidates, asked = {}, 0
     for _, entry in ipairs(Consumes.Entries()) do
         if inReach(entry, context) then
+            if ns.Loadout and ns.Loadout.Breathe then
+                ns.Loadout.Breathe() -- (a job: each consumable is a whole sum of the model - the frame may come first)
+            end
             local known = Consumes.Known(entry, asked < PER_PASS)
             if known == nil then
                 asked = asked + 1
@@ -664,8 +717,15 @@ function Consumes.Pick(context)
             end
         end
     end
+    -- what they cost an hour, and the cap on it where you set one (Spend.lua)
+    local chosen
+    if ns.Spend then
+        chosen, result.spend = ns.Spend.Supplies(candidates, Consumes.Choose)
+    else
+        chosen = Consumes.Choose(candidates)
+    end
     local state = context.state
-    for _, pick in ipairs(Consumes.Choose(candidates)) do
+    for _, pick in ipairs(chosen) do
         pick.source = Consumes.Source(pick.entry)
         result.picks[#result.picks + 1] = pick
         if not pick.on then

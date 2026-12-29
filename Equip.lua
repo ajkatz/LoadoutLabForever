@@ -34,6 +34,9 @@ end
 
 -- Why nothing can be put on right now; nil when it can.
 function Equip.Blocked()
+    if ns.as then
+        return "you are viewing a built character: nothing of it can be put on ('/ll as me')"
+    end
     if ns.inCombat or (type(InCombatLockdown) == "function" and InCombatLockdown()) then
         return "not in a fight"
     end

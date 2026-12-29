@@ -6,7 +6,12 @@
 "where the two agree; where they name different bosses, or one names none, the piece has its raid and no boss.",
 "kind / name / zone / boss are gen_gear.py's own fields. A Tier 1 piece: the raid boss that drops its class token, and",
 "the class quest the token is handed in for. tools/gen_gear.py reads this for a row that names no source of its own,",
-"so the day Wowhead names one, Wowhead's wins. Check again after a game update (tools/audit.py)."
+"so the day Wowhead names one, Wowhead's wins. Check again after a game update (tools/audit.py).",
+"Added 2026-12-27, after Wowhead's lists were read again: (1) eight Hyjal Summit drops Wowhead now names the raid for and",
+"no boss - the boss as both addons have it (gen_gear.py's with_place keeps it); (2) Felclaw Gauntlets and Doomseer",
+"Breastplate, no source on Wowhead, in AtlasLoot's Umbrinoth list alone: the raid and no boss, by the rule above;",
+"(3) Left and Right Tusk of Umbrinoth, no source on Wowhead and in neither addon as installed: Umbrinoth's BY THEIR",
+"NAME (item level 72 like his other drops; worn in public logs of the raid) - an inference, to check against Wowhead."
 ],
 "items": {
 "266151": {
@@ -149,7 +154,21 @@
 "what": "raid",
 "zone": 16597
 },
+"278394": {
+"boss": true,
+"kind": "r",
+"name": "Nythus the Dreambound",
+"what": "raid",
+"zone": 16597
+},
 "278395": {
+"boss": true,
+"kind": "r",
+"name": "Nythus the Dreambound",
+"what": "raid",
+"zone": 16597
+},
+"278405": {
 "boss": true,
 "kind": "r",
 "name": "Nythus the Dreambound",
@@ -167,6 +186,13 @@
 "boss": true,
 "kind": "r",
 "name": "Tracker Stillwind",
+"what": "raid",
+"zone": 16597
+},
+"278429": {
+"boss": true,
+"kind": "r",
+"name": "Nythus the Dreambound",
 "what": "raid",
 "zone": 16597
 },
@@ -254,10 +280,38 @@
 "what": "raid",
 "zone": 16597
 },
+"278464": {
+"boss": true,
+"kind": "r",
+"name": "Nythus the Dreambound",
+"what": "raid",
+"zone": 16597
+},
+"278473": {
+"boss": true,
+"kind": "r",
+"name": "Nythus the Dreambound",
+"what": "raid",
+"zone": 16597
+},
+"278475": {
+"boss": true,
+"kind": "r",
+"name": "Nythus the Dreambound",
+"what": "raid",
+"zone": 16597
+},
 "278476": {
 "boss": true,
 "kind": "r",
 "name": "Nythus the Dreambound",
+"what": "raid",
+"zone": 16597
+},
+"278477": {
+"boss": true,
+"kind": "r",
+"name": "The Wild King",
 "what": "raid",
 "zone": 16597
 },
@@ -352,6 +406,27 @@
 "what": "raid",
 "zone": 16597
 },
+"278655": {
+"boss": false,
+"kind": "r",
+"name": "",
+"what": "raid",
+"zone": 16871
+},
+"278956": {
+"boss": false,
+"kind": "r",
+"name": "",
+"what": "raid",
+"zone": 16871
+},
+"278990": {
+"boss": true,
+"kind": "r",
+"name": "Umbrinoth",
+"what": "raid",
+"zone": 16871
+},
 "279490": {
 "boss": true,
 "kind": "r",
@@ -388,6 +463,13 @@
 "zone": 16597
 },
 "280211": {
+"boss": true,
+"kind": "r",
+"name": "The Wild King",
+"what": "raid",
+"zone": 16597
+},
+"280213": {
 "boss": true,
 "kind": "r",
 "name": "The Wild King",
@@ -435,6 +517,13 @@
 "name": "Onyxia (Tier 1 token: The Eyes of the Spire)",
 "what": "tier",
 "zone": 2159
+},
+"280573": {
+"boss": true,
+"kind": "r",
+"name": "Umbrinoth",
+"what": "raid",
+"zone": 16871
 },
 "280872": {
 "boss": true,

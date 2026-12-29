@@ -31,12 +31,22 @@ them better in one kind of place. `/ll` opens one window:
   Demonology, Destruction), mage (Frost, Fire, Arcane), priest (Healer, Shadow, Holy damage), rogue
   (Combat, Assassination, Subtlety), warrior (Arms, Fury, Tank). A spec's tab is worked out by the same
   model as before, limited to the spells that spec plays - Affliction, Shadow and a mage's three: the
-  spells of their school; Destruction: no curse, DoT of Affliction's or drain (by name, and by the
-  spellbook's own tab); Combat / Assassination / Subtlety: Sinister Strike / Backstab / Hemorrhage as the
+  spells of their school; Destruction: no DoT of Affliction's or drain (by name, and by the
+  spellbook's own tab), but a Bane - every warlock keeps ONE Bane up, the one that does more in a fight
+  of this length (Bane of Doom lands a minute after its cast); Combat / Assassination / Subtlety: Sinister Strike / Backstab / Hemorrhage as the
   builder; Arms: no Bloodthirst and no second weapon, Fury: no Mortal Strike. The talents are the ones
   you HAVE: the tab of your own spec is the true one, the others say what that way of playing would do
-  with your talents as they are. The window opens on the spec you are in. Not counted: a rogue's
-  finishing moves by their combo points.
+  with your talents as they are. The window opens on the spec you are in.
+- **Rogues and cats: openers, combo points, finishing moves.** An ability that must be used from stealth
+  or while prowling (Ambush, Garrote, Ravage, Pounce) is used once a fight - the best one, since the
+  first takes you out of stealth - and Premeditation's points go with it. "Awards N combo points" is
+  read off each builder; a finishing move is read at its five-point line (Eviscerate, Ferocious Bite,
+  Rupture, Rip, Slice and Dice's haste) and takes five points, so the builders pace the finishers.
+  Relentless Strikes, Ruthlessness, Seal Fate and Initiative are read from their own words. Attack
+  power's share in a finisher or a bleed is WoWSims Forever's measured one. A bleed is not lowered by
+  armor. All of them are rows of the Rotation panel; `/ll model` says the points made and spent a
+  minute. Not counted: Vanish to open again, poisons, energy from shifting forms or Tiger's Fury, a
+  finisher at fewer than five points, Expose Armor's worth to others.
 - **Your pet is in the number** - a hunter's beast, a warlock's demon. While it is out its own sheet is
   read (what a swing of it does, how fast, its attack power) and its own spellbook (Claw, Bite,
   Firebolt, Lash of Pain: what their words say); that is kept, so the number holds while the pet is
@@ -45,9 +55,9 @@ them better in one kind of place. `/ll` opens one window:
   A pet takes stats from you, so your gear is weighed with the pet in mind. How much it takes is
   LEARNED from the game: every look notes your stat and the pet's, and once they have been seen to move
   together (you changed a piece with the pet out) the share is the game's own. Until then a starting
-  rule stands - a hunter's pet: 22% of your ranged attack power as attack power (Classic's); a demon:
-  57% of your spell damage as attack power and 15% on a cast of its own (the later games' rule: a guess
-  for Forever). `/ll model` says what the pet was read as and which share is in use; `/ll ability pet
+  rule stands, the WoWSims Forever engine's - a hunter's pet: a tenth of your higher attack power
+  (melee or ranged) as attack power; a demon: 17% of your spell damage as attack power and a tenth on a
+  cast of its own. `/ll model` says what the pet was read as and which share is in use; `/ll ability pet
   off` leaves it out.
 - **Solo or with a tank** - a chip for a melee role (and a hunter's In/out). With a tank you stand
   behind the enemy: nothing is parried. Solo it faces you: it parries your swings (14 in a hundred for a
@@ -169,9 +179,29 @@ per second (DPS, HPS). It is worked out from formulas - no fight is played out:
   says): a strike off your weapon, a spell with a cooldown, a spell to fill the time, a heal - each used
   as often as its cooldown, the time and your mana, rage or energy allow, the best for its time first;
 - Windfury Weapon and Flurry, from their words;
+- Maelstrom Weapon, from the talent's words: a stack from a melee hit that lands (swings of both hands,
+  strikes, Windfury Weapon's extra attacks) at its rate a minute, and a Lightning Bolt each time the
+  stacks are full - instant, free, and for what the stacks add;
+- Stormstrike's charge, from its words: the next Lightning Bolt, Chain Lightning or Earth Shock does
+  more - one spell for each Stormstrike that lands;
+- a shaman's fire on one enemy: Magma Totem (what its words say every two seconds, for as long as it
+  stands, set again as it runs out) and Fire Nova (every cooldown) - each with a third of the spell power,
+  as an area spell takes. A totem whose words give no pace (Searing Totem) stays out;
+- a shaman's own Windfury Totem, from its words: one more attack on a fifth of the main hand's swings
+  and strikes (`/ll ability windfury totem off` leaves it out);
+- a piece's **chance on hit** (melee): a weapon's "Chance on hit:" line, a trinket's "Chance to strike
+  your melee target ...". What it does is the line's own words - an amount of damage, extra attacks, or a
+  stat for a while (counted for the share of a fight it is up: an estimate). How often is WoWSims Forever's
+  rate for the item (`Data/Procs.lua`), since no tooltip says it: so many times a minute, or a per cent of
+  the hits. It goes off on the hits that land - swings, strikes, Windfury's extra attacks - a weapon's on
+  the hits of its own hand. A piece is weighed by it, and `/ll model` names each with its rate and how sure
+  the rate is. Not read: what answers a hit you take, what a spell cast sets off, a ranged weapon's, an
+  effect on the enemy (less armor, a stun), and "3 times as much damage to" one kind of enemy;
 - against a target (below): how often you miss it by its level (the game's own table), what its
   armor stops, what it resists - and, Classic's rules not measured on Forever, how often it dodges and
-  a swing glances; spell power is added by cast time over 3.5;
+  a swing glances (a boss: 40% of swings, for 65%), and what a swing's or a shot's crit loses to its
+  level (1 / 2 / 3% at 1 / 2 / 3 levels above you, and 1.8% more against a boss); spell power is added
+  by cast time over 3.5;
 - mana: half of the number is what your mana lets you do over a three-minute fight (a full bar plus
   what comes back while casting), half is what you do flat out with mana no object. So regen counts,
   and so does raw power: a point of mana per 5 comes to about two of healing. Where the mana does not pay
@@ -179,15 +209,21 @@ per second (DPS, HPS). It is worked out from formulas - no fight is played out:
   shock; a cheap heal before a dear one).
 - mana potions: the one that restores the most of those your level can drink is counted as mana to spend
   - what its own "Use:" line restores, once 30 seconds in and then once a cooldown: twice in the three
-  minutes. `/ll model` names it; `/ll ability mana potion off` leaves it out. Runes and healthstones are
-  not counted.
+  minutes. `/ll model` names it; `/ll ability mana potion off` leaves it out. A rune (Dark, Demonic) is
+  counted the same way, on its own cooldown (`/ll ability mana rune off`); the health it costs is not.
+  Healthstones are not counted.
 
 A point of a stat is worth what the model says it adds to that number at what you wear; a chance to
 hit counts up to the boss's cap and not past it. The target's row says the set's number; hover Equip for
 the number before and after. `/ll model` lists what the number is made of, what a point is worth, and every
 ability left out with its reason (a totem's damage, what hits everything around, what answers a hit
-you take); `/ll ability <name> off` leaves one out. **Not counted:** other procs, set bonuses, trinkets
-you press, totems, pets, more than one target.
+you take); `/ll ability <name> off` leaves one out. **Not counted:** trinkets you press, other totems,
+more than one target.
+
+**The number is not a raid log's.** It counts the buffs you have or tick, the debuffs you tick and the
+target you pick. A raid log has every buff, the boss's armor sundered and a full kit of consumables:
+for an enhancement shaman in the same gear that is more than twice the damage (WoWSims Forever's own
+sim: about 1,140 with everything, about 480 with nothing).
 
 ### The target
 
@@ -201,17 +237,20 @@ Intellect, crit and mana per 5 and nothing else; the two PvP entries add Stamina
   your own. It stops armor / (armor + 400 + 85 x your level) of physical damage - or what the game's own
   rule says, where the game has one.
 - **Its resistance**: type one for every school in the box, or one school's with `/ll target resist
-  fire 150`. A spell of that school loses resistance x 0.75 / (5 x your level) on average - the rule of
-  the game's own spell penetration tooltip. Your **spell penetration** takes resistance away, so it is
-  worth exactly what the target resists of the schools you cast: against a target with none of its own
-  it is worth nothing, and `/ll target` says so. Every level a target is above you resists 2% more that
-  no penetration removes.
+  fire 150`. A spell of that school loses R / (R + 8 x your level + 19) on average, R being the
+  resistance left after your **spell penetration** - Forever's own rule, as the WoWSims Forever engine
+  fitted it to combat logs. A target's level resists nothing. Penetration PAST the target's resistance
+  adds damage by the same rule (ten points against a target with none: about 2% more on a spell that
+  is not holy; under 1% adds nothing), so it is worth something against every target; `/ll target`
+  says how much.
 - **A player (PvP)**: your level, no glancing blows, an armor you should type for who you fight (the
-  box starts between cloth and plate). Here a set is measured by **what you do before you die**: your
-  damage (or healing) per second times your effective health - your health over what your armor lets
-  through of the half of incoming damage taken as physical. 1% more effective health is worth 1% more
-  damage, so Stamina and armor are weighed against damage stats; **A player, survival first** counts
-  health double. Equip's tooltip says damage, effective health and what the two come to.
+  box starts between cloth and plate). Here your own survival is in the number: your damage (or
+  healing) per second is weighed together with your effective health - your health over what your
+  armor lets through of the half of incoming damage taken as physical. Health counts **half as much
+  as what you do**: 1% more effective health is worth 0.5% more damage, so a healing or damage piece
+  with Stamina on it beats a piece of Stamina alone. **A player, survival first** is the full measure,
+  **what you do before you die**: 1% more effective health is worth 1% more damage there. Equip's
+  tooltip says damage, effective health and what the two come to.
   Dodge, parry, block and your resistances are not in it. Half is a guess: mark the fight (below) and
   it is all of it, or none.
 - **Your target**: the last entry of the menu (`/ll target mine`) reads the enemy you have targeted,
@@ -313,13 +352,30 @@ Intellect, crit and mana per 5 and nothing else; the two PvP entries add Stamina
 
 - **Natural buffs**: the **Natural buffs** chip (also under **+**) - buffs from players on you
   (Fortitude, the blessings, Battle Shout, totems ...) and debuffs on the enemy (Sunder Armor, Faerie
-  Fire, curses). Ticked as you have them; a tick against that is a what-if. They count against a raid
+  Fire, curses, Judgement of Wisdom - mana back from half of your hits that land - and Hunter's Mark).
+  Ticked as you have them; a tick against that is a what-if. They count against a raid
   too. A buff comes at the rank your level can receive, with the caster's talent (Classic's per cents,
   unchecked on Forever); the amount is the game's own text where it gives it. `/ll buffs all` ticks a
   full group's buffs.
 - **What the number is**: made to show relative improvements between gear. Yours may be lower or
   higher on any given fight; on average it comes out to this with an optimal rotation (the target
   row's tooltip and `/ll model` say so).
+- **Against the best logged kill**: with a raid boss as the target, the row sets your number against
+  the best kill of that boss by your tab's spec in Forever's public logs - "870 DPS · 74% of best
+  logged 1171". The tooltip and `/ll model` add the 10th, 50th and 100th best and how long the usual
+  kill took; `/ll model` also says what those kills cast a minute. A logged kill is a raid's - every
+  buff, consumables, the raid's debuffs on the boss - so tick what you raid with to compare. A
+  hunter's tabs go by the spec you are in. Healing and tanking have no logs here.
+- **Luck**: the number is the average fight - every crit and proc at its own rate. A real fight has
+  only so many rolls. The row's tooltip and `/ll model` say the range one fight in ten falls outside
+  of either way (from the swings, casts and chances on hit a fight of the target's length has), and
+  the biggest gambles with their share in an unlucky and a lucky fight. Counted as luck: crits and
+  what goes off by chance (Windfury, Maelstrom Weapon, a piece's chance on hit); a miss, a dodge and a
+  glancing blow stay at their average, and a pet's crits are not in it. Against a logged raid boss
+  the row sets your LUCKIEST fight against the best logged kill ("luckiest 982 = 84% of best logged
+  1171"): a best kill is a lucky kill. How lucky "luckiest" is comes from the logs - how far above
+  the usual the crit share of the luckiest kill read of your spec stood. Gear is picked by the
+  average, never by luck.
 - **World buffs**: the **World buffs** chip (always there for a role with a number; also under **+**)
   has a tick for each - Rallying Cry of the Dragonslayer, Warchief's Blessing, Songflower Serenade, Dire
   Maul's three, Sayge's fortunes (one at a time). The ticks are what you HAVE: a buff that is on you is
@@ -375,6 +431,51 @@ of them, so only three are read from the game: the three whose stats are worth m
 game's own table of what each suffix raises (`shapes` in the gear list) and the model's weights at what
 you wear. What the piece then gives is the game's own answer. A suffix you hold is yours, not one to get.
 The suffixes are read 120 a moment, like a slot's list.
+
+### The rotation
+
+The model has no script of casts: every second it uses the first ability of a list as often as its
+cooldown and your mana allow, then the next, until the second is spent. **Rotation** (beside Report, or
+`/ll rotation`) shows that list - casts a minute, share of the number, mana a minute - and lets you change
+it: a tick leaves an ability out, `^` / `v` move it (from the first move on the order is yours), the box
+says "at most so many a minute". The gear is weighed with what you set. It is kept per tab;
+**Model's own** takes it back. By word: `/ll rotation first <name>`, `up` / `down <name>`,
+`most <name> <a minute | off>`, `reset`.
+
+**The five-second rule.** For five seconds after a spell that costs mana only the share of your
+regeneration that "continues while casting" runs. Flat out you never leave the rule; short of mana you
+cast less often, and the model counts the time between casts beyond those five seconds (casts evenly
+spread - the least there can be) with all of your regeneration.
+
+**Lower ranks of a heal.** The spellbook gives a spell's highest rank. For the healing spells the ranks
+under it are asked of the game by their ids (`Data\Ranks.lua`, made by `tools/gen_ranks.py`) and go by
+"Healing Wave (Rank 5)". A lower rank takes less of your healing - Forever's own rule, as the WoWSims
+Forever engine fitted it to combat logs of a priest's and a druid's heals: a rank keeps (31 + the level
+its next rank is trained at - your level) / 20 of it, a tenth at least. At 60, Healing Wave (Rank 7)
+keeps 95%, (Rank 6) 55%, (Rank 5) 15%, and a rank whose next is trained at 31 or under a tenth. A
+**shaman's** heals follow it too (a field report: Healing Wave (Rank 5) with healing gear on landed for
+its base alone); a **paladin's** are taken to, unmeasured.
+Flat out a healer casts the best heal for its time. Short of mana it casts the mix of two heals that
+spends all of a second's time and all of its mana - found with a price on mana - unless you gave the
+rotation an order of your own. The number assumes there is always someone to heal: it is the most you
+could heal, not what a fight asks for.
+
+### What a piece does to spells it names
+
+A totem, an idol, a libram - or any piece with such a line: "Increases healing done by Lesser Healing
+Wave by up to 80", "Reduces the mana cost of Chain Heal by 20", a shorter cast, a shorter cooldown, more
+crit on a spell. The model applies it to the spell of that name in your spellbook and the piece is worth
+what the number gains; a spell the model does not cast moves nothing. Read off the English tooltip - a
+wording it does not know shows as "an effect not counted".
+
+### Stats under the gear
+
+Between the gear and the tabs: the set's stats for the tab (attack power, crit, hit, mana ... - a
+healer's: healing, crit, mana, mana per 5) with the change from what you wear in brackets, and under them
+each set the gear holds pieces of, its count and the bonuses that are on. Hover the sets for all of it.
+A melee tab whose number spells move (an enhancement shaman's shocks and bolts) says its spell damage
+too, after attack power - of the schools it casts - and its spell crit and spell hit beside the melee
+ones. The stats are spread over the two lines by their length, so neither is cut.
 
 ### Set bonuses
 
@@ -492,8 +593,10 @@ Dawn's mantles name none.
 
 ## What it searches
 
-What you wear and what is in your bags - everything it picks can be put on at once - and your bank while
-the bank is open. With the bank closed, a better piece seen there the last time is named on the row.
+What you wear, what is in your bags and what is in your bank - the bank as it was when you last opened
+it. A piece of the set that lies in the bank says "in your bank" first on its line, in gold, and has
+"bank" across its picture. Equip puts on what is with you and leaves the bank's pieces until the bank
+stands open.
 
 Left out, and counted under the rows: a piece you cannot wear, and a piece that would bind to you when
 put on.
@@ -513,7 +616,7 @@ lost. Mana and mana per 5 are worth the taps they save; Spirit is worth the mana
 ("Spirit increases the amount converted", a point for a point - not measured in game). The health a
 tap takes is not counted against you. `/ll ability life tap off` leaves it out.
 
-Not counted yet: set bonuses, "Use:" and proc effects.
+Not counted yet: "Use:" effects, and a chance that goes off on a spell cast or on a hit you take.
 
 ## The list of gear
 
@@ -556,12 +659,17 @@ saves them); they hold what Wowhead knows on the day they were read.
 4. The random enchantments: fetch `ItemBonusTreeNode`, `ItemBonus` and `ItemNameDescription` of the new
    build into `tools/db2` (`https://wago.tools/db2/<Table>/csv?build=<build>`; about 100 KB in all).
 5. `python tools/gen_gear.py`, then `lua tests/run.lua`.
-6. Enchants no profession makes: load `wowhead.com/forever/items/consumables/item-enhancements-permanent`
+6. How often a chance on hit goes off: `python tools/gen_procs.py <db.json> <tooltips.json>` with the two
+   files of WoWSims Forever's `assets/database` (about 3.6 MB and 3.2 MB) writes `Data/Procs.lua`.
+7. Enchants no profession makes: load `wowhead.com/forever/items/consumables/item-enhancements-permanent`
    (its Changes column says Updated / New), hover what changed for its Use: line, edit
    `tools/extra_enchants.json`, then `python tools/gen_enchants.py`.
-7. The dungeons' bosses: `lua tools/dj_dump.lua "<...>/AddOns/ForeverDungeonJournal/Data" > dj.tsv`, then
+8. The dungeons' bosses: `lua tools/dj_dump.lua "<...>/AddOns/ForeverDungeonJournal/Data" > dj.tsv`, then
    `python -I tools/gen_places.py dj.tsv "<...>/_forever_/Cache/WDB/enUS/creaturecache.wdb"`. It prints how
    many bosses have a kind the game proves, Classic's (`tools/boss_types.json`), or none.
+9. What crafted things are made of: in the AKForeverRecipes folder, `lua <...>/tools/crafts_dump.lua >
+   <...>/tools/crafts.tsv`, then `python tools/gen_crafts.py` (it also names the crafted pieces that wait for
+   a closed raid's material: `CLOSED_MATS` in it is kept by hand).
 
 The game's table says a piece is in the game's files - not that it can be had. Season of Discovery
 leftovers and the loot of raids that are not open are rows there too.
@@ -572,6 +680,11 @@ leftovers and the loot of raids that are not open are rows there too.
 |---|---|
 | `/ll` | the window (`/loadout`, `/loadouts` too) |
 | `/ll role <name>` | the role the set is for |
+| `/ll talents` | the talents the set is worked out with: `mine`, `other` (your other spec), the name of a build saved in AKForeverTalents, or a talent loadout string - a what-if, nothing is bought |
+| `/ll spend` | a budget in gold: the Best buys list marks the pieces and enchants that gain the most within it - `/ll spend 150`, `/ll spend off`; alone: the buys in chat |
+| `/ll supplies` | what the consumables under the gear may cost an hour - `/ll supplies 20`, `/ll supplies off`; alone: what each costs |
+| `/ll prices` | whose prices: `/ll prices auctionator` (first) or `/ll prices ahledger` |
+| `/ll as` | yourself as another class at a level - a built character, BiS only: `/ll as rogue 29`, `/ll as rogue 29 night elf`, `/ll as target` (the player you have targeted), `/ll as me` (yourself again), `/ll as check rogue 29` (only asks what the game tells of that class's spells) |
 | `/ll place here \| none \| <biome>` | the place the set is for |
 | `/ll hit <per cent> \| off` | the chance to hit the set must reach |
 | `/ll mp5 <number> \| off` | the mana per 5 while casting a healing set must reach |
@@ -620,10 +733,135 @@ nothing out; Discord then offers to send it as a file.
 `python tools/read_report.py report.txt` (or paste into it) prints a report as a readable breakdown;
 `--json` gives the details to another script. `Feedback.lua`'s head describes the line.
 
+## Where the rules come from
+
+Your own numbers are read from the game. The rules of a fight are the game client's own where it tells
+them (how often you miss, by level), and otherwise - marked above - either Classic's or the ones the
+open-source [WoWSims Forever](https://github.com/wowsims/forever) engine measured from Forever's combat
+logs and wrote up in its evidence notes: resistance and spell penetration, the lower ranks of a
+priest's and a druid's heals, what a pet takes from its owner, and that Faerie Fire and Curse of
+Recklessness do not add up on a target. How often a piece's chance on hit goes off is its item data's
+rate (`Data/Procs.lua`). Thanks to its authors.
+
+## A what-if talent tree
+
+The number is worked out with your talents as the game has them. Under "+" > "Talents (what-if)" (or
+`/ll talents`) it can be worked out with another tree instead: your other spec, a build saved in
+AKForeverTalents, or one of the game's talent loadout strings pasted in. Nothing is bought or placed:
+the client tells a talent's words for any rank, and the build's talents are read from those. A what-if
+is a lit chip, kept for the character until you pick "Mine" again.
+
+What a what-if changes is what the talents give, taken as the DIFFERENCE between the two trees to the
+numbers your character sheet shows: a stat raised by a per cent, attack power, spell damage or healing
+from a share of a stat, mana and health by a per cent, an always-on chance to hit or to crit, the regen
+that runs on while casting, and whatever else the model reads from talent words (Flurry, Maelstrom
+Weapon, Seal Fate, "increases the damage of"). What it cannot change: your spells' own tooltips - their
+damage, cast time, cooldown and cost come from the game with your real talents in them - and a spell
+the build would teach that you do not know, which is named and left out of the number. A tank's survival
+is not moved either. So a what-if is approximate: good for "what would these talents be worth with this
+gear", not a full respec.
+
+## Yourself as another class
+
+"+" > "View as (what-if)", or `/ll as <class> <level> [race]`, works the window out for a character
+that is not you: any class, at any level from 1 to 60, as a race that class can be - or as the player
+you have targeted (`/ll as target`: its class, race and level - and what it wears, see below; its name is
+never read). A lit chip says who it is; the chip's box is the level, and its x - or `/ll as me` -
+makes you yourself again.
+
+It is a **built character**, not a real one:
+
+- **Stats**: the class's row at the level plus the race's points. Level 60 is what WoWSims Forever
+  measured on Forever; under 60 the rows are Classic's (as the cmangos project records them) and are
+  not checked on Forever. Classic's level 60 equals Forever's for seven classes of nine.
+- **The sheet**: attack power, crit, dodge, health and mana are worked out of those stats by the
+  class's rules - Classic's formulas, the game's own crit tables (WoWSims), and what a point of Stamina
+  or a rating gives on your own character.
+- **Spells**: the highest rank of every spell that class has trained by that level, read from the game
+  by its id, the way your own spellbook is read. A spell the game does not tell is left out.
+- **Nothing else**: no talents, no pet or demon, no buffs, and nothing owned. So the view is **BiS
+  only** - the best set that class could get at that level - and nothing can be put on.
+- **Gear**: by what that class can hold and wear, not by what your tooltip paints red: its weapon
+  kinds, mail and plate from level 40, two weapons from the level they open at (Classic's rules).
+
+**Your target's own gear.** `/ll as target` asks the game to inspect the player (the game's own
+inspecting: out of a fight, within inspect range) and reads the link of what each slot holds. The built
+character then wears those pieces - their stats are added to its sheet the way any piece's are - so
+Mine shows their own set with its number, and BiS the best they could get with what each piece gains
+over theirs. The game tells neither their talents nor their buffs, so the number is lower than their
+real one. If the inspect is refused or not answered within three seconds, it says why and shows the
+class's best in slot alone. Choosing another level, class or race afterwards makes a plain built
+character again.
+
+The target, the place, the kill times and the Sources ticks stay yours; every other setting (the role,
+the rotation, the buffs ticked) is the built class's own for the session. It is approximate: good for
+comparing gear and planning a character, not for a parse.
+
+## In the background
+
+The game runs an addon on the same thread that draws the screen, so a sum that takes half a second is
+half a second of frozen game. Loadout Lab Forever cuts its long sums into slices (`Job.lua`): a few
+milliseconds of a frame, then the frame goes back to the game, and the sum goes on in the next one.
+The set shown, each role tab's number, "Drops here", Best buys and BiS's reading all run so. While a
+sum is under way the window says "working..." beside its name and keeps showing the last answer; a
+change starts the sum again, a closed window drops it, and no slice runs in a fight. A slash command
+still gets its answer at once, worked out whole.
+
+The bags' own event (it fires for every arrow shot) starts a new sum only when a thing in them moved,
+came or went. `/ll diag` saves how many slices the sums took and how long the longest one was.
+
+## What your gold buys
+
+Loadout Lab Forever reads no auction house itself. It asks the price addon you have - Auctionator
+first, AHledger with `/ll prices ahledger` - what one of an item costs, and knows what every crafted
+item is made of (`Data/Crafts.lua`, out of AKForeverRecipes' recipe data). A made thing costs the
+cheaper of its auction price and its materials. What you hold of a material - bags, and the bank as it
+was last seen - is not bought again.
+
+**Best buys.** Type a budget ("+" > "Max spend (best buys)", or `/ll spend 150`). The side panel lists
+everything gold can get that improves the set shown: a bind-on-equip or crafted piece from a slot's own
+list of upgrades, a better enchant from a slot's ladder (its reagents; a kit or a scope bought or made).
+It marks the buys that together gain the most within the budget - one buy a slot: a new piece, or an
+enchant on the piece that is there. Below the marked ones: what else fits (the most gained per gold
+first), what is over the budget, and what has no price. The set, BiS and the slots' lists stay as they
+are: nothing is ever picked by its price.
+
+- A gain is each buy's own, on the set as it stands. Two together can come to a little more or less.
+- The Sources ticks hold here too. A piece you cannot get yet (a standing, a skill, a piece that binds
+  to a maker you are not) is not a buy.
+- An enchant nobody makes of materials (a quest's arcanum, a standing's mantle) is not for gold.
+- A green "of the ..." is priced as the piece: the price addon does not tell the suffixes apart.
+
+**Consumables by the hour.** "+" > "Consumables: gold an hour", or `/ll supplies 20`. A consumable costs
+its price times how often it is used up in an hour of fights: an hour's elixir once, a quarter of an
+hour's food four times, an oil or a stone twice. Under a cap the row under the gear takes only what
+fits together: while the picks cost more, the one that gains least per gold is left out and the rest
+chosen again. One without a price is left out while a cap stands. Potions and runes are not under the
+cap - the model drinks them by their cooldown - but `/ll supplies` says what each costs.
+
+Not known: a vendor's price (a thing only a vendor sells has no price unless somebody lists it), a
+crafter's tip, the auction house's cut, and whether as many as you need are listed at that price.
+
+## What the number leaves out
+
+[docs/SIM_GAPS.md](docs/SIM_GAPS.md) keeps track of where the number differs from the top kills of
+Forever's public logs and from other sims: spec by spec, what the logged kills are made of, every known
+gap with its size and whether it is open, built or not yet checked, and measured rows - a real set's
+number against the best logged kill, casts a minute spell by spell. The page is built by
+`python tools/gen_gaps.py` from `tools/gaps.json` (kept by hand, in the round that changes the model) and
+`tools/measured.json`; `python tools/gen_gaps.py measure <the saved variables file>` adds a row from a
+saved report (`/ll diag` on a damage tab with a raid boss as the target, then `/reload`). A row names a
+spec and a level, never a character. Each spec also has the KIT of its top kills - consumables, what is on the
+weapon, raid buffs, debuffs on the boss, enchants, with the share of the kills that had each - and a thing
+the addon's own lists do not hold is in bold (`tools/logged_kit.json`, made by
+`python tools/gen_gaps.py kit <the folder the logs were read into>`; `tools/kit_map.json` says which logged
+buff is which consumable).
+
 ## Tests
 
 `lua tests/run.lua` (Lua 5.4; the addon's files are loaded without the 5.2+ library calls the game's Lua
-5.1 lacks).
+5.1 lacks). `python tests/test_gen_gaps.py` checks the gaps page's script and that the
+page is in step.
 
 ## License
 
