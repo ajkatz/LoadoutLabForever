@@ -90,7 +90,8 @@ them better in one kind of place. `/ll` opens one window:
   that holds only against one kind ("+81 Attack Power when fighting Undead") counts for nothing in a
   set against anything, and in full once that kind is chosen. A piece with such a bonus says so.
 - **Equip** puts the picks on - out of combat, on your click. **Right-click a slot** to put on that
-  slot's pick alone.
+  slot's pick alone. A moment later it looks at each slot: a piece that is not there is tried once more,
+  and one that still is not on is named in chat ("Did not go on: Head") with what the game said in red.
 
 Hover a slot for the piece's tooltip and what its worth is made of.
 
@@ -317,7 +318,14 @@ Intellect, crit and mana per 5 and nothing else; the two PvP entries add Stamina
   is a **swap** you carry, and the **Swaps** chip (`/ll swaps <number>`; no limit, shown as an infinity sign, until you type one) says
   how many pieces you carry for that. What a boss must reach comes before what the others gain: with too
   little room the set itself takes the resistance, and the others pay for it. A slot's line names its
-  swaps ("swap for Chillhowl: ..."), Equip's tooltip lists what to carry, `/ll raid` has every
+  swaps ("swap for Chillhowl: ..."), **a tab for each boss hangs off the window's left edge** with the
+  pictures of its swap pieces beside it (click one: its swaps are lit on their slots, the target's row
+  shows that boss's own number, a line says what its fight asks, and Equip reads **Swap in** and puts
+  that boss's set on; `All` is the one set again), the pieces to carry are a strip of pictures under the
+  window. A boss has **its own place**: the biomes you stood in when its fight began are kept for it
+  (with AKForeverBiomes), and a drop-down under its tab sets it by hand - so a snowy wing counts a Snowy
+  bonus and an underground one does not count the forest's.
+  `/ll raid` has every
   boss with its number and swaps; in red, a boss that goes without something it asks. A boss's own
   numbers are typed with that boss picked. Fights of nearly one length (within about an eighth) are
   worked out as one fight of their middle length. The set to wear is the best of each fight's own best
@@ -366,6 +374,16 @@ Intellect, crit and mana per 5 and nothing else; the two PvP entries add Stamina
   kill took; `/ll model` also says what those kills cast a minute. A logged kill is a raid's - every
   buff, consumables, the raid's debuffs on the boss - so tick what you raid with to compare. A
   hunter's tabs go by the spec you are in. Healing and tanking have no logs here.
+- **Enemies in reach**: the number is against one enemy unless more are in reach. `+` > Enemies in
+  reach lists the choices - as the logs show, 1, 2, 3, 4 - and `/ll enemies <1-4 | logs>` does the
+  same. With more than one, a spell or strike whose own words reach several (Chain Lightning, Cleave,
+  Whirlwind, Multi-Shot, a fire totem's pulse) lands on as many as its words allow, each jump as much
+  weaker as they say; what hits everything around (Arcane Explosion, Hellfire, Blizzard) is cast
+  then, with a third of the spell power. "As the logs show" is one enemy except on a boss whose top
+  logged kills have more (2026-12-31: Bandalar, Umbrinoth, Nythus, The Wild King), where it is their
+  count; a whole raid gives such a boss a sum of its own. What words count ("up to 4 enemies",
+  "3 total targets") is cast on one enemy too. Not counted: a damage over time put on each enemy in
+  turn, Sweeping Strikes, Blade Flurry. `/ll model` says what reaches them.
 - **Luck**: the number is the average fight - every crit and proc at its own rate. A real fight has
   only so many rolls. The row's tooltip and `/ll model` say the range one fight in ten falls outside
   of either way (from the swings, casts and chances on hit a fight of the target's length has), and
@@ -393,7 +411,9 @@ Intellect, crit and mana per 5 and nothing else; the two PvP entries add Stamina
 
 ### Mine / BiS
 
-Two buttons at the top right. **Mine** (where the window opens) is the best set of what you have.
+Three buttons at the top right. **With me** is the best set of what you wear and carry; **+ Bank**
+(where the window opens) the best of that and your bank ("What it searches"). `/ll mine` is whichever of
+the two was last in use.
 **BiS** is the best set of what you have AND everything in the list you could go and get now - for the
 role, the target, the place and the kind of monster in use, at your level. A piece that is not yours
 says where it comes from ("get: Dungeon: Withermaw, Blackmaw Hold"); one that is, "yours". The target's
@@ -468,6 +488,18 @@ crit on a spell. The model applies it to the spell of that name in your spellboo
 what the number gains; a spell the model does not cast moves nothing. Read off the English tooltip - a
 wording it does not know shows as "an effect not counted".
 
+### A tank's set: Mitigation or Damage
+
+On a tank's tab (a bear's too) two buttons stand side by side in the chips' row. **Mitigation** is the set
+that takes the most to kill - effective health, as the attack table has it. **Damage** is the set that does
+the most damage while its effective health stays at least 85% of the mitigation set's; the row says both
+("412 DPS · 21,300 effective health (87% of the mitigation set's 24,500)"). `/ll tank floor <per cent>`
+sets the share it keeps (50 to 100); `/ll tank damage | mitigation` is the buttons by command. How it is
+found: the damage's weights are blended with the health's at seven strengths, each set found is measured
+whole (its damage by the model, its effective health by the attack table), and of those above the floor the
+one that does the most is the set - the mitigation set is always one of them. Damage, not threat: what a
+Sunder or a Revenge adds in threat alone is not counted. The shield you tank with stays in hand.
+
 ### Stats under the gear
 
 Between the gear and the tabs: the set's stats for the tab (attack power, crit, hit, mana ... - a
@@ -476,6 +508,10 @@ each set the gear holds pieces of, its count and the bonuses that are on. Hover 
 A melee tab whose number spells move (an enhancement shaman's shocks and bolts) says its spell damage
 too, after attack power - of the schools it casts - and its spell crit and spell hit beside the melee
 ones. The stats are spread over the two lines by their length, so neither is cut.
+A class that spends energy or rage is not told of mana. A **tank's tab** shows what its set is measured by:
+health, armor and the share of a hit it stops ("Reduction"), and of a hundred swings of the fight's enemy how
+many are dodged, parried and blocked - and how many land as a crit ("Crit taken") or as a crushing blow
+("Crush taken"), said even at none; fewer of those is the change in green.
 
 ### Set bonuses
 
@@ -498,6 +534,11 @@ on top of the set, the best first, and the set's number with them all on (`/ll c
   Forever pages. One you do not carry is shown faded, and its tooltip says where it comes from.
 - What each gives is the item's own "Use:" line, asked from the game once and kept until the game's
   build changes - so the first time, the strip fills in over a moment.
+- **A rogue's poisons**: one for each weapon, Instant or Deadly - the highest rank your level can use,
+  whichever pairing adds most to the number. Counted as that weapon's chance on a hit: never a crit; a
+  poison that stacks is worth its stacks for as long as your hits keep it up (an estimate), and the same
+  one on both weapons is one poison on the enemy. A poison sits where a stone would: a rogue is offered
+  no stones. Not counted: Wound Poison's own effect, what a talent adds to a poison.
 - One food, one flask, one oil or stone, one of Blasted Lands' five (Gizzard Gum, R.O.I.D.S.). Of
   elixirs no two that raise the same stat; the same among scrolls, and among the rest (a rum, a Juju).
   An elixir, a scroll and a drink of the same stat go together. An oil or stone takes Windfury
@@ -593,10 +634,15 @@ Dawn's mantles name none.
 
 ## What it searches
 
-What you wear, what is in your bags and what is in your bank - the bank as it was when you last opened
-it. A piece of the set that lies in the bank says "in your bank" first on its line, in gold, and has
-"bank" across its picture. Equip puts on what is with you and leaves the bank's pieces until the bank
-stands open.
+What you wear, what is in your bags and - with **+ Bank**, where the window starts - what is in your bank,
+as it was when you last opened it. A piece of the set that lies in the bank says "in your bank" first on
+its line, in gold, and has "bank" across its picture. Equip puts on what is with you and leaves the bank's
+pieces until the bank stands open.
+
+**With me** (the button beside it; `/ll bank off`) leaves the bank out: the set is what you wear and carry,
+all of which Equip can put on, and a slot whose piece the bank beats says so in gold - "in the bank: Helm
+of the Deep (+6.1)". The button alone decides: an open bank changes nothing. Kept with the character. BiS
+counts the bank either way.
 
 Left out, and counted under the rows: a piece you cannot wear, and a piece that would bind to you when
 put on.
@@ -684,6 +730,8 @@ leftovers and the loot of raids that are not open are rows there too.
 | `/ll spend` | a budget in gold: the Best buys list marks the pieces and enchants that gain the most within it - `/ll spend 150`, `/ll spend off`; alone: the buys in chat |
 | `/ll supplies` | what the consumables under the gear may cost an hour - `/ll supplies 20`, `/ll supplies off`; alone: what each costs |
 | `/ll prices` | whose prices: `/ll prices auctionator` (first) or `/ll prices ahledger` |
+| `/ll pin` | always wear a piece of yours in a slot, whatever it adds - `/ll pin waist spider belt` (a part of its name, or its item id), `/ll pin waist off`, `/ll pin off`; `/ll pin place trinket 2 voodoo`: only where the piece's place bonus counts; alone: the pins of this tab |
+| `/ll pvp` | `/ll pvp trinket off`: against a player, do not hold a trinket slot for a trinket that breaks control (`on` holds it again) |
 | `/ll as` | yourself as another class at a level - a built character, BiS only: `/ll as rogue 29`, `/ll as rogue 29 night elf`, `/ll as target` (the player you have targeted), `/ll as me` (yourself again), `/ll as check rogue 29` (only asks what the game tells of that class's spells) |
 | `/ll place here \| none \| <biome>` | the place the set is for |
 | `/ll hit <per cent> \| off` | the chance to hit the set must reach |
@@ -701,9 +749,11 @@ leftovers and the loot of raids that are not open are rows there too.
 | `/ll hits physical \| magic \| off` | what the fight hits with: a tank's set, and any set against a player, count it |
 | `/ll target <a raid's name>` | the whole raid as the target: one set, and the swaps to carry |
 | `/ll raid` | a whole raid or dungeon: every boss's number in the one set, and its swaps |
+| `/ll boss <name>` / `/ll boss all` | with a whole raid as the target: show that boss's swaps on the slots (Equip then reads Swap in), or the one set again |
 | `/ll drops` | what the target's raid or dungeon has that beats your set |
 | `/ll buffs [<name> [on\|off]] \| all \| off` | the world buffs and natural buffs (players' buffs, the enemy's debuffs; `all` = a full group's buffs); the world buffs counted in the number (not against a raid): as you have them; a name ticks or unticks one (a what-if), `off` goes back to what you have |
 | `/ll bis`, `/ll mine` | the best set of everything you could get now / of what you have |
+| `/ll bank` | `/ll bank off`: only what you wear and carry is in the set (a slot names what the bank has that is better); `/ll bank on`: your bank's pieces too, where it starts |
 | `/ll maxlevel <level> \| off` | below the highest level: list nothing that needs more than this level |
 | `/ll sets` | the sets your gear belongs to: which bonuses the number counts, and what each is worth |
 | `/ll swaps <number> \| off` | how many pieces you carry to swap in for single bosses of a whole raid (off: no limit) |
@@ -803,7 +853,11 @@ The game runs an addon on the same thread that draws the screen, so a sum that t
 half a second of frozen game. Loadout Lab Forever cuts its long sums into slices (`Job.lua`): a few
 milliseconds of a frame, then the frame goes back to the game, and the sum goes on in the next one.
 The set shown, each role tab's number, "Drops here", Best buys and BiS's reading all run so. While a
-sum is under way the window says "working..." beside its name and keeps showing the last answer; a
+sum is under way the window says "working..." beside its name; one that takes longer than a fifth of a
+second puts a veil over the gear - what is under it is the last answer, not the one asked for - that says
+"Working it out", with how far a raid's sums are ("fight 3 of 6", then the swaps), and the number's place
+says "working..." too. A tab or a view's button you click is lit at once, with "..." for its number until
+its set is there. A
 change starts the sum again, a closed window drops it, and no slice runs in a fight. A slash command
 still gets its answer at once, worked out whole.
 
@@ -841,6 +895,42 @@ cap - the model drinks them by their cooldown - but `/ll supplies` says what eac
 
 Not known: a vendor's price (a thing only a vendor sells has no price unless somebody lists it), a
 crafter's tip, the auction house's cut, and whether as many as you need are listed at that price.
+
+## Against a player: what breaks you out
+
+A trinket that frees you from a stun or a fear, a belt that breaks a root, a potion that makes you immune
+for half a minute: none of it is damage, healing or health, so the number cannot weigh it - and a set chosen
+by the number alone would take every one of them off. Against a player ("A player (PvP)", "A player,
+survival first") Loadout Lab Forever does three things instead, none of them a guess at what such an effect
+is worth:
+
+- **A trinket slot is held for a trinket that breaks control** - one whose "Use:" line removes "all effects
+  which cause loss of control" (the PvP trinket). Its slot says "held for PvP: breaks control (5 min)"; the
+  other trinket slot takes the best of the rest. Of several, the one you wear, then one in your bags, then
+  the bank's; BiS holds one you could get. `/ll pvp trinket off` (or the tick under "+" > "Always wear
+  (pins)") lets it go.
+- **Pieces with a press-to-use effect are named "PvP utility"** with what they do - "breaks a root (30
+  min)", "run speed", "stuns an enemy", "reflects spells", "absorbs damage", "removes a bleed" - on their
+  slot, in the pin menu, and in a slot's list, where they are listed even when they add less than your
+  pick. They are read from the piece's own tooltip, by its words. They are never picked on their own.
+- **A "Carry (PvP)" bar hangs under the window:** the potions that break you out or get you away (Free
+  Action, Living Action, Restorative, Limited Invulnerability, Swiftness, Purification) for your level, the
+  ones you carry first with their count, the rest stepped back; and a healthstone, a sapper charge, a grenade
+  or a bandage when you carry one. Hover one for the game's own words. They are not in the number and not
+  under the gold-an-hour cap.
+
+**A pin** is how you decide for yourself, against players or anything else: "+" > "Always wear (pins)" lists,
+for every slot you have a choice in, your pieces for it; the one you tick is in the set whatever it adds,
+the rest is built around it, and its slot says "pinned". `/ll pin waist spider belt`, `/ll pin waist off`,
+`/ll pin off`; a right click on a row of a slot's list pins that piece (one that is not yours is held only
+in BiS - Mine says the pinned piece is not among your gear). A pinned two-hander means no off hand; a pinned
+off hand means a pair. Pins are kept per character and per tab, and apart for players and for everything
+else: a belt pinned against players is not in your raid set.
+
+**A pin for a place**: a piece with a bonus of a place can be pinned "only where its place bonus counts"
+(the second line under its name in the pins menu, Shift-right-click on a list row, or
+`/ll pin place <slot> <piece>`). Where the bonus counts it is in the set whatever it adds; anywhere else
+the slot is free. In a whole raid it becomes a swap for the bosses whose fight is in such a place.
 
 ## What the number leaves out
 

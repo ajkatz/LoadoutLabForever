@@ -84,6 +84,42 @@ function Place.OfArea(area)
     return place
 end
 
+-- a place from what was kept of it - lists of biome keys and of zone-list ids (a boss's, learned at its
+-- pull: Loadout.BossPlace). Nil without the other addon.
+function Place.From(keys, zones)
+    if not api() then
+        return nil
+    end
+    local place = { biomes = {}, zones = {} }
+    for _, key in ipairs(type(keys) == "table" and keys or {}) do
+        if type(key) == "string" then
+            place.biomes[key] = true
+        end
+    end
+    for _, zone in ipairs(type(zones) == "table" and zones or {}) do
+        if type(zone) == "number" then
+            place.zones[zone] = true
+        end
+    end
+    place.text = namesOf(place)
+    return place
+end
+
+-- has the piece a bonus of its own that depends on the place (a set's does not count)?
+function Place.Has(piece)
+    local biomes = api()
+    if not biomes or type(piece) ~= "table" then
+        return false
+    end
+    local parts = ns.First(biomes.Item, piece.id, piece.lines)
+    for _, part in ipairs(type(parts) == "table" and parts or {}) do
+        if type(part) == "table" and type(part.where) == "table" and type(part.set) ~= "table" then
+            return true
+        end
+    end
+    return false
+end
+
 -- what the window's menu offers: { { key, text }, ... }
 function Place.Choices()
     local choices = {}

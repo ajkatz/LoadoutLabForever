@@ -70,7 +70,20 @@ Upgrades.BINDS = {
     { key = "bop", text = "Bind on pickup", short = "BoP", bind = 1 },
     { key = "boe", text = "Bind on equip", short = "BoE", bind = 2 },
 }
+-- ... and a tick for each COLOUR of gear (the user, 2026-12-30: "for sources could we also have a checkbox
+-- style for green/blue/purple gear"). The same ticks, the same lists; a colour with no tick (white, orange)
+-- is never left out, and neither is what you have.
+Upgrades.QUALITIES = {
+    { key = "green", text = "Green (uncommon)", short = "greens", quality = 2 },
+    { key = "blue", text = "Blue (rare)", short = "blues", quality = 3 },
+    { key = "purple", text = "Purple (epic)", short = "purples", quality = 4 },
+}
 local SOURCE_OF, BIND_OF, SOURCE_KEYS = {}, {}, {}
+local QUALITY_OF = {}
+for _, quality in ipairs(Upgrades.QUALITIES) do
+    SOURCE_KEYS[quality.key] = quality
+    QUALITY_OF[quality.quality] = quality.key
+end
 for _, source in ipairs(Upgrades.SOURCES) do
     SOURCE_KEYS[source.key] = source
     for kind in pairs(source.kinds) do
@@ -127,6 +140,10 @@ function Upgrades.SourceAllowed(entry, piece)
     if off.raid and Upgrades.Through(entry) then
         return false -- a quest's reward that takes a raid drop goes with the raids as well as with the quests
     end
+    local colour = QUALITY_OF[type(entry) == "table" and entry.quality or 0]
+    if colour and off[colour] then
+        return false
+    end
     local bind = BIND_OF[type(piece) == "table" and piece.bind or 0]
     return not (bind and off[bind])
 end
@@ -146,9 +163,11 @@ function Upgrades.SourcesWords()
             with[#with + 1] = source.short
         end
     end
-    for _, bind in ipairs(Upgrades.BINDS) do
-        if off[bind.key] then
-            binds[#binds + 1] = "no " .. bind.short
+    for _, list in ipairs({ Upgrades.BINDS, Upgrades.QUALITIES }) do
+        for _, bind in ipairs(list) do
+            if off[bind.key] then
+                binds[#binds + 1] = "no " .. bind.short
+            end
         end
     end
     local words
@@ -1556,6 +1575,7 @@ function Upgrades.List(view, slotId, filterKey, withLower, only)
     end
     local lower = {} -- what you do not have and is worth less than the pick
     local loose = {} -- what the number cannot weigh
+    local pvp = ns.Loadout.Target().player == true -- (a piece's press-to-use effects are named against a player)
     local bare = base <= NOTHING
     list.bare = bare or nil
     local function finish()
@@ -1629,7 +1649,9 @@ function Upgrades.List(view, slotId, filterKey, withLower, only)
             local gain = worth.score - beat
             local loses = gain <= NOTHING
             local shown = not loses or (mixed and entry.invType == SHIELD and worth.score - shieldBase > NOTHING)
-            local odd = not shown and unweighed(piece, worth.score) and (withLower or bare)
+            -- against a player: a piece worn for what it does when pressed is listed whatever it adds
+            local utility = pvp and ns.Loadout.UtilityWords(piece) or nil
+            local odd = not shown and ((unweighed(piece, worth.score) and (withLower or bare)) or (utility ~= nil and worth.score <= base + NOTHING))
             if shown or odd or (withLower and worth.score > NOTHING) then
                 local boe = piece.bind == BIND_ON_EQUIP
                 if Upgrades.SourceAllowed(entry, piece) then
@@ -1646,6 +1668,7 @@ function Upgrades.List(view, slotId, filterKey, withLower, only)
                         parts = worth.parts, tag = tag, words = words, boe = boe, needs = needs, locked = needs ~= "" or nil,
                         carried = with and with.carried or nil, beside = pair,
                     }, isTwo and bothHands or base)
+                    made.utility = utility
                     if odd then
                         made.unweighed, made.side = true, nil
                     end
@@ -1683,6 +1706,14 @@ function Upgrades.List(view, slotId, filterKey, withLower, only)
     list.better = #list.rows - list.losing
     if not withLower then
         if not bare then
+            -- (what is below the pick is hidden - but not what is worn against a player for what it does)
+            table.sort(loose, byLevel)
+            for _, made in ipairs(loose) do
+                if made.utility and list.unweighed < LOWER_MOST then
+                    list.rows[#list.rows + 1] = made
+                    list.unweighed = list.unweighed + 1
+                end
+            end
             return finish()
         end
         lower = {}

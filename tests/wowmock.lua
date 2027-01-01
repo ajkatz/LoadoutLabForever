@@ -77,7 +77,11 @@ function Methods:SetText(text) self.text = text end
 function Methods:GetText() return self.text end
 function Methods:SetEnabled(on) self.enabled = on and true or false end
 function Methods:IsEnabled() return self.enabled ~= false end
-function Methods:SetPoint(point, _, _, x, y) self.point = { point, x, y } end
+function Methods:SetPoint(point, to, toPoint, x, y)
+    self.point = { point, x, y }
+    self.anchor = { point, to, toPoint, x, y } -- (the last one set: what it hangs on)
+end
+function Methods:SetWidth(width) self.width = width end
 function Methods:GetPoint() return (self.point or {})[1] or "CENTER", nil, nil, (self.point or {})[2] or 0, (self.point or {})[3] or 0 end
 function Methods:Click(button)
     if self.enabled ~= false and self.scripts.OnClick then self.scripts.OnClick(self, button or "LeftButton") end
@@ -87,9 +91,14 @@ function Methods:CreateTexture() return Mock.newFrame("Texture") end
 function Methods:SetSize(width, height) self.width, self.height = width, height end
 function Methods:SetTexture(texture) self.texture = texture end
 function Methods:SetAlpha(alpha) self.alpha = alpha end
+function Methods:SetGradient(orientation, from, to) self.gradient = { orientation, from, to } end
+function Methods:CreateAnimationGroup() return Mock.newFrame("AnimationGroup") end
+function Methods:CreateAnimation(kind) return Mock.newFrame(kind or "Animation") end
+function Methods:Play() self.plays = (self.plays or 0) + 1 end
 function Methods:SetDesaturated(on) self.desaturated = on and true or false end
 function Methods:SetupMenu(generator) self.menuGenerator = generator end
 function Methods:GenerateMenu() self.generated = (self.generated or 0) + 1 end
+function Methods:IsMenuOpen() return self.menuOpen == true end -- (a test opens one: frame.menuOpen = true)
 -- the tooltip
 function Methods:SetOwner(owner) self.owner, self.lines = owner, {} end
 function Methods:SetHyperlink(link) self.link = link end
@@ -331,6 +340,7 @@ local function installGlobals()
         PlayerInteractionType = { Banker = 8 },
         BankType = { Character = 0, Account = 2 },
     }
+    G.CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
     G.CreateFrame = function(kind, name, parent, template)
         if kind == "DropdownButton" and state.noDropdown then
             error("Unknown frame type: DropdownButton")
@@ -758,6 +768,22 @@ local function installGlobals()
             if not fits(held.link, slot) then
                 return -- it does not go there: it stays on the cursor
             end
+            -- state.refuse[slot] = { words, times = n | nil (always), drop = bool }: the game does not put the
+            -- piece on, says why in red (UI_ERROR_MESSAGE), and (drop) lets go of it all the same
+            local refusal = state.refuse and state.refuse[slot]
+            if refusal then
+                if refusal.times then
+                    refusal.times = refusal.times - 1
+                    if refusal.times <= 0 then
+                        state.refuse[slot] = nil
+                    end
+                end
+                Mock.fire("UI_ERROR_MESSAGE", 50, refusal.words)
+                if refusal.drop then
+                    state.cursor = nil
+                end
+                return
+            end
             local was = state.worn[slot]
             if slot == 0 then
                 -- ammunition: the slot shows the stack that stays in its bag
@@ -854,8 +880,19 @@ local function installGlobals()
         GetNodeInfo = function(config, node)
             if state.tree then
                 local held = treeNode(node)
-                return held and { ranksPurchased = (state.tree.bought[config] or {})[node] or 0, maxRanks = held.max, entryIDs = { node + 9000 },
-                    activeEntry = { entryID = node + 9000 }, groupIDs = { held.group }, type = 0 } or nil
+                if not held then
+                    return nil
+                end
+                -- (held.row, held.unlocks: the grid the client lays a tree out on - rows 600 apart from 2130,
+                -- the trees in bands 4000 wide - and the arrows to the talents this one is a prerequisite of)
+                local edges = {}
+                for _, target in ipairs(held.unlocks or {}) do
+                    edges[#edges + 1] = { targetNode = target, type = 2, visualStyle = 1 }
+                end
+                return { ranksPurchased = (state.tree.bought[config] or {})[node] or 0, maxRanks = held.max, entryIDs = { node + 9000 },
+                    activeEntry = { entryID = node + 9000 }, groupIDs = { held.group }, type = 0,
+                    posX = held.row and (1020 + 4000 * (held.group - 1)) or nil, posY = held.row and (2130 + 600 * (held.row - 1)) or nil,
+                    visibleEdges = edges }
             end
             return { ranksPurchased = configOf(node) == config and 1 or 0, activeEntry = { entryID = node } }
         end,
@@ -866,6 +903,9 @@ local function installGlobals()
             end
             local list = state.talents[configOf(entry)]
             return list and list[entry % 100] or nil
+        end,
+        GetTreeCurrencyInfo = function()
+            return state.tree and { { quantity = state.tree.unspent or 0, maxQuantity = 51 } } or nil
         end,
         GetGroupDisplayInfoByTreeID = function()
             return { { groupID = 1, displayName = state.trees[1] }, { groupID = 2, displayName = state.trees[2] }, { groupID = 3, displayName = state.trees[3] } }

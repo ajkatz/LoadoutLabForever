@@ -437,17 +437,353 @@ function Talents.Tree()
                     group = math.max(1, math.min(#groups, math.floor(x / 4000) + 1)) -- the bands the client lays the trees out in
                 end
                 local rank = field(node.ranksPurchased) or field(node.activeRank)
+                local y = field(node.posY)
+                -- (the arrows: the talents this one is a prerequisite of - visibleEdges, as AKForeverTalents reads them)
+                local unlocks = {}
+                for _, edge in ipairs(type(node.visibleEdges) == "table" and node.visibleEdges or {}) do
+                    local target = type(edge) == "table" and field(edge.targetNode)
+                    if type(target) == "number" then
+                        unlocks[#unlocks + 1] = target
+                    end
+                end
                 model.nodes[nodeID] = {
                     entry = (type(node.entryIDs) == "table" and field(node.entryIDs[1]))
                         or (type(node.activeEntry) == "table" and field(node.activeEntry.entryID)) or nil,
                     max = type(field(node.maxRanks)) == "number" and node.maxRanks or 1, group = group,
                     have = type(rank) == "number" and rank or 0,
+                    y = type(y) == "number" and y < Talents.FAR_AWAY and y or nil, unlocks = unlocks, needs = {}, row = 1,
                 }
             end
         end
     end
+    -- THE TREE'S RULES (measured on Forever, 2026-10-04: rows 600 apart on the client's grid; a row needs five
+    -- points a row above it in its tree; an arrow's target needs the arrow's talent full)
+    local top
+    for _, node in pairs(model.nodes) do
+        if node.y and (not top or node.y < top) then
+            top = node.y
+        end
+    end
+    for nodeID, node in pairs(model.nodes) do
+        node.row = node.y and (math.floor((node.y - top) / Talents.ROW_GRID + 0.5) + 1) or 1
+        for _, target in ipairs(node.unlocks) do
+            if model.nodes[target] then
+                table.insert(model.nodes[target].needs, nodeID)
+            end
+        end
+    end
+    for _, node in pairs(model.nodes) do
+        table.sort(node.needs)
+    end
+    -- the points not spent yet
+    local currency = ns.First(C_Traits.GetTreeCurrencyInfo, config, tree, false)
+    local first = type(currency) == "table" and currency[1] or nil
+    local unspent = type(first) == "table" and field(first.quantity) or nil
+    model.unspent = type(unspent) == "number" and unspent > 0 and unspent or 0
     treeCache = model
     return model
+end
+
+------------------------------------------------------------------------
+-- TALENT MOVES (the user, 2026-12-30: "can we see if we can recommend moving points around in talent
+-- spec?" - his picks: "Best single moves", in the side panel from the Talents menu). Every legal move of
+-- ONE point - one out of a talent you have, one into a talent that has room - is given the model's number,
+-- and the ones that gain come first. Nothing is ever bought, refunded or reset: a move is only read, and
+-- "trying" one makes it a what-if (Talents.Try).
+--
+-- WHAT CAN BE WEIGHED: a talent whose words one of the readers understands (Talents.Reads) - a stat, health
+-- or mana by a per cent, attack power / spell damage / healing from a stat, a chance to hit or crit, regen
+-- while casting, and the procs the model knows (Flurry, Maelstrom Weapon, Elemental Devastation, combo
+-- points, a raise for each of your effects on the target). What a talent does INSIDE a spell's own numbers
+-- (its damage, cast, cooldown, cost) is in your spellbook with your real talents and cannot be taken out or
+-- put in: such a talent is "not weighed" - never moved from, never moved to, and named.
+------------------------------------------------------------------------
+Talents.ROW_GRID, Talents.ROW_POINTS, Talents.FAR_AWAY = 600, 5, 20000
+Talents.MOVES_MOST, Talents.MOVES_TRIED, Talents.NEXTS_MOST, Talents.MOVE_LEAST = 6, 10, 3, 0.005
+
+-- your own talents: { [node] = ranks bought }
+function Talents.Mine()
+    local model, ranks = Talents.Tree(), {}
+    for nodeID, node in pairs(model and model.nodes or {}) do
+        if node.have > 0 then
+            ranks[nodeID] = node.have
+        end
+    end
+    return ranks
+end
+
+-- a talent's name (its spell's), or "talent <node>"
+function Talents.NameOf(nodeID)
+    local model = Talents.Tree()
+    local node = model and model.nodes[nodeID] or nil
+    if not node then
+        return "talent " .. tostring(nodeID)
+    end
+    if node.name == nil then
+        node.name = false
+        local entry = node.entry and ns.First(C_Traits.GetEntryInfo, model.config, node.entry)
+        local definition = type(entry) == "table" and field(entry.definitionID) and ns.First(C_Traits.GetDefinitionInfo, entry.definitionID)
+        local override = type(definition) == "table" and ns.ReadableString and ns.ReadableString(definition.overrideName) or nil
+        local spell = type(definition) == "table" and field(definition.spellID)
+        local name = (type(override) == "string" and override ~= "" and override)
+            or (type(spell) == "number" and type(C_Spell) == "table" and ns.First(C_Spell.GetSpellName, spell)) or nil
+        node.name = type(name) == "string" and name or false
+        node.icon = type(spell) == "number" and type(C_Spell) == "table" and field(ns.First(C_Spell.GetSpellTexture, spell)) or nil
+    end
+    return node.name or ("talent " .. tostring(nodeID))
+end
+
+-- Does the tree allow this build ({ [node] = rank })? False and why where it does not.
+function Talents.Valid(ranks)
+    local model = Talents.Tree()
+    if not model or type(ranks) ~= "table" then
+        return false, "the talent trees were not told"
+    end
+    local below = {} -- [group][row] = the points in that tree's row
+    for nodeID, rank in pairs(ranks) do
+        local node = model.nodes[nodeID]
+        if not node or type(rank) ~= "number" or rank < 0 or rank > node.max then
+            return false, node and (Talents.NameOf(nodeID) .. " has " .. node.max .. " ranks") or "no such talent"
+        end
+        if rank > 0 then
+            local group = node.group or 0
+            below[group] = below[group] or {}
+            below[group][node.row] = (below[group][node.row] or 0) + rank
+        end
+    end
+    for nodeID, rank in pairs(ranks) do
+        local node = model.nodes[nodeID]
+        if rank > 0 then
+            local under = 0
+            for row, points in pairs(below[node.group or 0]) do
+                if row < node.row then
+                    under = under + points
+                end
+            end
+            local wanted = Talents.ROW_POINTS * (node.row - 1)
+            if under < wanted then
+                return false, Talents.NameOf(nodeID) .. " needs " .. wanted .. " points above it in its tree"
+            end
+            for _, need in ipairs(node.needs) do
+                if (ranks[need] or 0) < model.nodes[need].max then
+                    return false, Talents.NameOf(nodeID) .. " needs " .. Talents.NameOf(need) .. " full"
+                end
+            end
+        end
+    end
+    return true
+end
+
+-- Do a talent's words say something the model weighs? (see the head of this part)
+function Talents.Reads(text)
+    if type(text) ~= "string" or ns.IsSecret(text) then
+        return false
+    end
+    if #Talents.Parse(text) > 0 then
+        return true
+    end
+    local S = ns.Spells
+    if not S then
+        return false
+    end
+    return (S.Flurry(text) or S.Devastation(text) or S.Maelstrom(text) or S.PerEffect(text) or S.Combo({ text })
+        or string.match(string.lower(text), "windfury weapon effect by %d+%%")) and true or false
+end
+
+-- the words of a talent at a rank (nil: none)
+local function wordsOf(model, nodeID, rank)
+    local node = model.nodes[nodeID]
+    local text = node and node.entry and rank > 0 and ns.First(C_Traits.GetTraitDescription, node.entry, rank) or nil
+    return type(text) == "string" and text or nil
+end
+
+-- The moves: score(ranks) -> the model's number with that build (nil: no number). Returns
+--   { base, unspent, moves = { { from, to, fromName, toName, gain, ranks }, ... } (the best first),
+--     nexts = { { to, toName, gain, ranks }, ... } (where an unspent point is worth most),
+--     unweighed = { names of the talents you have that cannot be weighed }, why (no moves: the reason) }
+-- A point out and a point in are each scored once; the pairs that look best are then scored whole.
+function Talents.Moves(score)
+    local model = Talents.Tree()
+    local out = { moves = {}, nexts = {}, unweighed = {}, unspent = model and model.unspent or 0 }
+    if not model or type(score) ~= "function" then
+        out.why = "the talent trees were not told"
+        return out
+    end
+    local mine = Talents.Mine()
+    local base = score(mine)
+    if type(base) ~= "number" then
+        out.why = "no number for this tab to weigh a talent with"
+        return out
+    end
+    out.base = base
+    local function with(changes)
+        local ranks = {}
+        for nodeID, rank in pairs(mine) do
+            ranks[nodeID] = rank
+        end
+        for nodeID, by in pairs(changes) do
+            ranks[nodeID] = (ranks[nodeID] or 0) + by
+            if ranks[nodeID] <= 0 then
+                ranks[nodeID] = nil
+            end
+        end
+        return ranks
+    end
+    local order = {}
+    for _, nodeID in ipairs(model.order) do
+        if model.nodes[nodeID] then
+            order[#order + 1] = nodeID
+        end
+    end
+    local loss, gain = {}, {}
+    for _, nodeID in ipairs(order) do
+        local node = model.nodes[nodeID]
+        if node.have > 0 then
+            if Talents.Reads(wordsOf(model, nodeID, node.have)) then
+                local less = score(with({ [nodeID] = -1 }))
+                loss[nodeID] = type(less) == "number" and (base - less) or nil
+            else
+                out.unweighed[#out.unweighed + 1] = Talents.NameOf(nodeID)
+            end
+            ns.Job.Breathe()
+        end
+        if node.have < node.max and Talents.Reads(wordsOf(model, nodeID, node.have + 1)) then
+            local more = score(with({ [nodeID] = 1 }))
+            gain[nodeID] = type(more) == "number" and (more - base) or nil
+            ns.Job.Breathe()
+        end
+    end
+    -- an unspent point
+    if out.unspent > 0 then
+        for _, nodeID in ipairs(order) do
+            if gain[nodeID] and gain[nodeID] > Talents.MOVE_LEAST then
+                local ranks = with({ [nodeID] = 1 })
+                if Talents.Valid(ranks) then
+                    out.nexts[#out.nexts + 1] = { to = nodeID, toName = Talents.NameOf(nodeID), gain = gain[nodeID], ranks = ranks }
+                end
+            end
+        end
+        table.sort(out.nexts, function(a, b)
+            if a.gain ~= b.gain then
+                return a.gain > b.gain
+            end
+            return a.to < b.to
+        end)
+        for index = #out.nexts, Talents.NEXTS_MOST + 1, -1 do
+            out.nexts[index] = nil
+        end
+    end
+    -- a point from one talent to another
+    local pairsFound = {}
+    for _, from in ipairs(order) do
+        if loss[from] then
+            for _, to in ipairs(order) do
+                if to ~= from and gain[to] and gain[to] - loss[from] > Talents.MOVE_LEAST then
+                    local ranks = with({ [from] = -1, [to] = 1 })
+                    if Talents.Valid(ranks) then
+                        pairsFound[#pairsFound + 1] = { from = from, to = to, guess = gain[to] - loss[from], ranks = ranks }
+                    end
+                end
+            end
+        end
+    end
+    local function better(a, b)
+        local x, y = a.gain or a.guess, b.gain or b.guess
+        if x ~= y then
+            return x > y
+        end
+        if a.from ~= b.from then
+            return a.from < b.from
+        end
+        return a.to < b.to
+    end
+    table.sort(pairsFound, better)
+    for index = 1, math.min(#pairsFound, Talents.MOVES_TRIED) do
+        local move = pairsFound[index]
+        local whole = score(move.ranks) -- the two points together: one may change what the other is worth
+        ns.Job.Breathe()
+        if type(whole) == "number" and whole - base > Talents.MOVE_LEAST then
+            move.gain, move.guess = whole - base, nil
+            move.fromName, move.toName = Talents.NameOf(move.from), Talents.NameOf(move.to)
+            out.moves[#out.moves + 1] = move
+        end
+    end
+    table.sort(out.moves, better)
+    for index = #out.moves, Talents.MOVES_MOST + 1, -1 do
+        out.moves[index] = nil
+    end
+    if #out.moves == 0 and #out.nexts == 0 then
+        out.why = "no move of one point gains anything the model can weigh"
+    end
+    return out
+end
+
+-- THE WORDS OF EVERY RANK OF EVERY TALENT OF YOUR CLASS, bought or not (the user, 2026-12-30: "Add the
+-- dump") - for the saved report, so the next talent work is read from Forever's own wording:
+--   { class, trees = { names }, unspent, talents = { { node, name, spell, tree, row, max, have,
+--     needs = { nodes }, teaches (true: a spell to press), reads (does the model weigh rank 1 today),
+--     words = { [rank] = text } }, ... } (in the tree's own order) } - nil where no tree was told.
+-- Only read: nothing is bought.
+function Talents.Words()
+    local model = Talents.Tree()
+    if not model then
+        return nil
+    end
+    local out = { class = ns.class, trees = {}, unspent = model.unspent, talents = {} }
+    for index, group in ipairs(model.groups) do
+        out.trees[index] = group.name
+    end
+    for _, nodeID in ipairs(model.order) do
+        local node = model.nodes[nodeID]
+        if node and node.entry then
+            local words = {}
+            for rank = 1, node.max do
+                local text = ns.First(C_Traits.GetTraitDescription, node.entry, rank)
+                words[rank] = type(text) == "string" and not ns.IsSecret(text) and text or nil
+            end
+            local entry = ns.First(C_Traits.GetEntryInfo, model.config, node.entry)
+            local definition = type(entry) == "table" and field(entry.definitionID) and ns.First(C_Traits.GetDefinitionInfo, entry.definitionID)
+            local spell = type(definition) == "table" and field(definition.spellID) or nil
+            local needs = {}
+            for index, need in ipairs(node.needs) do
+                needs[index] = need
+            end
+            out.talents[#out.talents + 1] = {
+                node = nodeID, name = Talents.NameOf(nodeID), spell = type(spell) == "number" and spell or nil,
+                tree = node.group, row = node.row, max = node.max, have = node.have, needs = needs,
+                teaches = type(spell) == "number" and ns.First(_G.IsPassiveSpell, spell) == false or nil,
+                reads = Talents.Reads(words[1]), words = words,
+            }
+        end
+    end
+    return out
+end
+
+-- Try a build as a what-if (a move's `ranks`): the whole window is worked out with it. False and why
+-- where the tree does not allow it.
+function Talents.Try(ranks, label)
+    local ok, why = Talents.Valid(ranks)
+    if not ok then
+        return false, why
+    end
+    if type(ns.cdb) ~= "table" then
+        return false, "the character's settings are not there yet"
+    end
+    local kept = {}
+    for nodeID, rank in pairs(ranks) do
+        kept[nodeID] = rank
+    end
+    ns.cdb.talents = { key = "ranks", ranks = kept, label = type(label) == "string" and label or "A talent move",
+        text = type(ns.cdb.talents) == "table" and ns.cdb.talents.text or nil }
+    Talents.Forget()
+    return true
+end
+
+-- a build for the length of one sum, in place of the one chosen (the moves' scores): Talents.WhatIf answers
+-- with it until it is taken away again. (No pcall around the sum: a job may not stop inside one.)
+local trying
+function Talents.Trying(build)
+    trying = build
 end
 
 -- One of the game's talent loadout strings (the talent window's Export, the sites') -> { ranks =
@@ -630,6 +966,10 @@ function Talents.Choices()
     if type(text) == "string" and text ~= "" then
         list[#list + 1] = { key = "string", label = "Pasted build" }
     end
+    local held = type(ns.cdb) == "table" and type(ns.cdb.talents) == "table" and ns.cdb.talents or nil
+    if key == "ranks" and held and type(held.ranks) == "table" then
+        list[#list + 1] = { key = "ranks", label = tostring(held.label or "A talent move") }
+    end
     for _, choice in ipairs(list) do
         choice.picked = choice.key == key
     end
@@ -667,6 +1007,14 @@ local function specOf(key, text)
             end
         end
         return nil, "no such build in AKForeverTalents"
+    elseif key == "ranks" then
+        -- a talent move that is being tried (Talents.Try): its ranks are kept with the character
+        local held = type(ns.cdb) == "table" and type(ns.cdb.talents) == "table" and ns.cdb.talents or nil
+        local build = held and type(held.ranks) == "table" and Talents.Build(held.ranks) or nil
+        if build then
+            build.label = tostring(held.label or "A talent move")
+        end
+        return build, not build and "the talent trees were not told" or nil
     end
     return nil, "no such choice"
 end
@@ -684,7 +1032,9 @@ function Talents.Choose(key, text)
             return false, why
         end
     end
-    ns.cdb.talents = { key = key, text = key == "string" and (text or kept) or kept }
+    local held = type(ns.cdb.talents) == "table" and ns.cdb.talents or {}
+    ns.cdb.talents = { key = key, text = key == "string" and (text or kept) or kept,
+        ranks = key == "ranks" and held.ranks or nil, label = key == "ranks" and held.label or nil }
     Talents.Forget()
     return true
 end
@@ -694,6 +1044,9 @@ end
 function Talents.WhatIf()
     if ns.as then
         return nil -- (a what-if tree is of YOUR class)
+    end
+    if trying then
+        return trying -- (one sum's build: Talents.Trying)
     end
     if whatCache ~= nil then
         return whatCache or nil

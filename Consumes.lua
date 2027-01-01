@@ -129,6 +129,25 @@ function Consumes.Parse(name, lines, subclass)
     local text = string.lower(use)
     text = string.gsub(text, "%s*%(%d[%d%.]* %a+ cooldown%)", "")
     local lowerName = string.lower(type(name) == "string" and name or "")
+    -- A POISON ("Each strike has a 20% chance of poisoning the enemy which instantly inflicts 112 to 148 Nature
+    -- damage." / "... for 108 Nature damage over 12 sec. Stacks up to 5 times on a single target."): its chance
+    -- a strike and what it lands. One that deals nothing (it slows, it dulls) is not read as one.
+    local chance = string.match(text, "each strike has an? " .. N .. "%% chance of poisoning the enemy")
+    if chance and number(chance) then
+        local low, high, school = string.match(text, "instantly inflicts " .. N .. " to " .. N .. " (%a+) damage")
+        local over, overSchool, seconds = string.match(text, "for " .. N .. " (%a+) damage over " .. N .. " sec")
+        local stacks = string.match(text, "stacks up to (%d+) times")
+        local poison
+        if low and number(low) and number(high) then
+            poison = { chance = number(chance), hit = (number(low) + number(high)) / 2, school = school }
+        elseif over and number(over) and number(seconds) and number(seconds) > 0 then
+            poison = { chance = number(chance), over = number(over), seconds = number(seconds), stacks = tonumber(stacks) or 1, school = overSchool }
+        end
+        if poison then
+            local minutes = string.match(text, "lasts for " .. N .. " min")
+            return { kind = "poison", poison = poison, flat = {}, percent = {}, minutes = number(minutes) or 30, text = use }
+        end
+    end
     -- A rune: mana paid for in health, on a cooldown of its own beside the potions' ("Restores 900 to 1500
     -- mana at the cost of 600 to 1000 life."). A Dark or a Demonic Rune was used in 4 of 10 top kills of
     -- Forever's public logs (2026-12-27): the model counts the best one like a potion (Consumes.ManaRune).
@@ -484,7 +503,8 @@ function Consumes.Known(entry, ask)
     if parsed then
         Consumes.stats.read = Consumes.stats.read + 1
         kept[id] = { kind = parsed.kind, flat = parsed.flat, percent = parsed.percent, minutes = parsed.minutes, name = name,
-            mana = parsed.mana, health = parsed.health, cooldown = parsed.cooldown,
+            mana = parsed.mana, health = parsed.health, cooldown = parsed.cooldown, poison = parsed.poison,
+            minLevel = type(told[5]) == "number" and told[5] or nil,
             icon = (type(told[10]) == "number" or type(told[10]) == "string") and told[10] or info[5] }
     else
         Consumes.stats.unreadable = Consumes.stats.unreadable + 1
@@ -557,7 +577,7 @@ end)
 -- What you have, what is on you
 ------------------------------------------------------------------------
 -- how many of each item are in your bags: { [id] = count }
-function Consumes.Carried()
+local function carried()
     local have = {}
     if ns.as then
         return have -- (a built character carries nothing)
@@ -579,8 +599,13 @@ function Consumes.Carried()
     return have
 end
 
+-- (asked of the game once for the refresh under way - ns.Kept; nobody writes on what it hands out)
+function Consumes.Carried()
+    return ns.Kept("carried", carried)
+end
+
 -- the names of the buffs on you (lower case), where the client tells them: { [name] = true }
-function Consumes.Buffs()
+local function buffsOn()
     local names = {}
     if ns.as then
         return names -- (the buffs on YOU are in your sheet, not in a built character's)
@@ -600,6 +625,76 @@ function Consumes.Buffs()
         end
     end
     return names
+end
+
+function Consumes.Buffs()
+    return ns.Kept("buffs", buffsOn)
+end
+
+------------------------------------------------------------------------
+-- POISONS (the user, 2026-12-29: "theres no way a top geared sub rogue would be doing 206 dps" - asked,
+-- his pick: "Model them"). In the top kills of Forever's logs Deadly and Instant Poison are 14 to 16% of a
+-- Combat or Assassination rogue's damage, 5 to 7% of a Subtlety rogue's. A poison sits on a weapon
+-- beside its enchant (where a sharpening stone would sit: so who has poisons is not offered stones) and
+-- is that weapon's chance on a hit - the model counts it like a piece's (state.itemProcs, by hand; never a
+-- crit). Which ones: kept by hand (Classic's item ids), of each family the highest rank the level can use
+-- - and only what the game tells under the family's name. What one does is its own tooltip's to say.
+------------------------------------------------------------------------
+Consumes.POISONS = {
+    { name = "Instant Poison", ids = { 8928, 8927, 8926, 6950, 6949, 6947 } },
+    { name = "Deadly Poison", ids = { 20844, 8985, 8984, 2893, 2892 } },
+}
+Consumes.POISON_CLASSES = { ROGUE = true }
+Consumes.POISON_SOURCE = "Made with your Poisons skill."
+
+-- the poisons you can use: { { id, known, family }, ... } - and how many the game has not told of yet
+function Consumes.Poisons(level)
+    local list, untold = {}, 0
+    if not Consumes.POISON_CLASSES[ns.class or ""] then
+        return list, untold
+    end
+    for _, family in ipairs(Consumes.POISONS) do
+        for _, id in ipairs(family.ids) do
+            local known = Consumes.Known({ id = id, sub = 0 }, true)
+            if known == nil then
+                untold = untold + 1
+            elseif known and known.kind == "poison" and type(known.poison) == "table" and type(known.name) == "string"
+                and string.sub(known.name, 1, #family.name) == family.name
+                and (type(known.minLevel) ~= "number" or known.minLevel <= (level or 60)) then
+                list[#list + 1] = { id = id, known = known, family = family.name }
+                break
+            end
+        end
+    end
+    return list, untold
+end
+
+local function poisonProc(known, hand)
+    local poison = known.poison
+    return { name = known.name, kind = "chance", rate = poison.chance, flat = poison.hit, over = poison.over, seconds = poison.seconds,
+        stacks = poison.stacks, school = poison.school or "nature", hand = hand, noCrit = true }
+end
+
+-- the state with a poison on a hand (main, off: an entry of Consumes.Poisons, or nil). The same stacking
+-- poison on both is ONE poison on the enemy, kept up by the hits of both hands.
+function Consumes.WithPoisons(state, main, off)
+    local after = ns.Model.Copy(state)
+    local procs = {}
+    for _, proc in ipairs(type(state.itemProcs) == "table" and state.itemProcs or {}) do
+        procs[#procs + 1] = proc
+    end
+    if main and off and main.id == off.id and main.known.poison.stacks then
+        procs[#procs + 1] = poisonProc(main.known, nil)
+    else
+        if main then
+            procs[#procs + 1] = poisonProc(main.known, "main")
+        end
+        if off then
+            procs[#procs + 1] = poisonProc(off.known, "off")
+        end
+    end
+    after.itemProcs = procs
+    return after
 end
 
 ------------------------------------------------------------------------
@@ -694,15 +789,19 @@ function Consumes.Pick(context)
     end
     local have, buffs = Consumes.Carried(), Consumes.Buffs()
     local candidates, asked = {}, 0
+    local poisons, untold = Consumes.Poisons(context.level)
+    result.waiting = result.waiting + untold
     for _, entry in ipairs(Consumes.Entries()) do
         if inReach(entry, context) then
             if ns.Loadout and ns.Loadout.Breathe then
-                ns.Loadout.Breathe() -- (a job: each consumable is a whole sum of the model - the frame may come first)
+                ns.Loadout.Breathe("consumable") -- (a job: each consumable is a whole sum of the model - the frame may come first)
             end
             local known = Consumes.Known(entry, asked < PER_PASS)
             if known == nil then
                 asked = asked + 1
                 result.waiting = result.waiting + 1
+            elseif known and known.kind == "weapon" and #poisons > 0 then
+                result.looked = result.looked + 1 -- (a stone or an oil would sit where your poison sits)
             elseif known and known.kind == "food" and buffs["well fed"] then
                 -- you have eaten: whichever meal it was is in your numbers, and no other food can be added
                 result.looked, result.fed = result.looked + 1, true
@@ -732,6 +831,48 @@ function Consumes.Pick(context)
             state = with(state, pick.parsed)
         end
     end
+    -- a poison for each weapon: every pairing is tried, the one that adds most stays
+    local hands = {}
+    if #poisons > 0 and type(state.main) == "table" then
+        hands[#hands + 1] = "main"
+        if type(state.off) == "table" then
+            hands[#hands + 1] = "off"
+        end
+    end
+    if #hands > 0 then
+        local now = ns.Model.Measure(context.roleKey, state, context.abilities, context.survival)
+        local function gainOf(after)
+            return now.measure > 0 and (after.measure / now.measure - 1) * now.total or 0
+        end
+        local best
+        for main = 0, #poisons do
+            for off = 0, (#hands > 1 and #poisons or 0) do
+                if main + off > 0 then
+                    local with = Consumes.WithPoisons(state, poisons[main], poisons[off])
+                    local gain = gainOf(ns.Model.Measure(context.roleKey, with, context.abilities, context.survival))
+                    if gain > 0 and (not best or gain > best.gain) then
+                        best = { gain = gain, main = poisons[main], off = poisons[off], state = with }
+                    end
+                end
+            end
+        end
+        if best then
+            local alone = best.main and best.off
+                and gainOf(ns.Model.Measure(context.roleKey, Consumes.WithPoisons(state, best.main, nil), context.abilities, context.survival))
+                or best.gain
+            for _, hand in ipairs(hands) do
+                local poison = best[hand]
+                if poison then
+                    result.picks[#result.picks + 1] = {
+                        id = poison.id, entry = { id = poison.id }, parsed = poison.known, name = poison.known.name, icon = poison.known.icon,
+                        kind = "poison", hand = hand, gain = (hand == "main") and alone or (best.main and best.gain - alone or best.gain),
+                        have = have[poison.id], source = Consumes.POISON_SOURCE,
+                    }
+                end
+            end
+            state = best.state
+        end
+    end
     -- the healing potion for your level: to carry - last in the strip, and nothing in the number
     local entry, heal = Consumes.HealingPotion(context)
     if entry then
@@ -745,6 +886,85 @@ function Consumes.Pick(context)
     result.measureGain = all.measure / base.measure - 1
     result.ehp = all.ehp
     return result
+end
+
+------------------------------------------------------------------------
+-- WHAT TO CARRY AGAINST A PLAYER (the user, 2026-12-29: "are there other break-out abilities being missed in
+-- pvp gear and consumes"; his pick: "A 'carry' group in the supplies row"). What breaks you out of a stun, a
+-- root or a debuff, gets you away, or is thrown - nothing the number can count, so none of it is a pick of
+-- the row above: a list of its own, kept by hand (the ids are Wowhead's Forever list's; where an item has
+-- an old id and a new one, the one you carry, else the first the game knows).
+--   owned = true: listed only when you carry it (a warlock's stone, an engineer's charge, a bandage)
+-- Consumes.Carry(level) -> { { id, name, icon, have, bank, minLevel }, ... }: yours first, then what the
+-- game has that your level can use. What an item DOES is its own tooltip's to say.
+------------------------------------------------------------------------
+Consumes.CARRY = {
+    { name = "Free Action Potion", ids = { 5634, 287976 } },
+    { name = "Living Action Potion", ids = { 20008 } },
+    { name = "Restorative Potion", ids = { 9030 } },
+    { name = "Limited Invulnerability Potion", ids = { 3387 } },
+    { name = "Swiftness Potion", ids = { 2459, 287975 } },
+    { name = "Purification Potion", ids = { 13462, 223912 } },
+    { name = "Healthstone", owned = true, ids = { 9421, 19012, 19013, 5510, 19010, 19011, 5509, 19008, 19009, 5511, 19006, 19007, 5512, 19004, 19005 } },
+    { name = "Goblin Sapper Charge", owned = true, ids = { 10646 } },
+    { name = "Grenade", owned = true, ids = { 260816, 15993, 260803, 4390 } },
+    { name = "Bandage", owned = true, ids = { 14530, 14529, 8545, 8544, 6451, 6450, 3531, 3530, 2581, 1251 } },
+}
+Consumes.CARRY_MOST = 10
+
+function Consumes.Carry(level)
+    local mine, others = {}, {}
+    if type(C_Item) ~= "table" then
+        return mine
+    end
+    level = type(level) == "number" and level or 60
+    local function told(id, fallback)
+        local instant = ns.Readable(C_Item.GetItemInfoInstant, id)
+        if not instant or instant[1] == nil then
+            return nil -- the game has no such item
+        end
+        local info = ns.Readable(C_Item.GetItemInfo, id) -- (asking is what makes the game fetch it)
+        local name = info and ns.ReadableString(info[1]) or nil
+        local need = info and not ns.IsSecret(info[5]) and type(info[5]) == "number" and info[5] or 0
+        local icon = not ns.IsSecret(instant[5]) and instant[5] or nil
+        return { id = id, name = name or fallback, icon = icon, minLevel = need, have = 0, bank = 0 }
+    end
+    for _, entry in ipairs(Consumes.CARRY) do
+        local row
+        for _, id in ipairs(entry.ids) do -- one you carry: in the bags before the bank
+            local bags, bank = ns.Pool.Count(id)
+            if bags > 0 or (bank > 0 and not row) then
+                local found = told(id, entry.name)
+                if found and (bags > 0 or not row) then
+                    found.have, found.bank = bags, bank
+                    row = found
+                    if bags > 0 then
+                        break
+                    end
+                end
+            end
+        end
+        if row then
+            mine[#mine + 1] = row
+        elseif not entry.owned then
+            for _, id in ipairs(entry.ids) do
+                local found = told(id, entry.name)
+                if found then
+                    if found.minLevel <= level then
+                        others[#others + 1] = found
+                    end
+                    break
+                end
+            end
+        end
+    end
+    for _, row in ipairs(others) do
+        mine[#mine + 1] = row
+    end
+    for index = #mine, Consumes.CARRY_MOST + 1, -1 do
+        mine[index] = nil
+    end
+    return mine
 end
 
 -- for '/ll diag'

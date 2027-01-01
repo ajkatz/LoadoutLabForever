@@ -196,7 +196,12 @@ for school, field in pairs(SCHOOL_FIELD) do
 end
 local ENCHANT_PERCENT = {
     ["hit"] = { "physHit" }, ["chance to hit"] = { "physHit" }, ["spell hit"] = { "spellHit" },
-    ["critical strike"] = { "physCrit" }, ["critical strike chance"] = { "physCrit" }, ["crit"] = { "physCrit" },
+    -- A plain critical strike is a crit of spells too. (The user, 2026-12-30: "it seems to be undervaluing the
+    -- crit?" - his shield's "+1% Critical Strike Chance" was worth 0 to a healer. The game's own stat table gives
+    -- a piece's "critical strike by 1%" as ONE rating for melee, ranged and spells. NOT SEEN on a character
+    -- sheet. A plain hit stays the weapon's kind: nothing seen says otherwise.)
+    ["critical strike"] = { "physCrit", "spellCrit" }, ["critical strike chance"] = { "physCrit", "spellCrit" },
+    ["crit"] = { "physCrit", "spellCrit" },
     ["spell critical strike"] = { "spellCrit" }, ["spell crit"] = { "spellCrit" }, ["dodge"] = { "dodge" },
     ["haste"] = { "physHaste", "spellHaste" }, ["spell haste"] = { "spellHaste" },
     ["attack speed"] = { "physHaste" }, ["casting speed"] = { "spellHaste" },
@@ -519,6 +524,11 @@ end
 -- `guessed`. What a bonus gives is read like a green line of a piece; words that are not read are kept
 -- as words alone.
 ------------------------------------------------------------------------
+-- how often a set's "chance on melee attack to restore N energy" goes off, a minute: WoWSims Forever counted it
+-- in Forever's logs (github.com/wowsims/forever, docs/evidence EV-0144) - the rogue's dungeon sets at 0.8,
+-- the druid's (on the form's paw) at 1
+Items.ENERGY_PROCS = 0.8
+Items.ENERGY_PROCS_OF = { DRUID = 1 }
 local sessionNeeds = {}
 local function needsOf(name)
     local db = ns.db
@@ -551,6 +561,65 @@ local function readBonus(text)
     local adds, unread = Items.ReadAdds((string.gsub(text, "%.%s*$", "")))
     if adds and not (unread and #unread > 0) then
         return adds
+    end
+    -- "Chance on melee attack to restore 35 energy." (the dungeon sets' - the user, 2026-12-29: "seems to be
+    -- disregarding the tier 0.5 set bonus which gives energy"): energy coming in, so much a second. The words
+    -- say no rate: Items.ENERGY_PROCS a minute (an estimate). A line with a chance of its own on something
+    -- else (a finisher, a crit) is another thing, and stays unread.
+    local energy = string.find(lower, "chance on melee", 1, true) and not string.find(lower, "%%") and string.match(lower, "restores? (%d+) energy") or nil
+    if energy then
+        local rate = Items.ENERGY_PROCS_OF[ns.class or ""] or Items.ENERGY_PROCS
+        return { flat = { energy = tonumber(energy) * rate / 60 }, rating = {}, percent = {}, estimate = true }
+    end
+    return nil
+end
+
+------------------------------------------------------------------------
+-- WHAT YOU PRESS AGAINST A PLAYER (the user, 2026-12-29: "pvp doesn't seem to prefer to have a pvp trinket
+-- equippeed to break out of stun and such, are there other break-out abilities being missed in pvp gear and
+-- consumes"). A "Use:" line whose effect is no number - it breaks you out of a stun, a fear, a root, makes
+-- you run, stuns the other one, sends a spell back - is read as WHAT IT DOES, by its words:
+--   { kind, words, text }     kind: "breakout" | "immune" | "root" | "speed" | "control" | "reflect" |
+--                                   "absorb" | "cleanse"; words: "breaks control (5 min)"
+-- Nil for any other line (a stat for a while, a summons, a way home). The number counts none of them: a
+-- break-out trinket is HELD against a player (Loadout), the others are named "PvP utility" and left to you.
+-- The first rule that fits is the one: what frees you before what it also does.
+------------------------------------------------------------------------
+local UTILITY = {
+    { "breakout", "breaks control", { "loss of control", "charm, fear", "fear, polymorph", "fear and polymorph", "fear, stun" } },
+    { "immune", "immunity", { "immune to stun", "immune to physical", "immune to all", "makes you immune to fear", "immune to magic" } },
+    { "root", "breaks a root", { "root", "movement impairing", "immobiliz", "snare" } },
+    { "speed", "run speed", { "run speed", "running speed", "movement speed" } },
+    { "control", "stuns an enemy", { "stuns target", "stuns the target", "stuns all", "stunning" } },
+    { "control", "controls an enemy", { "control their mind", "controls the mind", "captures the target", "puts the target to sleep", "polymorphs", "disarm", "silences" } },
+    { "reflect", "reflects spells", { "reflects" } },
+    { "absorb", "absorbs damage", { "absorbs", "protects you from the next" } },
+    { "cleanse", "removes a bleed", { "bleed effect" } },
+    { "cleanse", "removes a poison", { "poison effect", "cures poison", "removes 1 poison" } },
+    { "cleanse", "removes a curse", { "curse effect", "removes 1 curse" } },
+}
+function Items.Utility(line)
+    if type(line) ~= "string" then
+        return nil
+    end
+    local lower = string.lower(line)
+    if string.sub(lower, 1, 4) ~= "use:" then
+        return nil -- only what you press
+    end
+    for _, rule in ipairs(UTILITY) do
+        for _, words in ipairs(rule[3]) do
+            if string.find(lower, words, 1, true) then
+                -- "(5 Min Cooldown)", "(5 |4Min:Min; Cooldown)", "(30 Sec Cooldown)", "(1 Hour Cooldown)"
+                local count, unit = string.match(lower, "%((%d+)%s*([^%)]-)%s*cooldown%)")
+                local every = ""
+                if count then
+                    unit = (string.find(unit, "min", 1, true) and "min") or (string.find(unit, "sec", 1, true) and "sec")
+                        or ((string.find(unit, "hour", 1, true) or string.find(unit, "hr", 1, true)) and "hr") or nil
+                    every = unit and (" (" .. count .. " " .. unit .. ")") or ""
+                end
+                return { kind = rule[1], words = rule[2] .. every, text = line }
+            end
+        end
     end
     return nil
 end
@@ -662,6 +731,12 @@ function Items.ReadLines(lines)
                     found.uncounted[#found.uncounted + 1] = left
                 end
             elseif string.sub(lower, 1, 4) == "use:" or string.sub(lower, 1, 14) == "chance on hit:" then
+                -- what you press that the number cannot count, yet matters against a player (Items.Utility)
+                local utility = Items.Utility(left)
+                if utility then
+                    found.utility = found.utility or {}
+                    found.utility[#found.utility + 1] = utility
+                end
                 if namesPlace(lower) then
                     found.boosts[#found.boosts + 1] = { unread = true, text = left }
                 elseif #found.uncounted < 3 then
@@ -711,7 +786,7 @@ function Items.Build(info, raw, lines)
         speed = said.speed, unusable = said.unusable, red = said.red, unique = said.unique,
         family = said.family, familyMost = said.familyMost, uniqueText = said.uniqueText,
         spellMods = said.spells,
-        boosts = said.boosts, uncounted = said.uncounted, versus = said.versus, set = said.set,
+        boosts = said.boosts, uncounted = said.uncounted, utility = said.utility, versus = said.versus, set = said.set,
         ranged = RANGED_LOCS[info.equipLoc or ""] == true,
         noStats = type(raw) ~= "table" or nil,
     }

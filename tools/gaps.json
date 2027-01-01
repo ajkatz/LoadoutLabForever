@@ -11,7 +11,7 @@
    "name": "Forever's public logs (forever.warcraftlogs.com)",
    "what": "Real kills: the 100 best of every raid boss by spec, and ten of them a boss read spell by spell",
    "compared": "Best / 10th / 100th kill on the target's row in game; casts a minute and share of the damage per spell in `/ll model` and in the measured rows below",
-   "checked": "2026-12-27 (20 damage specs, about 1,190 kills)"
+   "checked": "2026-12-27 (20 damage specs, about 1,190 kills); weekly since 2026-12-30 (healers and tanks added, week set against week, a blind-spot list)"
   },
   {
    "name": "WoWSims Forever (github.com/wowsims/forever)",
@@ -28,9 +28,9 @@
  ],
  "all": [
   {
-   "gap": "One enemy only: nothing lands on a second enemy (Cleave, Whirlwind, Hellfire, Hurricane, Arcane Explosion, Volley, Multi-Shot's other targets, Chain Lightning's jumps)",
-   "evidence": "Hellfire 9-16% of a warlock's logged damage; Hurricane 17% (Balance); Arcane Explosion 18% (Arcane); Cleave 5% (Fury)",
-   "size": "5-18% on fights with adds",
+   "gap": "More than one enemy in reach: what is cast on each enemy in turn (a damage over time on every one), Sweeping Strikes, Blade Flurry, and swapping to a second enemy are not counted",
+   "evidence": "Measured per boss, week of 2026-12-30 (the share of a spec's logged damage that lands on other enemies than the one most hit): Bandalar, Summit Guardian 12-46% (19 specs), Umbrinoth 14-43% (17 specs), Nythus the Dreambound 10-22% (7 specs), The Wild King 13-25% (4 specs); under a tenth on every other boss. Built 2026-12-31 ('Enemies in reach', `/ll enemies`): a spell or strike whose own words reach several (Chain Lightning, Cleave, Whirlwind, Multi-Shot, a fire totem, Arcane Explosion, Hellfire, Hurricane, Volley) counts on each enemy in reach, and the logs' count is the one in use on those four bosses. What is left is this row. The wordings read are Classic's: a Forever spell worded otherwise counts on one enemy",
+   "size": "unknown: the part of that 10-46% that is not a spell landing on several at once",
    "status": "open"
   },
   {
@@ -84,6 +84,56 @@
    "evidence": "Every one the kit blocks below list is in the addon's lists (checked by tools/gen_gaps.py at each build)",
    "status": "built",
    "since": "2026-12-27 (Juju Power / Might, Dark and Demonic Runes added that day)"
+  },
+  {
+   "gap": "Against a player: what breaks control, breaks a root, makes you run or stuns (a trinket's or a belt's Use effect, Free Action and the like) is not in the number",
+   "evidence": "A set chosen by the number alone took the PvP trinket off (field report 2026-12-29)",
+   "status": "wont",
+   "since": "2026-12-29 (by rule, not by number: a trinket slot is held for a break-out trinket, such pieces are named 'PvP utility' and can be pinned, the potions are a 'Carry (PvP)' bar)"
+  },
+  {
+   "gap": "A built character ('/ll as <class> <level>', '/ll as target') has no talents: none of a spec's talent abilities (Hemorrhage, Death Mark, Mortal Strike, Stormstrike...) and none of its passive talents are in its number. Its number ranks gear for the class; it is far below a real character's, and what scales with the rest (attack power, crit) is worth too little next to a flat effect (Fiery Weapon ranked first for a built rogue's off hand)",
+   "evidence": "Field report 2026-12-29: a built level 60 Subtlety rogue in best-in-slot gear at 203 DPS, where the logs' 100th best Subtlety kill of a Barrow Deeps boss is 800 to 1,500; talent abilities are 42% of the logged Subtlety damage",
+   "size": "more than half of the number",
+   "status": "open"
+  },
+  {
+   "gap": "A tank's damage heavy set is chosen by damage, not threat: the threat a Sunder Armor, a Revenge, a Shield Slam or a stance adds beyond its damage is not counted",
+   "evidence": "His pick 2026-12-29 ('Most damage above a health floor'); the model has no threat",
+   "status": "open"
+  },
+  {
+   "gap": "A raid's marks on the boss that raise one school's damage: Shadow Weaving, Shadow Vulnerability (Improved Shadow Bolt), Fire Vulnerability (Improved Scorch)",
+   "evidence": "On the boss in 67%, 69% and 28% of the top kills of all twenty damage specs (up 99%, 13% and 96% of the fight). Natural-buff ticks since 2026-12-30, at the logs' uptime; Classic's amounts until the game's own words are read",
+   "size": "up to 15% of a shadow or fire caster's raid number",
+   "status": "built"
+  },
+  {
+   "gap": "Marks on the boss that add so much to every hit, or a crit chance: Gift of Arthas, Hemorrhage, Judgement of the Crusader, Winter's Chill",
+   "evidence": "Gift of Arthas on the boss in 85% of the top kills, Hemorrhage in 78%; the model has no slot for 'so much more a hit'",
+   "size": "under 1% for a slow weapon, more for many small hits",
+   "status": "open"
+  },
+  {
+   "gap": "Blackhand's Breadth and Judgement of Fury on the boss",
+   "evidence": "In 98% and 64% of the top kills (up 27% and 18% of the fight); nothing we have read says what they do. The addon now asks the game (the saved report's `learn`)",
+   "status": "unchecked"
+  },
+  {
+   "gap": "Healing specs were never set against the logs",
+   "evidence": "Read in full 2026-12-30 (60 top kills a spec). What the healing is made of: restoration shaman Chain Heal 68%, Healing Wave 15%, Riptide 13%; Discipline Power Word: Shield 55%, Penance 16%, Prayer of Healing 10%; Holy priest Renew 35%, Prayer of Mending 30%, Power Word: Shield 13%; restoration druid Regrowth 37%, Rejuvenation 30%, Wild Growth 17%, Bloom 10%; Holy paladin Holy Light 36%, Light's Vigil 24%, Flash of Light 24%, Holy Shock 15%. Our healing number is what one healer can do on one target flat out; a logged number is what the raid needed. The two were never compared",
+   "status": "unchecked"
+  },
+  {
+   "gap": "A heal that lands on more than one player (Chain Heal, Prayer of Healing, Wild Growth)",
+   "evidence": "Chain Heal is 68% of a restoration shaman's logged healing, Prayer of Healing 10% of a priest's, Wild Growth 17% of a druid's. Raid healing (a healer's tab: One target / Raid, with 2 to 5 players hurt at once) counts such a heal once for each hurt player its own words reach. Read by Classic's wordings; unseen in game. Not counted: a healing totem, who stands in reach of whom",
+   "status": "built",
+   "since": "2026-12-30"
+  },
+  {
+   "gap": "Talent moves weigh only the talents whose words the model reads",
+   "evidence": "A stat, health or mana by a per cent, a chance to hit or crit, regen while casting and the procs it knows are weighed. What a talent does inside a spell's own numbers (its damage, cast, cooldown or cost) is in the spellbook with your real talents and cannot be taken out or put in: such a talent is never moved and is named 'not weighed'. A talent with two effects is weighed by the part that is read",
+   "status": "open"
   }
  ],
  "specs": {
@@ -98,6 +148,11 @@
     "gap": "Whether Starfire / Wrath / Moonfire / Insect Swarm come out at the logs' pace",
     "evidence": "No saved report of a Balance druid yet",
     "status": "unchecked"
+   },
+   {
+    "gap": "Nature's Grace (a shorter cast after a spell crit)",
+    "evidence": "On every top kill, up 34% of the fight; not counted",
+    "status": "open"
    }
   ],
   "DRUID/Feral": [
@@ -111,6 +166,12 @@
     "evidence": "Shred 15.6 / Rake 6.1 / Rip 3.9 / Ferocious Bite 1.9 a minute",
     "status": "built",
     "since": "2026-12-27"
+   },
+   {
+    "gap": "A dungeon set's 'chance on melee attack to restore energy'",
+    "evidence": "WoWSims Forever EV-0144: 0.8 a minute for the rogue's sets, 1 for the druid's, counted in logs",
+    "status": "built",
+    "since": "2026-12-29"
    }
   ],
   "HUNTER/BeastMastery": [
@@ -125,6 +186,11 @@
     "evidence": "Pet 23% of the logged damage",
     "status": "built",
     "since": "2026-12-23"
+   },
+   {
+    "gap": "Quick Shots (Improved Aspect of the Hawk's ranged haste)",
+    "evidence": "On every top kill, up 46% of the fight; not counted",
+    "status": "open"
    }
   ],
   "HUNTER/Marksmanship": [
@@ -132,6 +198,11 @@
     "gap": "Sniper Shot, and Volley on several enemies",
     "evidence": "6.9% and 6.5% of the logged damage",
     "status": "unchecked"
+   },
+   {
+    "gap": "Quick Shots (Improved Aspect of the Hawk's ranged haste)",
+    "evidence": "On every top kill, up 46% of the fight; not counted",
+    "status": "open"
    }
   ],
   "HUNTER/Survival": [
@@ -172,6 +243,11 @@
     "evidence": "6.8%, 4% and 3%",
     "size": "14%",
     "status": "open"
+   },
+   {
+    "gap": "Ignite, Combustion",
+    "evidence": "Ignite is a row of its own in the logs (3% of an Arcane mage's damage, inside Pyroblast and Fireball for Fire); Combustion on 98% of the top Fire kills, up 6% of the fight. Neither is counted",
+    "status": "open"
    }
   ],
   "MAGE/Frost": [
@@ -203,10 +279,11 @@
   ],
   "ROGUE/Assassination": [
    {
-    "gap": "Poisons",
+    "gap": "Poisons (Instant and Deadly, one a weapon; unseen against a log - Wound Poison and what a talent adds to a poison are not counted)",
     "evidence": "Deadly Poison 8.8% and Instant Poison 7.7% of the logged damage",
     "size": "16%",
-    "status": "open"
+    "status": "built",
+    "since": "2026-12-29"
    },
    {
     "gap": "Vanish to open from stealth again",
@@ -218,20 +295,33 @@
     "evidence": "Mutilate 14.3 / Eviscerate 9.9 a minute; Garrote opens",
     "status": "built",
     "since": "2026-12-27"
+   },
+   {
+    "gap": "A dungeon set's 'chance on melee attack to restore energy'",
+    "evidence": "WoWSims Forever EV-0144: 0.8 a minute for the rogue's sets, 1 for the druid's, counted in logs",
+    "status": "built",
+    "since": "2026-12-29"
    }
   ],
   "ROGUE/Combat": [
    {
-    "gap": "Poisons",
+    "gap": "Poisons (Instant and Deadly, one a weapon; unseen against a log - Wound Poison and what a talent adds to a poison are not counted)",
     "evidence": "Deadly Poison 8.4% and Instant Poison 5.4% of the logged damage",
     "size": "14%",
-    "status": "open"
+    "status": "built",
+    "since": "2026-12-29"
    },
    {
     "gap": "Combo points and finishers",
     "evidence": "Sinister Strike 20 / Eviscerate 3.6 a minute",
     "status": "built",
     "since": "2026-12-27"
+   },
+   {
+    "gap": "A dungeon set's 'chance on melee attack to restore energy'",
+    "evidence": "WoWSims Forever EV-0144: 0.8 a minute for the rogue's sets, 1 for the druid's, counted in logs",
+    "status": "built",
+    "since": "2026-12-29"
    }
   ],
   "ROGUE/Subtlety": [
@@ -242,16 +332,23 @@
     "status": "unchecked"
    },
    {
-    "gap": "Poisons",
+    "gap": "Poisons (Instant and Deadly, one a weapon; unseen against a log - Wound Poison and what a talent adds to a poison are not counted)",
     "evidence": "Deadly Poison 5.2% of the logged damage",
     "size": "5%",
-    "status": "open"
+    "status": "built",
+    "since": "2026-12-29"
    },
    {
     "gap": "Openers from stealth, Premeditation, bleeds",
     "evidence": "Garrote 8.8%, Rupture 9.8%",
     "status": "built",
     "since": "2026-12-27"
+   },
+   {
+    "gap": "A dungeon set's 'chance on melee attack to restore energy'",
+    "evidence": "WoWSims Forever EV-0144: 0.8 a minute for the rogue's sets, 1 for the druid's, counted in logs",
+    "status": "built",
+    "since": "2026-12-29"
    }
   ],
   "SHAMAN/Elemental": [
@@ -290,6 +387,12 @@
     "evidence": "9%, 12.1% and 6.2% of the logged damage",
     "status": "built",
     "since": "2026-12-26"
+   },
+   {
+    "gap": "Elemental Devastation (melee crit after a spell crit)",
+    "evidence": "Its buff is on every top kill, up 44% of the fight. Read from the talent's words and counted for the share of the fight it is up (Classic's wording; unseen in game)",
+    "status": "built",
+    "since": "2026-12-30"
    }
   ],
   "WARLOCK/Affliction": [
@@ -309,6 +412,11 @@
     "evidence": "WoWSims Forever, sim/warlock/warlock.go",
     "status": "built",
     "since": "2026-12-27"
+   },
+   {
+    "gap": "Shadow Trance (Nightfall's instant Shadow Bolt) and the Infernal",
+    "evidence": "Shadow Trance on 98% of the top kills, up 11% of the fight; the Infernal 6% of the logged damage (3% for Destruction). Neither is counted",
+    "status": "open"
    }
   ],
   "WARLOCK/Demonology": [

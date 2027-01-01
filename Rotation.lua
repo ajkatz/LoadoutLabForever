@@ -336,6 +336,11 @@ function Rotation.IsShown()
     return panel ~= nil and panel:IsShown() and true or false
 end
 
+-- the panel itself, once built (a raid's boss tabs hang off its far edge while it is open: Window.PlaceBosses)
+function Rotation.Panel()
+    return panel
+end
+
 function Rotation.Open()
     local main = _G.LoadoutLabForeverWindow
     if not main then
@@ -348,11 +353,13 @@ function Rotation.Open()
     offset = 0
     panel:Show()
     Rotation.Draw()
+    ns.Window.PlaceBosses() -- (a raid's boss tabs hang on this side: they move out to this panel's edge)
 end
 
 function Rotation.Close()
     if panel then
         panel:Hide()
+        ns.Window.PlaceBosses()
     end
 end
 

@@ -1,5 +1,78 @@
 # Changelog
 
+## 0.2.1
+
+- **Opening waits for you.** Where something changed since the set was last worked out (gear, your numbers, a buff, five minutes gone by), opening the window used to start the whole sum again for whatever target it had last. Now it opens on what it last showed and works nothing out: a gold tag off the window's top edge says "As it was at 14:02 - click to work it out again". Click it for the same set again, or pick a target, a tab or an option and only that is worked out. News and a fight start nothing while it waits.
+- **A choice shows at once.** Pick another target, tab or option and the row names it, and its chip is there (or gone), before the sum is made; the number says "working..." instead of the old choice's number.
+- **The spellbook is kept between sums.** One spell that never tells its description kept the list of spells from being kept at all: every sum read the whole spellbook again, once or twice (941 times in one session, about 40 ms each - two fifths of all the work, and the longest freezes). It is read again a few times, then the list stands.
+- **Enemies in reach.** The number was always against one enemy; the logs show four raid bosses where 10 to 46% of the damage lands on others. `+` > Enemies in reach (or `/ll enemies <1-4 | logs>`) sets how many are in reach: a spell or strike whose words reach several - Chain Lightning, Cleave, Whirlwind, Multi-Shot, a fire totem - counts on each, as its words say, and what hits everything around (Arcane Explosion, Hellfire, Blizzard) is cast then. Left on "as the logs show" it is one enemy, except on a boss whose top logged kills have more; a chip says the count once it is not one. A spell whose words count its targets ("up to 4 enemies") is now cast on one enemy too - it was left out as "hits everything around".
+- **The logs, a week on.** The best logged kills on the target's row are this week's (read 2026-12-31). Where a boss is not one enemy the row's tooltip and `/ll model` now say so: "In the kills read of it 35% of the damage landed on other enemies than the one most hit; your number is against one enemy." (Bandalar, Umbrinoth, Nythus, The Wild King: 10 to 46% by spec.)
+- **Smoother.** A redraw no longer makes every drop-down's whole list (the target's row with every boss of every dungeon, the pins, the buffs): the game makes a menu when it opens, and making them all on each redraw held the game for 65 to 155 ms in one piece. One refresh - the set's sum, the other tabs' sums, the redraw - now asks the game for your character sheet, your bags, the buffs on you and what you carry once, not once for each of them. A floor's price (hit at least, a resistance) is found in nine searches of the set instead of fourteen. The saved report times each part of a redraw.
+- **A raid's swaps, shown.** With a whole raid or dungeon as the target, a tab for each boss hangs off the window's left edge, one under another, `All` on top - every tab one width, with no box: each fades out away from the window, the list fades in as it appears, and a tab that is not the picked one steps back until the mouse is over it; beside a boss's tab are the pictures of the pieces to swap in for it. Click a boss: its swaps are lit on their slots, the rest steps back, the target's row shows THAT boss's number (the whole raid's after it, small), and a line under the tabs names the swaps and what its fight asks. The **Equip** button then reads **Swap in** and puts that boss's set on; with `All` it puts the one set back. The pieces to carry for swaps are a strip of pictures under the window (one in your bank is faded and says so). `/ll boss <name>` and `/ll boss all` do the same from chat.
+- **Every boss has its own place.** The game's tables give a raid one place (Hyjal Summit: Forest and Mountainous), but its wings differ. When a boss fight begins, the biomes AKForeverBiomes shows where you stand are kept for that boss, and from then on its set and swaps count a bonus of a place only if the fight is there. Until a boss is learned - or where that is wrong - a drop-down under its tab sets its place: what was learned, the raid's, any biome, none. Not yet seen in the game.
+- **A pin for a place.** A piece with a bonus of a place (15 mana per 5 sec in a forest, say) can be pinned "only where its place bonus counts": there it is in the set whatever it adds, anywhere else the slot is free, and in a whole raid it is a swap for the bosses that stand in such a place. Under `+` > Always wear (pins), with Shift-right-click on a row of a slot's list, or `/ll pin place trinket 2 <a part of its name>`.
+- **Far less work at a time, and less of it.** The set is worked out in much smaller pieces (a piece used to hold the game for 30 ms and more; it takes 4 ms of a frame now, another role's number 2 ms), the game repeating "the spellbook changed" with nothing changed no longer has anything read or worked out again, and after a sum the next one made for news alone (gear put on, the game telling of pieces) waits as long as that sum took - 1.5 to 8 seconds. A choice of yours never waits. The saved report names the longest pieces of work, so anything still too long can be found.
+- `/ll as target` keeps a record of its last five runs in the saved report (class, race, level, how many pieces were read, the role it opened on, what the game told of their talents) - never a name.
+- The saved report now carries the words of every rank of every talent of your class (bought or not), so talent moves can come to weigh the talents that change a spell's own numbers.
+- **Talent moves.** The Talents menu (under `+`, or the Talents chip) has a **Talent moves** line: the side panel lists the moves of ONE talent point that gain the most on the tab you are on - one point out of a talent, one into another, the tree's rules kept (five points a row, prerequisites) - and, with a point unspent, where it is worth most. A click tries a move as a what-if: the whole window is worked out with it, and nothing is ever spent or reset (`/ll talents mine` goes back). `/ll talents moves` says the same in chat. Only talents whose words the model reads are moved; the rest (what a talent does inside a spell's own damage, cast, cooldown or cost) are named as not weighed.
+- **Raid healing.** A healer's tab has two buttons, **One target** and **Raid**. With Raid on, a drop-down beside them sets how many players are hurt at once (2 to 5; 3 to begin with), and a heal that lands on several players - Chain Heal, Prayer of Healing, Wild Growth - counts once for each of them it reaches, as its own words say (Chain Heal on three: 100%, 50%, 25%). The set, the upgrades and the number follow. It starts on One target, as before. `/ll heal raid`, `/ll hurt 4`; `/ll model` says which heals reach them. A healing totem is not counted.
+- **Elemental Devastation is counted** (shaman): the melee crit a spell crit gives, for the share of the fight it is up - worked out from how often your spells are cast and crit. The public logs show it on every top enhancement kill, up 44% of the fight. `/ll model` names it; `/ll ability elemental devastation off` leaves it out.
+- **"Drops here" after a slot's enchants** showed the enchants' rows under "Working it out". It now leaves the enchants view, clears the old rows while it works, and is no longer begun again by every piece of news.
+- **Sources: a tick for each colour of gear.** Green, blue and purple, in the Sources menu and `/ll sources green off`. A colour unticked is left out of BiS and every list; what you own never is.
+- **A dungeon's or raid's own line in the target menu can be clicked**: it picks the place whole, the same as its "The whole dungeon" line.
+- **Raid debuffs on the boss that raise shadow or fire damage** are Natural-buff ticks now: Shadow Weaving, Improved Shadow Bolt, Improved Scorch. Each counts for the share of the fight the top logged kills show it up.
+- The saved report now carries the game's own description of spells the public logs show and nothing explains, so the next logs round can say what they are.
+- A "+1% Critical Strike" enchant now counts for spells and heals too, not only for melee and ranged. On a healer or caster tab it was worth 0.
+- **No more endless "Working it out".** Whatever changed used to throw the sum under way away and start it
+  again, so while the game kept telling of pieces and spells (a class whose gear it had never shown you:
+  `/ll as rogue 60`) nothing was ever shown. Now only a choice of yours starts the sum anew; news lets it
+  finish, shows it, and has it worked out once more. The veil is for a choice only: for news the set stays in
+  view with "working..." beside the name. `/ll diag` counts what started each sum.
+- **A built character's spell the game never tells** is asked for once and waited for five seconds, then the
+  list stands without it - it used to be read and asked for again at every sum.
+- **A tank's stats under the gear**: health, armor and the share it stops, dodge, parry, block, and how often a
+  crit or a crushing blow lands on you against the fight's enemy - each with its change from what you wear.
+- **A set bonus that restores energy counts** ("Chance on melee attack to restore 35 energy"): energy coming
+  in, at the 0.8 a minute WoWSims Forever counted in logs for the rogue dungeon sets (a druid's: 1). An estimate.
+- A class with no mana (energy, rage) no longer shows Mana and mp5 in its stats.
+- **A tank's set: Mitigation or Damage.** Two buttons on a tank's tab. Mitigation is the set as before: the
+  most effective health. Damage is the set that does the most damage while its effective health stays at
+  least 85% of the mitigation set's (`/ll tank floor <per cent>`, 50 to 100); the row says both: "412 DPS ·
+  21,300 effective health (87% of the mitigation set's 24,500)". Damage, not threat; your shield stays in
+  hand. `/ll tank damage | mitigation`.
+- **Poisons.** A rogue's supplies hold a poison for each weapon - Instant or Deadly, the highest rank your
+  level can use, whichever pairing adds most - counted as that weapon's chance on a hit (never a crit; a
+  stacking poison is worth its stacks while your hits keep it up, and is one poison on the enemy even on both
+  weapons). A poison sits where a sharpening stone would, so a rogue is no longer offered stones.
+- `/ll as check talents <class>` asks the game whether it tells another class's talents (for a built
+  character's talents, to come): it prints what it found; `/reload` saves it.
+- **With me / + Bank / BiS.** The Mine button is two: **+ Bank** (as before: your bank's pieces are in the
+  set) and **With me** - only what you wear and carry, all of which Equip can put on. With me, a slot whose
+  piece the bank beats says so in gold: "in the bank: Helm of the Deep (+6.1)". `/ll bank on | off`.
+- **Equip checks itself.** A moment after it puts your pieces on, it looks at each slot. A piece that is not
+  there is tried once more; if it still is not on, the chat says "Did not go on: Head" with what the game
+  said in red. The last five Equip runs are kept in the saved file, so a `/reload` no longer wipes them.
+- **Clearer while it works.** A tab or a view's button is lit the moment you click it, with "..." for its
+  number until its set is there. A sum that takes longer than a fifth of a second puts a veil over the gear
+  that says "Working it out" - for a raid with how far it is - and the number's place says "working...".
+- **Against a player a trinket slot is held for a trinket that breaks control** (the PvP trinket: "removes
+  all movement impairing effects and all effects which cause loss of control"). It adds no damage, healing
+  or health, so the number alone always swapped it out. Now the slot says "held for PvP: breaks control (5
+  min)" and the other slot takes the best of the rest. BiS holds one you could get. `/ll pvp trinket off`,
+  or the tick under "+" > "Always wear (pins)", lets it go.
+- **Pins: "always wear this".** Any slot can hold a piece of yours whatever it adds; the rest of the set is
+  built around it and the slot says "pinned". "+" > "Always wear (pins)" lists each slot's pieces of yours;
+  `/ll pin waist spider belt`, `/ll pin waist off`, `/ll pin off`; a right click on a row of a slot's list
+  pins that piece. Pins are kept per character and tab, and apart for players and for everything else.
+- **"PvP utility" labels.** Against a player, a piece whose press-to-use effect breaks a root, makes you run,
+  stuns, reflects a spell, absorbs damage or removes a bleed or poison says what it does - on its slot, in the
+  slot's list (where it is now listed even when it adds less than your pick) and in the pin menu. The number
+  counts none of it; such a piece is never picked on its own.
+- **A "Carry (PvP)" bar under the window, against a player:** Free Action, Living Action, Restorative, Limited
+  Invulnerability, Swiftness and Purification potions for your level - the ones you carry first, with their
+  count, the rest stepped back - and a healthstone, a sapper charge, a grenade or a bandage when you carry
+  one. Not in the number, not under the gold-an-hour cap.
+
 ## 0.2.0
 
 - **Spell damage, spell crit and spell hit under the gear on a melee tab** wherever a point of them moves

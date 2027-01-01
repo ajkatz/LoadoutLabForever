@@ -540,17 +540,32 @@ end
 
 local gathered -- { line, list, forgot }: the last gathering and what it was made of
 
+-- THE LINE IS READ ONCE A REFRESH. Reading it asks the game for every bag slot's link, and a refresh makes
+-- four sums and more (one a tab, one a kind of boss in a raid): each asked again, for the same answer (the
+-- user, 2026-12-31: "a deep pass on lag/choppiness"). The line read is handed out again to a caller
+-- that says the refresh under way has read it already (Pool.Gather's `kept`: Loadout's sums). Anybody else
+-- has the game asked.
+local lineKept
+
 -- the gathering is made anew the next time it is asked for (the tests, where the game answers differently)
 function Pool.Dirty()
-    gathered = nil
+    gathered, lineKept = nil, nil
 end
 local forgets = 0 -- how often what was read was thrown away (Pool.Forget): a gathering before it is no good
 
-function Pool.Gather()
+function Pool.Gather(kept)
     if ns.as then
         return gatherAll() -- (a built character: nothing of yours)
     end
-    local line = Pool.Line()
+    local line
+    if kept and lineKept then
+        line = lineKept
+        Pool.stats.linesKept = (Pool.stats.linesKept or 0) + 1
+    else
+        line = Pool.Line()
+        lineKept = line
+        Pool.stats.lines = (Pool.stats.lines or 0) + 1
+    end
     local list
     forgets = Pool.forgets or 0
     if gathered and gathered.line == line and gathered.forgot == forgets and not Pool.pending and not gathered.pending then

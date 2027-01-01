@@ -66,7 +66,9 @@ end
 
 -- The best logged kills of a boss by this spec: { best, tenth, fiftieth, hundredth (damage a second),
 -- seconds (the median kill's length), boss (its name), spec, read (the day the logs were read), luck (how
--- many spreads out the luckiest kill read of this spec was: below) } - nil
+-- many spreads out the luckiest kill read of this spec was: below), others (the per cent of the damage that
+-- landed on other enemies than the one most hit, in the kills read of it - nil under a tenth), enemies (how
+-- many enemies took a twentieth or more of it in those kills - nil for one) } - nil
 -- where the logs have no such boss for the spec. encounter: the fight's id (a target's "enc:<id>").
 function Logs.Parse(class, roleKey, encounter, specName)
     local spec = Logs.Spec(class, roleKey, specName)
@@ -76,6 +78,8 @@ function Logs.Parse(class, roleKey, encounter, specName)
     end
     local held = data()
     return { best = row[1], tenth = row[2], fiftieth = row[3], hundredth = row[4], seconds = row[5],
+        others = type(row[6]) == "number" and row[6] > 0 and row[6] or nil,
+        enemies = type(row[7]) == "number" and row[7] >= 2 and row[7] or nil,
         boss = type(held.bosses) == "table" and held.bosses[encounter] or nil, spec = spec.name, read = held.read, luck = spec.luck }
 end
 
@@ -139,15 +143,34 @@ end
 
 -- The best logged kills of the boss a view's set is against, by the spec its tab stands for: Logs.Parse's
 -- - nil unless the number is damage a second and the target a raid boss the logs hold for that spec.
-function Logs.Of(view)
+-- key: another target's than the one in use (a whole raid's picked boss: "enc:<id>")
+function Logs.Of(view, key)
     if type(view) ~= "table" or not view.ready or type(view.role) ~= "table" or view.role.unit ~= "DPS" or not ns.Loadout then
         return nil
     end
     local spec = specInUse()
-    for _, encounter in ipairs(encountersOf(ns.Loadout.TargetKey())) do
+    for _, encounter in ipairs(encountersOf(key or ns.Loadout.TargetKey())) do
         local parse = Logs.Parse(ns.class, view.roleKey, encounter, spec)
         if parse then
             return parse
+        end
+    end
+    return nil
+end
+
+-- How many enemies the top kills of a boss show in reach, for the spec a tab stands for: 2 to
+-- Logs.ENEMIES_MOST - nil for a boss that stands alone, a target that is no boss, a spec the logs do not
+-- hold. (Loadout.Enemies: the count in use until you pick your own.) key: the target's ("enc:<id>")
+Logs.ENEMIES_MOST = 4
+function Logs.Enemies(class, roleKey, key)
+    if not data() or type(key) ~= "string" or not string.find(key, "^enc:") then
+        return nil
+    end
+    local spec = specInUse()
+    for _, encounter in ipairs(encountersOf(key)) do
+        local parse = Logs.Parse(class, roleKey, encounter, spec)
+        if parse then
+            return parse.enemies and math.min(Logs.ENEMIES_MOST, math.floor(parse.enemies + 0.5)) or nil
         end
     end
     return nil
@@ -174,19 +197,28 @@ function Logs.RowWords(value, parse, luckiest)
 end
 Logs.DOT = DOT
 
--- What that is, for the row's tooltip and '/ll model'
-function Logs.Lines(parse)
+-- What that is, for the row's tooltip and '/ll model'. enemies: how many your number counts in reach
+function Logs.Lines(parse, enemies)
     if type(parse) ~= "table" then
         return {}
     end
     local seconds = type(parse.seconds) == "number" and parse.seconds or 0
-    return {
+    local lines = {
         "Best logged kill of " .. tostring(parse.boss or "this boss") .. " by " .. tostring(parse.spec) .. ": " .. number(parse.best)
             .. " DPS (10th best " .. number(parse.tenth) .. ", 50th " .. number(parse.fiftieth) .. ", 100th " .. number(parse.hundredth)
             .. "; the usual kill took " .. math.floor(seconds / 60) .. ":" .. string.format("%02d", seconds % 60) .. ").",
         "A logged kill is a raid's: every buff, consumables, the raid's debuffs on the boss, often more than one enemy in reach. "
             .. "Tick the buffs and debuffs you raid with to set your number against it. Public logs read " .. tostring(parse.read) .. ".",
     }
+    -- a fight with more than one enemy (the weekly round of 2026-12-31: up to 46% of a spec's logged damage on
+    -- Bandalar, 43% on Umbrinoth is on other enemies): said, because a set's number is against one
+    if type(parse.others) == "number" and parse.others > 0 then
+        table.insert(lines, 2, "In the kills read of it " .. number(parse.others)
+            .. "% of the damage landed on other enemies than the one most hit; your number "
+            .. (type(enemies) == "number" and enemies >= 2 and ("counts " .. enemies .. " enemies in reach.")
+                or "is against one enemy ('/ll enemies')."))
+    end
+    return lines
 end
 
 -- "Stormstrike 7.1, Fire Nova 6.8, ..." - what the top kills cast a minute (what is not cast is left out)
@@ -242,3 +274,40 @@ function Logs.Report(view)
     end
     return out
 end
+
+------------------------------------------------------------------------
+-- WHAT THE LOGS SHOW AND NOBODY EXPLAINS (the weekly logs round, 2026-12-30: "focus on blind spots").
+-- A buff, a debuff on the boss or a spell that is in the top kills and that nothing we have read says
+-- anything about is listed in Data/Logs.lua by its spell id (`learn`: id -> the name the logs give it).
+-- THE GAME KNOWS what each does: its own description is read here and goes into the saved report
+-- (`learn`), so the next round can say what the thing is. Read only - nothing is counted from it.
+--   { told, waiting, spells = { [id] = { name, text } } }      nil: no list, or a client without the call
+------------------------------------------------------------------------
+local askedFor = {}
+function Logs.Learn()
+    local held = type(ns.LogData) == "table" and ns.LogData.learn or nil
+    if type(held) ~= "table" or type(C_Spell) ~= "table" or type(C_Spell.GetSpellDescription) ~= "function" then
+        return nil
+    end
+    local out = { told = 0, waiting = 0, spells = {} }
+    for id, name in pairs(held) do
+        local text = ns.ReadableString(ns.First(C_Spell.GetSpellDescription, id))
+        if text and text ~= "" then
+            out.spells[id] = { name = name, text = text }
+            out.told = out.told + 1
+        else
+            out.spells[id] = { name = name }
+            out.waiting = out.waiting + 1
+            -- the client sends a spell's words when asked: once a session
+            if not askedFor[id] and type(C_Spell.RequestLoadSpellData) == "function" then
+                askedFor[id] = true
+                pcall(C_Spell.RequestLoadSpellData, id)
+            end
+        end
+    end
+    return out
+end
+-- asked early, so the words are there by the time a report is taken
+ns:On("PLAYER_ENTERING_WORLD", function()
+    Logs.Learn()
+end)

@@ -293,7 +293,9 @@ local SHARED = { target = true, targets = true, place = true, against = true, en
 local held -- your own: { class, cdb } while a built character is chosen
 local profiles = {} -- [class] = its settings, for the session
 
+local spellAsks -- (Built.Spells) { since, [spell id] = true }: what the game was asked to tell, and since when
 local function forget()
+    spellAsks = nil
     if ns.Spells then ns.Spells.Forget() end
     if ns.Pool then ns.Pool.Forget() end
     if ns.Upgrades then
@@ -467,6 +469,29 @@ Built.INSPECT_WAIT = 3 -- seconds the game has to answer
 Built.INSPECT_SETTLE = 0.5 -- seconds from its answer to the reading: the links fill in a moment after
 local asking -- { guid, done }: the inspect that is awaited
 
+-- WHAT THE GAME TELLS OF AN INSPECTED PLAYER'S TALENTS (the user, 2026-12-30: "when i ll 'as' someone like a
+-- target i expect it to have their gear and spec"). Forever's own inspect window has no talents page
+-- (Blizzard_InspectUI, Camelot: character, PvP, guild), so whether the client tells them at all is not
+-- known: this asks the three ways another client tells them and keeps only WHETHER each answered - for the
+-- record of the run (Built.KeepRun), never a name.
+local function inspectTalents()
+    local out = {}
+    local generate = type(C_Traits) == "table" and C_Traits.GenerateInspectImportString or nil
+    if type(generate) == "function" then
+        local told = ns.ReadableString(ns.First(generate, "target"))
+        out.import = told and #told or false -- (how long the build's string is; false: none told)
+    end
+    if type(_G.GetInspectSpecialization) == "function" then
+        out.spec = ns.Number(_G.GetInspectSpecialization, "target") or false
+    end
+    local id = type(Constants) == "table" and type(Constants.TraitConsts) == "table" and Constants.TraitConsts.INSPECT_TRAIT_CONFIG_ID or nil
+    if type(id) == "number" and type(C_Traits) == "table" and type(C_Traits.GetConfigInfo) == "function" then
+        local info = ns.First(C_Traits.GetConfigInfo, id)
+        out.config = type(info) == "table" and (type(info.treeIDs) == "table" and #info.treeIDs or 0) or false
+    end
+    return out
+end
+
 local function readGear(pending)
     local gear, count = {}, 0
     for _, slot in ipairs(ns.Pool.SLOTS) do
@@ -475,6 +500,7 @@ local function readGear(pending)
             gear[slot.id], count = link, count + 1
         end
     end
+    local talents = inspectTalents()
     -- (the game keeps an inspected player in mind until told otherwise: let go of it, unless its own
     -- inspect window is up)
     local shown = type(_G.InspectFrame) == "table" and type(_G.InspectFrame.IsShown) == "function" and ns.First(_G.InspectFrame.IsShown, _G.InspectFrame)
@@ -482,9 +508,36 @@ local function readGear(pending)
         pcall(_G.ClearInspectPlayer)
     end
     if count == 0 then
-        pending.done(nil, "the game told none of your target's pieces")
+        pending.done(nil, "the game told none of your target's pieces", talents)
     else
-        pending.done(gear)
+        pending.done(gear, nil, talents)
+    end
+end
+
+-- THE LAST RUNS OF '/ll as target', kept with the account (asRuns; the report's `asRuns`): what was asked for
+-- and what came of it - class, race, level, how many pieces were read, why none were, the role and the view
+-- it opened on, what the game told of their talents. Never a name, never a GUID.
+Built.RUNS_KEPT = 5
+function Built.KeepRun(who, gear, problem, talents)
+    if type(ns.db) ~= "table" or type(who) ~= "table" then
+        return
+    end
+    local runs = type(ns.db.asRuns) == "table" and ns.db.asRuns or {}
+    ns.db.asRuns = runs
+    local pieces = 0
+    for _ in pairs(type(gear) == "table" and gear or {}) do
+        pieces = pieces + 1
+    end
+    runs[#runs + 1] = {
+        at = type(date) == "function" and date("%Y-%m-%d %H:%M:%S") or nil,
+        class = who.class, race = who.race, level = who.level, guessed = who.guessed and true or nil,
+        pieces = pieces, problem = problem,
+        entered = ns.as ~= nil and ns.as.class == who.class, -- (false: the view stayed what it was)
+        role = ns.Loadout and ns.Loadout.RoleKey() or nil, mode = ns.Loadout and ns.Loadout.Mode() or nil,
+        talents = type(talents) == "table" and next(talents) ~= nil and talents or nil,
+    }
+    while #runs > Built.RUNS_KEPT do
+        table.remove(runs, 1)
     end
 end
 
@@ -654,6 +707,10 @@ end
 
 -- The spells it has: the highest rank of each the class has trained by its level, read by id as your own
 -- spellbook's are (Spells.ReadOne). `pending`: the game had no words yet for some - asked for, read again.
+-- A spell is asked for ONCE, and waited for Built.SPELL_WAIT seconds from the first reading: a spell the game
+-- never tells (one that is not in this game, one with no words) must not keep the list open for ever - it
+-- was read anew at every sum, and asked for anew each time (2026-12-29: "stuck in a 'workign it out' loop").
+Built.SPELL_WAIT = 5
 function Built.Spells()
     local as = Built.Active()
     local rows = as and Built.Ranks(as.class, as.level) or nil
@@ -661,6 +718,11 @@ function Built.Spells()
     if not rows or type(C_Spell) ~= "table" or type(C_Spell.GetSpellDescription) ~= "function" then
         return list, pending
     end
+    local now = ns.Number(_G.GetTime) or 0
+    if not spellAsks or now < spellAsks.since then
+        spellAsks = { since = now }
+    end
+    local waiting = now - spellAsks.since < Built.SPELL_WAIT
     for _, row in ipairs(rows) do
         local info = ns.First(C_Spell.GetSpellInfo, row.id)
         local named = ns.ReadableString(ns.First(C_Spell.GetSpellName, row.id)) or (type(info) == "table" and ns.ReadableString(info.name)) or nil
@@ -672,9 +734,13 @@ function Built.Spells()
                 spell.line, spell.rank, spell.level = row.tab, row.rank, row.level
                 list[#list + 1] = spell
             else
-                pending = true
-                if type(C_Spell.RequestLoadSpellData) == "function" then
-                    pcall(C_Spell.RequestLoadSpellData, row.id)
+                pending = waiting
+                Built.stats.untold = (Built.stats.untold or 0) + 1
+                if not spellAsks[row.id] then
+                    spellAsks[row.id] = true
+                    if type(C_Spell.RequestLoadSpellData) == "function" then
+                        pcall(C_Spell.RequestLoadSpellData, row.id)
+                    end
                 end
             end
         end
@@ -827,6 +893,119 @@ function Built.Probe(class, level, done)
     return record
 end
 
+------------------------------------------------------------------------
+-- WOULD THE GAME TELL ANOTHER CLASS'S TALENTS? ('/ll as check talents <class>') A built character has no
+-- talents, and its number is far below a real one's (the user, 2026-12-29: "theres no way a top geared sub
+-- rogue would be doing 206 dps"); his pick: "A standard build per spec". Step one, as for its spells: ask
+-- the game, keep what it said (cdb.builtTalents, in the report). The class's tree is read three ways, each
+-- kept apart:
+--   own     with YOUR talents' config
+--   view    with the game's view config as it stands
+--   opened  with a view loadout opened for that class at 60 - what the game does to show a talent link:
+--           nothing of yours is changed. Not in a fight.
+------------------------------------------------------------------------
+Built.TALENT_SAMPLES = 8 -- talents kept whole in the record, to look at
+local function told(value)
+    if ns.IsSecret(value) then
+        return nil
+    end
+    return value
+end
+
+function Built.TalentProbe(class)
+    if not Built.CLASS_IDS[class or ""] then
+        return nil, "no class"
+    end
+    if type(C_Traits) ~= "table" or type(C_ClassTalents) ~= "table" then
+        return nil, "the game has no talent API here"
+    end
+    local record = { class = class, own = ns.class, at = ns.Number(_G.time), version = ns.version, api = api(class), ways = {} }
+    local tree = record.api.tree
+    local nodes = tree and ns.First(C_Traits.GetTreeNodes, tree) or nil
+    if type(nodes) ~= "table" or ns.IsSecret(nodes) then
+        return nil, "the game named no talent tree for the class"
+    end
+    record.tree, record.count, record.groups = tree, #nodes, {}
+    local shown = ns.First(C_Traits.GetGroupDisplayInfoByTreeID, tree)
+    for _, group in ipairs(type(shown) == "table" and shown or {}) do
+        record.groups[#record.groups + 1] = type(group) == "table" and ns.ReadableString(group.name) or "?"
+    end
+    local function read(config, label)
+        local way = { config = config, nodes = 0, entries = 0, texts = 0, spells = 0, samples = {} }
+        for _, nodeID in ipairs(nodes) do
+            local node = ns.First(C_Traits.GetNodeInfo, config, nodeID)
+            local id = type(node) == "table" and told(node.ID) or nil
+            if type(id) == "number" and id ~= 0 then
+                way.nodes = way.nodes + 1
+                local entry = type(node.entryIDs) == "table" and told(node.entryIDs[1]) or nil
+                if entry then
+                    way.entries = way.entries + 1
+                    local text = ns.ReadableString(ns.First(C_Traits.GetTraitDescription, entry, 1))
+                    if text and text ~= "" then
+                        way.texts = way.texts + 1
+                    end
+                    local info = ns.First(C_Traits.GetEntryInfo, config, entry)
+                    local definition = type(info) == "table" and told(info.definitionID) or nil
+                    local said = definition and ns.First(C_Traits.GetDefinitionInfo, definition) or nil
+                    local spell = type(said) == "table" and told(said.spellID) or nil
+                    if spell then
+                        way.spells = way.spells + 1
+                    end
+                    if #way.samples < Built.TALENT_SAMPLES then
+                        way.samples[#way.samples + 1] = { node = nodeID, entry = entry, spell = spell, max = told(node.maxRanks),
+                            name = spell and type(C_Spell) == "table" and ns.ReadableString(ns.First(C_Spell.GetSpellName, spell)) or nil,
+                            text = text and string.sub(text, 1, 160) or nil }
+                    end
+                end
+            end
+        end
+        record.ways[label] = way
+    end
+    local own = told(ns.First(C_ClassTalents.GetActiveConfigID))
+    if own then
+        read(own, "own")
+    end
+    local view = record.api.viewConfig
+    if view then
+        read(view, "view")
+    end
+    if not view or not record.api.viewLoadout or not record.api.spec then
+        record.notOpened = "the game has no view loadout here"
+    elseif ns.inCombat or ns.First(_G.InCombatLockdown) == true then
+        record.notOpened = "in a fight"
+    else
+        record.opened = pcall(C_ClassTalents.InitializeViewLoadout, record.api.spec, 60) or nil
+        if record.opened then
+            read(view, "opened")
+        else
+            record.notOpened = "the game refused it"
+        end
+    end
+    local kept = Built.Own()
+    if type(kept) == "table" then
+        kept.builtTalents = record
+    end
+    return record
+end
+
+function Built.TalentLines(record)
+    local lines = { Built.CLASSES[record.class] .. " talents: a tree of " .. record.count .. " (" .. table.concat(record.groups, ", ") .. ")." }
+    local function say(label, words)
+        local way = record.ways[label]
+        if way then
+            lines[#lines + 1] = words .. ": " .. way.nodes .. " read, " .. way.texts .. " with words, " .. way.spells .. " with a spell."
+        end
+    end
+    say("own", "With your own talents' config")
+    say("view", "With the view as it stands")
+    say("opened", "With a view opened for the class")
+    if record.notOpened then
+        lines[#lines + 1] = "no view was opened: " .. record.notOpened .. "."
+    end
+    lines[#lines + 1] = "/reload saves what the game told, for the report."
+    return lines
+end
+
 local function names(list)
     local out = {}
     for index = 1, math.min(#list, Built.NAMES_MOST) do
@@ -916,12 +1095,14 @@ function Built.Command(rest)
         end
         -- what they wear is asked of the game first (the user, 2026-12-28: "Read their gear"); the view comes
         -- when it has answered - without their gear where it does not
-        local function enter(gear, problem)
+        local function enter(gear, problem, talents)
             local ok, refused = Built.Enter(who.class, who.race, who.level, gear)
             if not ok then
+                Built.KeepRun(who, gear, tostring(refused), talents)
                 ns:Print("'/ll as target': " .. tostring(refused) .. ".")
                 return
             end
+            Built.KeepRun(who, gear, problem, talents)
             if who.guessed then
                 ns:Print("(the game did not tell a race this class can be: taken as " .. tostring(ns.as.raceName) .. ")")
             end
@@ -932,6 +1113,23 @@ function Built.Command(rest)
         end
         if Built.Inspect(enter) then
             ns:Print("Reading what your target wears: a moment.")
+        end
+        return
+    end
+    local talentsOf = string.match(low, "^check%s+talents%s+(%a+)$")
+    if talentsOf then
+        local class = Built.Class(talentsOf)
+        if not class then
+            ns:Print("no class '" .. talentsOf .. "'.")
+            return
+        end
+        local record, why = Built.TalentProbe(class)
+        if not record then
+            ns:Print("'/ll as check talents': " .. tostring(why) .. ".")
+            return
+        end
+        for _, line in ipairs(Built.TalentLines(record)) do
+            ns:Print(line)
         end
         return
     end

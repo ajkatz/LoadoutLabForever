@@ -15,12 +15,29 @@
 --
 -- UNPROVEN on Forever until '/ll diag' says otherwise (equip.route, equip.results, blockedActions):
 -- that these calls are open to an addon on a click.
+--
+-- IT CHECKS ITSELF (the user, 2026-12-29: "it just failed to equip my gear" - and nothing was left to read
+-- it from). An empty cursor after a put is no proof the piece is on, so:
+--   * a moment later (Equip.CHECK_AFTER) every piece it tried is LOOKED AT on its slot: result.landed;
+--   * a piece that is not there, and still lies in its bag slot, is tried ONCE more (result.again), and
+--     looked at again; never in a fight, never a second time, never for an older run;
+--   * what the game said in red meanwhile (UI_ERROR_MESSAGE) is kept with the run: run.game;
+--   * the last runs (Equip.KEEP) are kept in the character's saved settings (equipRuns), so that a /reload
+--     does not wipe them - the report's `equipRuns`.
+-- WHY the game refused a piece that day is NOT known; this finds it out the next time.
 local _, ns = ...
 
 local Equip = {}
 ns.Equip = Equip
 Equip.stats = { runs = 0, moved = 0, skipped = 0 }
 Equip.last = nil -- the last run, for the report
+Equip.KEEP = 5 -- runs kept in the saved file
+Equip.CHECK_AFTER = 0.5 -- seconds until a run's pieces are looked at
+Equip.LOOKS_MOST = 4 -- looks put off while a piece is still on its way (locked)
+Equip.WORDS_MOST = 5 -- of the game's red lines kept with a run
+
+local hearing -- the run the game's red words are kept for
+local watched -- the run being looked at: { run, tries = { { result, to, slot }, ... }, looks, retried }
 
 local function cursorBusy()
     if type(_G.GetCursorInfo) == "function" then
@@ -67,6 +84,158 @@ function Equip.Plan(view)
     return plan
 end
 
+-- One piece onto its slot. Returns ok, why. `at`: where the worn pieces of this pass went.
+local function put(route, to, slot, at)
+    if to.source == "worn" then
+        -- a piece that is on another slot (a weapon changing hands)
+        local from = at[to.invSlot] or to.invSlot
+        if from ~= slot then -- (else an earlier swap already brought it here)
+            if route ~= "pickup" then
+                return false, "cannot move a worn piece on this client"
+            end
+            _G.PickupInventoryItem(from)
+            _G.PickupInventoryItem(slot)
+            at[slot], at[to.invSlot] = from, slot
+        end
+    else
+        local link = ns.ReadableString(ns.First(C_Container.GetContainerItemLink, to.bag, to.slot))
+        if link ~= to.piece.link then
+            return false, "no longer where it was"
+        elseif route == "pickup" then
+            C_Container.PickupContainerItem(to.bag, to.slot)
+            _G.PickupInventoryItem(slot)
+        else
+            C_Item.EquipItemByName(link, slot)
+        end
+    end
+    if cursorBusy() then
+        -- the swap did not take: what is on the cursor goes back
+        if type(_G.ClearCursor) == "function" then
+            _G.ClearCursor()
+        end
+        return false, "the game did not take it"
+    end
+    return true
+end
+
+-- Is the piece on the slot? true / false; nil where the slot does not answer (the ammunition's, on some clients).
+local function wornIs(slot, piece)
+    local link = ns.ReadableString(ns.First(_G.GetInventoryItemLink, "player", slot))
+    if not link then
+        if slot == ns.Pool.AMMO then
+            return nil
+        end
+        return false
+    end
+    if link == piece.link then
+        return true
+    end
+    local id = tonumber(link:match("item:(%d+)"))
+    return id ~= nil and id == piece.id
+end
+
+-- Still on its way: the game holds the slot or the bag slot locked until the swap is answered.
+local function onItsWay(try)
+    if ns.First(_G.IsInventoryItemLocked, try.slot) == true then
+        return true
+    end
+    local to = try.to
+    if to.bag and to.slot and type(C_Container) == "table" then
+        local info = ns.First(C_Container.GetContainerItemInfo, to.bag, to.slot)
+        if type(info) == "table" and not ns.IsSecret(info.isLocked) and info.isLocked == true then
+            return true
+        end
+    end
+    return false
+end
+
+local look
+local function later(mine)
+    C_Timer.After(Equip.CHECK_AFTER, function()
+        ns.SafeCall(look, mine)
+    end)
+end
+
+look = function(mine)
+    if watched ~= mine then
+        return -- a newer run has taken over
+    end
+    local run = mine.run
+    mine.looks = mine.looks + 1
+    if mine.looks < Equip.LOOKS_MOST then
+        for _, try in ipairs(mine.tries) do
+            if onItsWay(try) then
+                return later(mine)
+            end
+        end
+    end
+    local missing = {}
+    for _, try in ipairs(mine.tries) do
+        local landed = wornIs(try.slot, try.to.piece)
+        try.result.landed = landed
+        if landed == false then
+            missing[#missing + 1] = try
+        end
+    end
+    if #missing > 0 and not mine.retried and not Equip.Blocked() then
+        mine.retried = true
+        local tried, at = 0, {}
+        for _, try in ipairs(missing) do
+            if try.to.source ~= "worn" then -- (a weapon that changed hands is not chased: its place has moved)
+                ns.lastAct = "putting " .. tostring(try.result.name) .. " on slot " .. try.slot .. " again"
+                local _, why = put(run.route, try.to, try.slot, at)
+                ns.lastAct = nil
+                if why ~= "no longer where it was" then
+                    try.result.again = true
+                    tried = tried + 1
+                end
+            end
+        end
+        if tried > 0 then
+            run.retried = tried
+            return later(mine)
+        end
+    end
+    run.checked = true
+    watched, hearing = nil, nil
+    ns:Log("equip checked", { retried = run.retried, missing = #missing })
+    ns:Fire("EQUIP_CHECKED", run)
+end
+
+-- the game's own red words while a run is made and looked at
+ns:On("UI_ERROR_MESSAGE", function(_, _, message)
+    local run = hearing
+    local words = run and ns.ReadableString(message)
+    if not words then
+        return
+    end
+    run.game = run.game or {}
+    for _, said in ipairs(run.game) do
+        if said == words then
+            return
+        end
+    end
+    if #run.game < Equip.WORDS_MOST then
+        run.game[#run.game + 1] = words
+    end
+end)
+
+-- the run goes into the character's saved settings: the last Equip.KEEP of them
+local function keep(run)
+    local cdb = ns.cdb
+    if type(cdb) ~= "table" then
+        return
+    end
+    if type(cdb.equipRuns) ~= "table" then
+        cdb.equipRuns = {}
+    end
+    local kept = cdb.equipRuns
+    kept[#kept + 1] = run
+    while #kept > Equip.KEEP do
+        table.remove(kept, 1)
+    end
+end
+
 local function pickupRoute()
     local container = type(C_Container) == "table" and C_Container.PickupContainerItem
     if type(container) == "function" and type(_G.PickupInventoryItem) == "function" then
@@ -81,14 +250,18 @@ end
 -- Put the view's picks on - all of them, or (onlySlot) the one slot's alone (the user, 2026-12-14: "i
 -- should be able to click to equip"). Returns { route, done, results = { { slot, name, ok, why }, ... } }.
 function Equip.Run(view, onlySlot)
-    local run = { done = 0, results = {}, route = pickupRoute() }
+    local run = { done = 0, results = {}, route = pickupRoute(), only = onlySlot,
+        at = type(date) == "function" and date("%Y-%m-%d %H:%M:%S") or nil }
     Equip.stats.runs = Equip.stats.runs + 1
     Equip.last = run
+    keep(run)
     local blocked = Equip.Blocked()
     if blocked or not run.route then
         run.refused = blocked or "this client has no call to put a piece on"
         return run
     end
+    hearing = run
+    local tries = {}
     local at = {} -- where a worn piece is now, after the swaps made so far: [its first slot] = slot
     for _, step in ipairs(Equip.Plan(view)) do
         local change, why, ok = step.change, step.why, false
@@ -98,39 +271,7 @@ function Equip.Run(view, onlySlot)
             why = "another slot's" -- not asked for: left as it is, and not counted
         elseif not why then
             ns.lastAct = "putting " .. tostring(name) .. " on slot " .. change.slot
-            if to.source == "worn" then
-                -- a piece that is on another slot (a weapon changing hands)
-                local from = at[to.invSlot] or to.invSlot
-                if from == change.slot then
-                    ok = true -- an earlier swap already brought it here
-                elseif run.route == "pickup" then
-                    _G.PickupInventoryItem(from)
-                    _G.PickupInventoryItem(change.slot)
-                    at[change.slot], at[to.invSlot] = from, change.slot
-                    ok = true
-                else
-                    why = "cannot move a worn piece on this client"
-                end
-            else
-                local link = ns.ReadableString(ns.First(C_Container.GetContainerItemLink, to.bag, to.slot))
-                if link ~= to.piece.link then
-                    why = "no longer where it was"
-                elseif run.route == "pickup" then
-                    C_Container.PickupContainerItem(to.bag, to.slot)
-                    _G.PickupInventoryItem(change.slot)
-                    ok = true
-                else
-                    C_Item.EquipItemByName(link, change.slot)
-                    ok = true
-                end
-            end
-            if ok and cursorBusy() then
-                -- the swap did not take: what is on the cursor goes back
-                if type(_G.ClearCursor) == "function" then
-                    _G.ClearCursor()
-                end
-                ok, why = false, "the game did not take it"
-            end
+            ok, why = put(run.route, to, change.slot, at)
             ns.lastAct = nil
         end
         if not (onlySlot and change.slot ~= onlySlot) then
@@ -140,9 +281,19 @@ function Equip.Run(view, onlySlot)
             else
                 Equip.stats.skipped = Equip.stats.skipped + 1
             end
-            run.results[#run.results + 1] = { slot = change.slot, name = name, ok = ok, why = why }
+            local result = { slot = change.slot, name = name, ok = ok, why = why }
+            run.results[#run.results + 1] = result
+            if ok or why == "the game did not take it" then
+                tries[#tries + 1] = { result = result, to = to, slot = change.slot } -- what the look looks at
+            end
         end
     end
     ns:Log("equip", { route = run.route, done = run.done, of = #run.results })
+    if #tries > 0 and type(C_Timer) == "table" and type(C_Timer.After) == "function" then
+        watched = { run = run, tries = tries, looks = 0 }
+        later(watched)
+    else
+        hearing = nil
+    end
     return run
 end

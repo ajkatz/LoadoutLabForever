@@ -25,7 +25,12 @@
   "Troll's Blood Elixir": "Major Troll's Blood Elixir",
   "Mighty Rage": "Mighty Rage Potion",
   "Major Spellblasting Potion": "Major Spellblasting Potion",
-  "Dragonbreath Chili": "Dragonbreath Chili"
+  "Dragonbreath Chili": "Dragonbreath Chili",
+  "Distilled Wisdom": "Flask of Distilled Wisdom",
+  "Kreeg's Stout Beatdown": "Kreeg's Stout Beatdown",
+  "Rage of Ages": "R.O.I.D.S.",
+  "Strike of the Scorpok": "Ground Scorpok Assay",
+  "Major Frenzy Potion": "Major Frenzy Potion"
  },
  "weapon": {
   "Wizard Oil": "Wizard Oil",
@@ -121,6 +126,13 @@
   "Shadow and Flame",
   "Shadow",
   "Flame",
-  "Battle Stance"
+  "Battle Stance",
+  "1.60.0 - Item - Tier 1 - Warrior - Arms/Fury 2P Bonus - Haste",
+  "1.60.0 - Item - Tier 1 - Hunter 2P Bonus - Haste",
+  "1.60.0 - Item - Tier 1 - Mage 2P Bonus - Hit",
+  "1.60.0 - Item - Tier 1 - Rogue 2P Bonus - Hit",
+  "1.60.0 - Item - Tier 1 - Shaman - Enhancement 2P Bonus - Haste",
+  "1.60.0 - Item - Tier 1 - Paladin - Retribution 2P Bonus - Haste",
+  "1.60.0 - Item - Tier 1 - Warlock 2P Bonus - Hit"
  ]
 }

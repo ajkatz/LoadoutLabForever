@@ -156,7 +156,44 @@ function ns:Listen(message, fn)
     table.insert(listeners[message], fn)
 end
 
+-- WHAT THE GAME SAID, KEPT FOR THE REFRESH UNDER WAY (the user, 2026-12-31: "a deep pass on lag/choppiness").
+-- A refresh is the set's sum, a sum for every other role's tab, and the redraw - and each asked the game
+-- again for the sheet, every bag slot and every buff on you. ns.Kept hands a reading out again while a sum
+-- or the redraw runs (ns.reading) and no message has told of a change since it was read (ns.news). Outside
+-- a refresh whoever asks has the game asked: nothing old is ever handed to a command or a click.
+local reads = { values = {} }
+function ns.Renew()
+    reads.news, reads.sheet, reads.bags, reads.values = ns.news, nil, nil, {}
+end
+-- the readings of the refresh under way (made empty when news came since)
+function ns.Reads()
+    if reads.news ~= ns.news then
+        ns.Renew()
+    end
+    return reads
+end
+function ns.Kept(key, read)
+    if not ns.reading then
+        return read()
+    end
+    local now = ns.Reads()
+    local value = now.values[key]
+    if value == nil then
+        value = read()
+        now.values[key] = value
+    else
+        ns.keptReads = (ns.keptReads or 0) + 1
+    end
+    return value
+end
+
 function ns:Fire(message, ...)
+    -- (a message is news: what was read of the game for the refresh under way is no longer handed out -
+    -- Loadout.Sheet. Not the window saying it has drawn: that tells nothing of the game, and the tabs' sums
+    -- that follow a draw are of the same refresh.)
+    if message ~= "WINDOW_DRAWN" then
+        ns.news = (ns.news or 0) + 1
+    end
     local list = listeners[message]
     if not list then
         return

@@ -47,6 +47,9 @@ local function start(options, prepare)
         prepare(state)
     end
     Mock.login()
+    -- (the scenarios' clock stands still: the rest between two sums made for news would never end. Off here;
+    -- the scenarios about the rest itself set it.)
+    ns.Window.NEWS_REST, ns.Window.NEWS_REST_MOST = 0, 0
     return ns, state
 end
 
@@ -1014,6 +1017,92 @@ scenario("the bank's pieces are in the set with the bank closed too: marked 'in 
     equal(next(ns.errors), nil)
 end)
 
+-- (the user, 2026-12-29: "a toggle for bank items being included or not because sometimes its nice to see you
+-- have an improvement in your bank and others you just want whats available in bags"; his picks: three buttons
+-- With me / + Bank / BiS, a gold note on the slot, on where nothing is said and an open bank changes nothing)
+scenario("With me / + Bank / BiS: the bank's pieces are in the set only with '+ Bank'; with 'With me' a slot names in gold what the bank has that is better", function()
+    local ns = start(nil, function(state)
+        item(state, 1001, "Old Helm", "INVTYPE_HEAD", { [STR] = 10 })
+        item(state, 1002, "Banked Helm", "INVTYPE_HEAD", { [STR] = 25 })
+        item(state, 1003, "Lesser Banked Helm", "INVTYPE_HEAD", { [STR] = 15 })
+        item(state, 1011, "Old Gloves", "INVTYPE_HAND", { [STR] = 5 })
+        item(state, 1012, "Bag Gloves", "INVTYPE_HAND", { [STR] = 9 })
+        item(state, 1013, "Poor Banked Gloves", "INVTYPE_HAND", { [STR] = 1 })
+        Mock.wear(1, 1001)
+        Mock.wear(10, 1011)
+        Mock.carry(0, 1, 1012)
+        Mock.carry(20, 1, 1003) -- (the lesser helm first: the better one is named all the same)
+        Mock.carry(20, 2, 1002)
+        Mock.carry(20, 3, 1013)
+    end)
+    open()
+    Mock.fire("BANKFRAME_OPENED")
+    Mock.fire("BANKFRAME_CLOSED")
+    Mock.frame()
+    local L, W = ns.Loadout, ns.Window
+    local me, bank, bis = _G.LoadoutLabForeverWithMe, _G.LoadoutLabForeverMine, _G.LoadoutLabForeverBis
+    equal(Mock.plain(me.words:GetText()), "With me")
+    equal(Mock.plain(bank.words:GetText()), "+ Bank")
+    equal(L.UseBank(), true, "on where nothing is said")
+    equal(bank.tinted, "lit")
+    equal(me.tinted, nil)
+    equal(bis.tinted, nil)
+    local row, what, gain, where = rowOf(ns, "Head")
+    equal(what, "Banked Helm", "+ Bank: the bank's helm is the set's")
+    equal(row.bank, nil)
+    -- With me: what you wear and carry
+    me:Click()
+    Mock.frame()
+    equal(L.UseBank(), false)
+    equal(ns.cdb.useBank, false, "kept with the character")
+    equal(me.tinted, "lit")
+    equal(bank.tinted, nil)
+    row, what, gain, where = rowOf(ns, "Head")
+    equal(row.changed, false, "the helm that is on stays")
+    equal(what, "Old Helm")
+    equal(row.bank.name, "Banked Helm", "the better of the bank's two helms")
+    near(row.bank.gain, 30)
+    equal(Mock.plain(where), "in the bank: Banked Helm (+30)", "said on the slot")
+    check(where:sub(1, 10) == "|cffffd100", "in gold")
+    equal(W.slots[1].inBank, false, "no 'bank' on the picture: the piece shown is with you")
+    row, what = rowOf(ns, "Hands")
+    equal(what, "Bag Gloves")
+    equal(row.bank, nil, "the bank's gloves are worse: nothing to say")
+    equal(_G.LoadoutLabForeverEquip:GetText(), "Equip 1")
+    Mock.printed = {}
+    _G.LoadoutLabForeverEquip:Click()
+    equal(Mock.wornId(10), 1012)
+    check(printed("Put on 1 of 1."), "everything of the set can be put on: " .. table.concat(Mock.printed, " / "))
+    Mock.fire("BAG_UPDATE_DELAYED")
+    Mock.fire("PLAYER_EQUIPMENT_CHANGED")
+    Mock.frame()
+    -- the bank stands open: the switch alone decides
+    Mock.fire("BANKFRAME_OPENED")
+    Mock.frame()
+    row, what = rowOf(ns, "Head")
+    equal(what, "Old Helm", "an open bank changes nothing")
+    equal(row.bank.name, "Banked Helm")
+    Mock.fire("BANKFRAME_CLOSED")
+    -- + Bank again
+    bank:Click()
+    Mock.frame()
+    equal(L.UseBank(), true)
+    equal(ns.cdb.useBank, nil)
+    row, what, gain, where = rowOf(ns, "Head")
+    equal(what, "Banked Helm")
+    equal(Mock.plain(where), "in your bank")
+    -- by word
+    Mock.slash("bank off")
+    equal(L.UseBank(), false)
+    check(printed("only what you wear and carry"), "said")
+    Mock.slash("bank")
+    check(printed("Your bank's pieces are not in the set"), "alone: which it is")
+    Mock.slash("bank on")
+    equal(L.UseBank(), true)
+    check(printed("Your bank's pieces are in the set"), "said")
+    equal(next(ns.errors), nil)
+end)
+
 scenario("a right-click on a slot puts that slot's pick on, and only that one", function()
     local ns, state = start(nil, function(state)
         item(state, 1001, "Old Helm", "INVTYPE_HEAD", { [STR] = 10 })
@@ -1203,6 +1292,286 @@ scenario("the report keeps what was read and picked: rows, pieces, the calls the
     equal(report.otherKeys.ITEM_MOD_MYSTERY_SHORT, 2)
     near(report.rates.apPerStr, 2)
     check(printed("report saved: 17 slots, 2 pieces read, 0 errors, 0 blocked actions"), "the chat line sums it up")
+end)
+
+-- EQUIP CHECKS ITSELF (the user, 2026-12-29: "it just failed to equip my gear" - and the saved file held no
+-- trace of it: the record was the session's, and a /reload had wiped it).
+local function twoPieces(state)
+    item(state, 1001, "Old Helm", "INVTYPE_HEAD", { [STR] = 10 })
+    item(state, 1002, "New Helm", "INVTYPE_HEAD", { [STR] = 20 })
+    item(state, 1011, "Old Chain", "INVTYPE_NECK", { [STR] = 1 })
+    item(state, 1012, "New Chain", "INVTYPE_NECK", { [STR] = 5 })
+    Mock.wear(1, 1001)
+    Mock.wear(2, 1011)
+    Mock.carry(0, 1, 1002)
+    Mock.carry(0, 2, 1012)
+end
+local CHECK = 0.777 -- Equip's own wait in these scenarios: no other timer has it
+local function checked(setup)
+    local ns, state = start(nil, setup)
+    ns.Equip.CHECK_AFTER = CHECK
+    return ns, state
+end
+local function withTimers(body)
+    local timers = {}
+    _G.C_Timer = { After = function(delay, fn) timers[#timers + 1] = { delay = delay, fn = fn } end }
+    local function mine()
+        local found, rest = {}, {}
+        for _, timer in ipairs(timers) do
+            local list = timer.delay == CHECK and found or rest
+            list[#list + 1] = timer
+        end
+        return found, rest
+    end
+    local ok, err = pcall(body, function()
+        -- every look that waits now runs once (one that it sets waits for the next call)
+        local now, rest = mine()
+        timers = rest
+        for _, timer in ipairs(now) do
+            timer.fn()
+        end
+        return #now
+    end, function() return #(mine()) end)
+    _G.C_Timer = nil
+    if not ok then
+        error(err, 0)
+    end
+end
+
+scenario("Equip's runs are kept in the saved file: a /reload does not wipe what the button did", function()
+    local ns = start(nil, twoPieces)
+    open()
+    _G.LoadoutLabForeverEquip:Click()
+    local kept = ns.cdb.equipRuns
+    equal(#kept, 1)
+    equal(kept[1].done, 2)
+    equal(kept[1].route, "pickup")
+    equal(#kept[1].results, 2)
+    equal(kept[1].results[1].name, "New Helm")
+    equal(kept[1].results[1].ok, true)
+    check(type(kept[1].at) == "string" and #kept[1].at >= 10, "it says when: " .. tostring(kept[1].at))
+    Mock.slash("diag")
+    equal(#_G.LoadoutLabForeverDB.report.equipRuns, 1)
+    equal(_G.LoadoutLabForeverDB.report.equipRuns[1].results[2].name, "New Chain")
+end)
+
+scenario("a run that was refused is kept too, with the reason; and no more than the last five", function()
+    local ns = start(nil, twoPieces)
+    open()
+    Mock.combat(true)
+    for _ = 1, 7 do
+        ns.Equip.Run(ns.Window.view)
+    end
+    equal(#ns.cdb.equipRuns, ns.Equip.KEEP)
+    equal(ns.Equip.KEEP, 5)
+    equal(ns.cdb.equipRuns[5].refused, "not in a fight")
+    equal(#Mock.blocked, 0)
+end)
+
+scenario("Equip looks again a moment later: what went on is marked, and nothing more is said", function()
+    withTimers(function(fire, waiting)
+        local ns = checked(twoPieces)
+        open()
+        _G.LoadoutLabForeverEquip:Click()
+        equal(ns.Window.said, "Put on 2 of 2.")
+        equal(waiting(), 1, "one look, later")
+        local run = ns.Equip.last
+        equal(run.checked, nil)
+        fire()
+        equal(run.checked, true)
+        equal(run.results[1].landed, true)
+        equal(run.results[2].landed, true)
+        equal(run.retried, nil)
+        equal(ns.Window.said, "Put on 2 of 2.")
+        equal(waiting(), 0, "and no second look")
+    end)
+end)
+
+scenario("a piece the game refused once goes on at the second try, and the chat says so with the game's words", function()
+    withTimers(function(fire)
+        local ns, state = checked(twoPieces)
+        open()
+        state.refuse = { [1] = { words = "Item is not ready yet.", times = 1 } }
+        _G.LoadoutLabForeverEquip:Click()
+        equal(ns.Window.said, "Put on 1 of 2. Skipped: Head (the game did not take it).")
+        equal(Mock.wornId(1), 1001)
+        equal(Mock.wornId(2), 1012)
+        local run = ns.Equip.last
+        fire() -- the look: the helm is not on, and is tried once more
+        equal(run.retried, 1)
+        equal(Mock.wornId(1), 1002, "the second try put it on")
+        equal(run.checked, nil, "not done before it has looked at the second try")
+        fire()
+        equal(run.checked, true)
+        equal(run.results[1].landed, true)
+        equal(run.results[1].again, true)
+        equal(run.results[2].again, nil)
+        equal(run.game[1], "Item is not ready yet.")
+        equal(ns.Window.said, "Second try: Head went on.")
+        equal(Mock.bagId(0, 1), 1001)
+    end)
+end)
+
+scenario("a piece the game let go of without putting it on is found out: 'Did not go on', with the game's words", function()
+    withTimers(function(fire, waiting)
+        local ns, state = checked(twoPieces)
+        open()
+        state.refuse = { [1] = { words = "You can't do that right now.", drop = true } }
+        _G.LoadoutLabForeverEquip:Click()
+        equal(ns.Window.said, "Put on 2 of 2.") -- (what the first pass could see: the cursor was empty)
+        local run = ns.Equip.last
+        fire()
+        equal(run.retried, 1)
+        fire()
+        equal(run.checked, true)
+        equal(run.results[1].landed, false)
+        equal(run.results[2].landed, true)
+        equal(Mock.wornId(1), 1001)
+        equal(ns.Window.said, 'Did not go on: Head. The game said: "You can\'t do that right now."')
+        equal(waiting(), 0, "one second try, not a loop")
+        equal(run.retried, 1)
+        equal(ns.cdb.equipRuns[1].results[1].landed, false, "the kept record says so too")
+        check(#run.game <= ns.Equip.WORDS_MOST, "the game's words are capped")
+    end)
+end)
+
+scenario("the look does not try again in a fight, nor for a piece that has left its bag slot, nor after a newer run", function()
+    withTimers(function(fire)
+        local ns, state = checked(twoPieces)
+        open()
+        state.refuse = { [1] = { words = "No.", drop = true } }
+        _G.LoadoutLabForeverEquip:Click()
+        local run = ns.Equip.last
+        Mock.combat(true)
+        local before = state.equips
+        fire()
+        equal(run.checked, true)
+        equal(run.retried, nil)
+        equal(run.results[1].landed, false)
+        equal(state.equips, before)
+        equal(#Mock.blocked, 0)
+        equal(ns.Window.said, 'Did not go on: Head. The game said: "No."')
+        Mock.combat(false)
+    end)
+    withTimers(function(fire)
+        local ns, state = checked(twoPieces)
+        open()
+        state.refuse = { [1] = { words = "No.", drop = true } }
+        _G.LoadoutLabForeverEquip:Click()
+        local run = ns.Equip.last
+        state.bags[0][1] = nil -- it is gone from where it lay
+        fire()
+        equal(run.retried, nil)
+        equal(run.checked, true)
+        equal(run.results[1].landed, false)
+    end)
+    withTimers(function(fire)
+        local ns, state = checked(twoPieces)
+        open()
+        state.refuse = { [1] = { words = "No.", drop = true } }
+        _G.LoadoutLabForeverEquip:Click()
+        local first = ns.Equip.last
+        state.refuse = nil
+        local second = ns.Equip.Run(ns.Window.view)
+        check(second ~= first)
+        fire()
+        equal(first.checked, nil, "the older run's look is dropped")
+        equal(first.retried, nil)
+        equal(second.checked, true)
+    end)
+end)
+
+scenario("the game's red words are only kept while a run is being looked at", function()
+    withTimers(function(fire)
+        local ns = checked(twoPieces)
+        open()
+        Mock.fire("UI_ERROR_MESSAGE", 50, "Out of range.")
+        _G.LoadoutLabForeverEquip:Click()
+        local run = ns.Equip.last
+        Mock.fire("UI_ERROR_MESSAGE", 50, "Inventory is full.")
+        fire()
+        Mock.fire("UI_ERROR_MESSAGE", 50, "Spell is not ready yet.")
+        equal(#run.game, 1)
+        equal(run.game[1], "Inventory is full.")
+    end)
+end)
+
+scenario("the look: a skipped piece is not called missing, a re-linked piece counts as on, and at most five of the game's lines are kept", function()
+    withTimers(function(fire)
+        local ns, state = checked(twoPieces)
+        open()
+        state.bags[0][1] = nil -- the helm is gone before the click
+        _G.LoadoutLabForeverEquip:Click()
+        equal(ns.Window.said, "Put on 1 of 2. Skipped: Head (no longer where it was).")
+        local run = ns.Equip.last
+        state.worn[2] = { link = Mock.link(1012, 55) } -- the same chain under another link (an enchant on it)
+        for index = 1, 7 do
+            Mock.fire("UI_ERROR_MESSAGE", 50, "Red line " .. index)
+        end
+        fire()
+        equal(run.checked, true)
+        equal(run.results[1].landed, nil, "never tried: nothing to look at")
+        equal(run.results[2].landed, true, "its id is on the slot")
+        equal(run.retried, nil)
+        equal(ns.Window.said, "Put on 1 of 2. Skipped: Head (no longer where it was).")
+        equal(#run.game, 5)
+        equal(run.game[5], "Red line 5")
+    end)
+end)
+
+scenario("the look: a slot that is still empty is not taken for the piece being on", function()
+    withTimers(function(fire)
+        local ns, state = checked(function(state)
+            item(state, 1002, "New Helm", "INVTYPE_HEAD", { [STR] = 20 })
+            Mock.carry(0, 1, 1002)
+        end)
+        open()
+        state.refuse = { [1] = { words = "No.", drop = true } }
+        _G.LoadoutLabForeverEquip:Click()
+        local run = ns.Equip.last
+        fire()
+        fire()
+        equal(Mock.wornId(1), nil)
+        equal(run.results[1].landed, false)
+        equal(ns.Window.said, 'Did not go on: Head. The game said: "No."')
+    end)
+end)
+
+scenario("the look waits while a piece is still on its way (locked), but not for ever", function()
+    local locked = true
+    _G.IsInventoryItemLocked = function(slot) return locked and slot == 1 end
+    local ok, err = pcall(withTimers, function(fire, waiting)
+        local ns, state = checked(twoPieces)
+        open()
+        state.refuse = { [1] = { words = "No.", drop = true } }
+        _G.LoadoutLabForeverEquip:Click()
+        local run = ns.Equip.last
+        fire()
+        equal(run.results[1].landed, nil, "still on its way: not looked at yet")
+        equal(run.retried, nil)
+        equal(waiting(), 1, "it looks again later")
+        locked = false
+        fire()
+        equal(run.results[1].landed, false)
+        equal(run.retried, 1)
+        -- and a lock that never lifts does not hold the look up for ever
+        ns, state = checked(twoPieces)
+        open()
+        locked = true
+        _G.LoadoutLabForeverEquip:Click()
+        run = ns.Equip.last
+        for _ = 1, ns.Equip.LOOKS_MOST - 1 do
+            fire()
+            equal(run.checked, nil)
+        end
+        fire()
+        equal(run.checked, true, "the last look goes ahead")
+        equal(ns.Equip.LOOKS_MOST, 4)
+    end)
+    _G.IsInventoryItemLocked = nil
+    if not ok then
+        error(err, 0)
+    end
 end)
 
 scenario("a client without the pick-up calls puts a piece on by its link", function()
@@ -5690,6 +6059,7 @@ scenario("an enchant row is read like an enchant line: what it adds, what it goe
     equal(both.flat.spellDamage, 12)
     equal(E.AddsOf(enchantRow(3, "wrist", "Enchant Bracer - Mana Regeneration", "+4 Mana per 5 sec")).flat.mp5, 4)
     equal(E.AddsOf(enchantRow(4, "shield", "Enchant Shield - Critical Strike", "+1% Critical Strike")).percent.physCrit, 1)
+    equal(E.AddsOf(enchantRow(4, "shield", "Enchant Shield - Critical Strike", "+1% Critical Strike")).percent.spellCrit, 1)
     equal(E.AddsOf(enchantRow(5, "counterweight", "Iron Counterweight", "+3% Attack Speed")).percent.physHaste, 3)
     equal(E.AddsOf(enchantRow(6, "cloak", "Enchant Cloak - Resistance", "", { says = "+3 All Resistances" })), nil, "nothing the number weighs")
     -- the two that go off by chance, by Classic's rates
@@ -8097,7 +8467,7 @@ scenario("the target is a row with the set's number on it; what you set is a chi
     for _, entry in ipairs(add) do
         texts[#texts + 1] = entry.text .. (#entry.items > 0 and (" > " .. #entry.items) or "")
     end
-    equal(table.concat(texts, " / "), "Fight length / Target's armor / Target's resistance / Hit at least / Resistance at least > 6 / Max spend (best buys) / Consumables: gold an hour / World buffs > 12 / Natural buffs > 24 / Talents (what-if) > 2 / Against > "
+    equal(table.concat(texts, " / "), "Fight length / Target's armor / Target's resistance / Hit at least / Resistance at least > 6 / Max spend (best buys) / Consumables: gold an hour / World buffs > 12 / Natural buffs > 27 / Enemies in reach > 5 / Talents (what-if) > 3 / Always wear (pins) > 1 / Against > "
         .. #L.AgainstChoices(), "(no place without AKForeverBiomes, no defense for a melee set)")
     pick(add, "Target's armor").pick()
     Mock.frame()
@@ -8139,12 +8509,12 @@ scenario("the target is a row with the set's number on it; what you set is a chi
     Mock.slash("role healer")
     Mock.slash("mp5 50")
     Mock.frame()
-    equal(chipsOf(ns), "Mana per 5 50")
+    equal(chipsOf(ns), "Mana per 5 50 / One target / Raid", "and a healer's two buttons (2026-12-30)")
     local healer = {}
     for _, entry in ipairs(Mock.menu(_G.LoadoutLabForeverAdd)) do
         healer[#healer + 1] = entry.text
     end
-    equal(table.concat(healer, " / "), "Mana per 5 at least / Resistance at least / Max spend (best buys) / Against", "(no healing spell here: no model, no fight)")
+    equal(table.concat(healer, " / "), "Mana per 5 at least / Resistance at least / Max spend (best buys) / Always wear (pins) / Against", "(no healing spell here: no model, no fight)")
     equal(#Mock.violations, 0)
     equal(next(ns.errors), nil)
 end)
@@ -8163,12 +8533,12 @@ scenario("a tank's '+' offers a defense to reach; a client without menus shows e
     equal(table.concat(texts, " / "), "Hit at least / Resistance at least / Defense at least / Max spend (best buys) / Against", "no model here: no target's numbers")
     pick(Mock.menu(_G.LoadoutLabForeverAdd), "Defense at least").pick()
     Mock.frame()
-    equal(chipsOf(ns), "Defense")
+    equal(chipsOf(ns), "Defense / Mitigation / Damage", "the chip added, and a tank's two buttons")
     _G.LoadoutLabForeverNeedDefense:SetText("320")
     _G.LoadoutLabForeverNeedDefense.scripts.OnEnterPressed(_G.LoadoutLabForeverNeedDefense)
     Mock.frame()
     equal(ns.Loadout.Need("defense"), 320)
-    equal(chipsOf(ns), "Defense 320")
+    equal(chipsOf(ns), "Defense 320 / Mitigation / Damage")
     equal(ns.Window.TopWords().target, "Tank")
     equal(ns.Window.TopWords().number, ns.Window.Number(ns.Window.view.total) .. " health")
     -- no menus on this client: nothing to add with, so every chip the role has is there
@@ -8178,7 +8548,7 @@ scenario("a tank's '+' offers a defense to reach; a client without menus shows e
     end)
     Mock.slash("role tank")
     open()
-    equal(chipsOf(plain), "Hit % / Fire res / Nature res / Frost res / Shadow res / Arcane res / Holy res / Defense / Spend g / vs Anything")
+    equal(chipsOf(plain), "Hit % / Fire res / Nature res / Frost res / Shadow res / Arcane res / Holy res / Defense / Spend g / vs Anything / Mitigation / Damage")
     equal(plain.Window.top.menus, false, "no '+'")
     equal(ns.Window.top.menus, true)
     equal(next(plain.errors), nil)
@@ -9127,9 +9497,9 @@ scenario("a swap that adds to one boss's number is carried when there is room fo
     for _, entry in ipairs(Mock.menu(_G.LoadoutLabForeverAdd)) do
         texts[#texts + 1] = entry.text
     end
-    equal(table.concat(texts, " / "), "Hit at least / Max spend (best buys) / Against")
+    equal(table.concat(texts, " / "), "Hit at least / Max spend (best buys) / Always wear (pins) / Against")
     equal(W.chips.hits.state(), nil)
-    equal(chipsOf(ns), "Swaps ∞")
+    equal(chipsOf(ns), "Swaps ∞ / Mitigation / Damage")
     near(view.raid.ideal, view.raid.number)
     Mock.slash("swaps 0")
     Mock.frame()
@@ -9321,7 +9691,7 @@ scenario("a raid whole is the first line of the raid's own branch, with its boss
     for _, entry in ipairs(Mock.menu(_G.LoadoutLabForeverAdd)) do
         texts[#texts + 1] = entry.text .. (#entry.items > 0 and (" > " .. #entry.items) or "")
     end
-    equal(table.concat(texts, " / "), "Hit at least / Max spend (best buys) / Consumables: gold an hour / Natural buffs > 24 / Talents (what-if) > 2 / Against > " .. #L.AgainstChoices(), "a boss's own numbers are not offered")
+    equal(table.concat(texts, " / "), "Hit at least / Max spend (best buys) / Consumables: gold an hour / Natural buffs > 27 / Enemies in reach > 5 / Talents (what-if) > 3 / Always wear (pins) > 1 / Against > " .. #L.AgainstChoices(), "a boss's own numbers are not offered")
     -- typed in the chip
     _G.LoadoutLabForeverSwaps:SetText("6")
     _G.LoadoutLabForeverSwaps.scripts.OnEnterPressed(_G.LoadoutLabForeverSwaps)
@@ -11965,7 +12335,7 @@ scenario("the sources you tick are the same everywhere: BiS, every slot's list a
         texts[#texts + 1] = choice.text .. (choice.checkbox and (choice.selected and " [x]" or " [ ]") or "")
     end
     equal(table.concat(texts, " / "), "Quests [x] / Dungeons [x] / Raids [x] / PvP [x] / Vendors [x] / Crafted [x] / World drops [x] / Named drops [x] / "
-        .. "Bind on pickup [x] / Bind on equip [x] / Everything")
+        .. "Bind on pickup [x] / Bind on equip [x] / Green (uncommon) [x] / Blue (rare) [x] / Purple (epic) [x] / Everything")
     -- BiS: the raid's helm first; unticked, the next source's
     L.SetMode("bis")
     Mock.frame()
@@ -12041,7 +12411,7 @@ scenario("the sources you tick are the same everywhere: BiS, every slot's list a
     -- by word
     Mock.printed = {}
     Mock.slash("sources raids off")
-    check(printed("sources ticked: Quests, Dungeons, PvP, Vendors, Crafted, World drops, Named drops, Bind on pickup, Bind on equip. Left out: Raids."),
+    check(printed("sources ticked: Quests, Dungeons, PvP, Vendors, Crafted, World drops, Named drops, Bind on pickup, Bind on equip, Green (uncommon), Blue (rare), Purple (epic). Left out: Raids."),
         table.concat(Mock.printed, "\n"))
     equal(U.SourcesOff().raid, true)
     Mock.slash("sources boe off")
@@ -14737,6 +15107,388 @@ scenario("under the gear: a melee tab whose number leans on spells shows spell d
     check(not string.find(all, "Spell crit", 1, true) and not string.find(all, "Spell hit", 1, true), "and so are spell crit and spell hit: " .. all)
 end)
 
+------------------------------------------------------------------------
+-- AGAINST A PLAYER: what breaks you out (the user, 2026-12-29: "pvp doesn't seem to prefer to have a pvp
+-- trinket equippeed to break out of stun and such, are there other break-out abilities being missed in pvp
+-- gear and consumes")
+------------------------------------------------------------------------
+local BREAKOUT = "Use: Removes all movement impairing effects and all effects which cause loss of control of your character. (5 |4Min:Min; Cooldown)"
+
+scenario("a tooltip's press-to-use effects that matter against a player are read as what they do", function()
+    local ns = start()
+    local function of(line)
+        local found = ns.Items.Utility(line)
+        return found and (found.kind .. ": " .. found.words) or nil
+    end
+    equal(of(BREAKOUT), "breakout: breaks control (5 min)")
+    equal(of("Use: Dispels all Charm, Fear and Polymorph effects. (5 Min Cooldown)"), "breakout: breaks control (5 min)")
+    equal(of("Use: Removes existing root spells and makes you immune to root for 5 sec. (30 Min Cooldown)"), "root: breaks a root (30 min)")
+    equal(of("Use: Increases run speed by 40% for 10 sec. (30 Min Cooldown)"), "speed: run speed (30 min)")
+    equal(of("Use: Stuns target for 3 sec. (15 Min Cooldown)"), "control: stuns an enemy (15 min)")
+    equal(of("Use: Reflects Frost spells back at their caster for 5 sec. (5 Min Cooldown)"), "reflect: reflects spells (5 min)")
+    equal(of("Use: Absorbs 693 to 847 physical damage.  Lasts 15 sec. (3 |4Min:Min; Cooldown)"), "absorb: absorbs damage (3 min)")
+    equal(of("Use: Removes one Bleed effect. (1 Min Cooldown)"), "cleanse: removes a bleed (1 min)")
+    equal(of("Use: Makes you immune to stun and movement impairing effects for the next 30 sec."), "immune: immunity")
+    equal(of("Use: Increases Spirit by 72 for 15 sec. (6 |4Min:Min; Cooldown)"), nil, "a stat for a while is no such effect")
+    equal(of("Use: Returns you to the sanctuary of Frostwolf Keep."), nil)
+    equal(of("Equip: Increases run speed by 8%."), nil, "only what you press")
+    equal(of(nil), nil)
+    -- and a piece's tooltip keeps them
+    local said = ns.Items.ReadLines({ { leftText = "Greater Insignia" }, { leftText = "Unique-Equipped" }, { leftText = BREAKOUT } })
+    equal(#said.utility, 1)
+    equal(said.utility[1].kind, "breakout")
+    equal(said.utility[1].text, BREAKOUT)
+    equal(ns.Items.ReadLines({ { leftText = "Plain Ring" }, { leftText = "Equip: +30 Attack Power." } }).utility, nil, "nothing of the kind: no list")
+end)
+
+local function breakoutWorld(state)
+    enhancement(state)
+    item(state, 2001, "Talisman", "INVTYPE_TRINKET", { [AP] = 40 })
+    item(state, 2002, "Voodoo Seal", "INVTYPE_TRINKET", { [AP] = 30 })
+    item(state, 2003, "Greater Insignia", "INVTYPE_TRINKET", {}, { lines = { "Unique-Equipped", BREAKOUT } })
+    Mock.wear(13, 2001)
+    Mock.wear(14, 2003)
+    Mock.carry(0, 1, 2002)
+end
+
+scenario("against a player one trinket slot is held for a break-out trinket of yours; a switch lets it go (his pick: 'Hold a trinket slot for it')", function()
+    local ns = start(nil, breakoutWorld)
+    open()
+    equal(rowOf(ns, "Trinket 2").pick.piece.name, "Voodoo Seal", "against a monster: the two that add the most")
+    equal(rowOf(ns, "Trinket 2").held, nil)
+    ns.Loadout.SetTargetKey("player")
+    Mock.frame()
+    local row, _, _, note = rowOf(ns, "Trinket 2")
+    equal(row.pick.piece.name, "Greater Insignia", "against a player it keeps its slot")
+    equal(row.changed, false)
+    equal(row.held, "pvp")
+    check(string.find(Mock.plain(note or ""), "held for PvP: breaks control (5 min)", 1, true), "and the slot says why: " .. tostring(note))
+    check(not string.find(Mock.plain(note or ""), "not counted", 1, true), "its effect is said by what it does, not as 'not counted': " .. tostring(note))
+    equal(rowOf(ns, "Trinket 1").pick.piece.name, "Talisman", "the other slot: the best of the rest")
+    equal(ns.Loadout.PvpHold(), true, "on where nothing is said")
+    -- the switch
+    Mock.slash("pvp trinket off")
+    Mock.frame()
+    equal(ns.Loadout.PvpHold(), false)
+    equal(rowOf(ns, "Trinket 2").pick.piece.name, "Voodoo Seal", "let go: the two that add the most")
+    check(printed("no trinket slot is held"), "said in chat")
+    Mock.slash("pvp trinket on")
+    Mock.frame()
+    equal(rowOf(ns, "Trinket 2").pick.piece.name, "Greater Insignia")
+    check(printed("one trinket slot is held for a trinket that breaks control"), "said in chat")
+    -- it lies in a bag: it comes in, in place of the lesser of the two
+    ns = start(nil, function(state)
+        breakoutWorld(state)
+        Mock.wear(14, 2002)
+        Mock.carry(0, 1, 2003)
+    end)
+    ns.Loadout.SetTargetKey("player")
+    open()
+    equal(rowOf(ns, "Trinket 1").pick.piece.name, "Talisman", "the better of the two stays")
+    row = rowOf(ns, "Trinket 2")
+    equal(row.pick.piece.name, "Greater Insignia", "the lesser gives way")
+    equal(row.changed, true)
+    equal(row.held, "pvp")
+    -- no such trinket: nothing is held, nothing is said
+    ns = start(nil, function(state)
+        breakoutWorld(state)
+        state.items[2003].lines = { "Unique-Equipped" }
+    end)
+    ns.Loadout.SetTargetKey("player")
+    open()
+    equal(rowOf(ns, "Trinket 2").pick.piece.name, "Voodoo Seal")
+    equal(rowOf(ns, "Trinket 2").held, nil)
+end)
+
+scenario("Search: a held piece is in the set before any better one; a held weapon decides the hands; a pair's held piece gets its slot", function()
+    local ns = start()
+    local Best = ns.Search.Best
+    local staff, fang, shield = candidate("staff", "INVTYPE_2HWEAPON", 40), candidate("fang", "INVTYPE_WEAPONMAINHAND", 28), candidate("shield", "INVTYPE_SHIELD", 5)
+    local result = Best({ staff, fang, shield }, scoreOf)
+    equal(result.hands.picked, "two", "nothing held: the two-hander is worth more")
+    result = Best({ staff, fang, shield }, scoreOf, { held = { [fang] = 16 } })
+    equal(result.hands.picked, "pair", "a held main hand: a pair")
+    equal(result.slots[16].candidate.key, "fang")
+    equal(result.slots[17].candidate.key, "shield")
+    result = Best({ staff, fang, shield }, scoreOf, { held = { [shield] = 17 } })
+    equal(result.hands.picked, "pair", "a held off hand: a pair")
+    equal(result.slots[17].candidate.key, "shield")
+    local pole = candidate("pole", "INVTYPE_2HWEAPON", 12)
+    result = Best({ pole, fang, shield }, scoreOf, { held = { [pole] = 16 } })
+    equal(result.hands.picked, "two", "a held two-hander, though the pair is worth more")
+    equal(result.slots[16].candidate.key, "pole")
+    equal(result.slots[17], nil)
+    local axe = candidate("axe", "INVTYPE_WEAPONMAINHAND", 35)
+    result = Best({ axe, fang, shield }, scoreOf, { held = { [fang] = 16 } })
+    equal(result.slots[16].candidate.key, "fang", "no better main hand is weighed against the held one")
+    -- one slot
+    local good, plain = candidate("good helm", "INVTYPE_HEAD", 30), candidate("plain helm", "INVTYPE_HEAD", 1)
+    equal(Best({ good, plain }, scoreOf, { held = { [plain] = 1 } }).slots[1].candidate.key, "plain helm")
+    equal(Best({ good, plain }, scoreOf, { held = { [plain] = 5 } }).slots[1].candidate.key, "good helm", "held for another slot: not held here")
+    -- a pair: the held one in its slot, the best of the rest beside it
+    local a, b, c = candidate("a", "INVTYPE_FINGER", 10, { worn = 12 }), candidate("b", "INVTYPE_FINGER", 8), candidate("c", "INVTYPE_FINGER", 1)
+    result = Best({ a, b, c }, scoreOf, { held = { [c] = 12 } })
+    equal(result.slots[12].candidate.key, "c", "the held ring has the slot it is held for")
+    equal(result.slots[11].candidate.key, "a", "and the best of the others moves beside it")
+    -- held for either slot (true): in, and what is already on keeps its place
+    local t1, t2, t3 = candidate("t1", "INVTYPE_TRINKET", 10, { worn = 13 }), candidate("t2", "INVTYPE_TRINKET", 8), candidate("t3", "INVTYPE_TRINKET", 0)
+    result = Best({ t1, t2, t3 }, scoreOf, { held = { [t3] = true } })
+    equal(result.slots[13].candidate.key, "t1")
+    equal(result.slots[14].candidate.key, "t3")
+    -- a held ranged weapon
+    local bow, gun = candidate("bow", "INVTYPE_RANGED", 9), candidate("gun", "INVTYPE_RANGEDRIGHT", 20)
+    equal(Best({ bow, gun }, scoreOf, { held = { [bow] = 18 } }).slots[18].candidate.key, "bow")
+end)
+
+local ROOT_BREAK = "Use: Removes existing root spells and makes you immune to root for 5 sec. (30 Min Cooldown)"
+local function pinWorld(state)
+    enhancement(state)
+    item(state, 1001, "Old Helm", "INVTYPE_HEAD", { [AP] = 20 })
+    item(state, 1002, "New Helm", "INVTYPE_HEAD", { [AP] = 60 })
+    item(state, 1003, "Spider Belt", "INVTYPE_WAIST", {}, { lines = { ROOT_BREAK } })
+    item(state, 1004, "Strong Belt", "INVTYPE_WAIST", { [AP] = 30 })
+    Mock.wear(1, 1001)
+    Mock.wear(6, 1004)
+    Mock.carry(0, 1, 1002)
+    Mock.carry(0, 2, 1003)
+end
+
+scenario("a pin: 'always wear this' on a slot - the piece is in the set whatever it adds; kept per tab, and apart for players (his pick: 'Label them + let me pin a piece')", function()
+    local ns = start(nil, pinWorld)
+    open()
+    local L = ns.Loadout
+    equal(rowOf(ns, "Head").pick.piece.name, "New Helm")
+    equal(rowOf(ns, "Head").pinned, nil)
+    L.SetPin(1, 1001)
+    Mock.frame()
+    local row, _, _, note = rowOf(ns, "Head")
+    equal(row.pick.piece.name, "Old Helm", "the pinned helm, though the other adds more")
+    equal(row.pinned, true)
+    check(string.find(Mock.plain(note or ""), "pinned", 1, true), "said on the slot: " .. tostring(note))
+    equal(L.Pins()[1], 1001)
+    equal(ns.cdb.pins.melee[1], 1001, "kept with the character, under the tab")
+    -- against a player: pins of their own
+    L.SetTargetKey("player")
+    Mock.frame()
+    equal(L.Pins()[1], nil, "a pin against monsters is none against players")
+    equal(rowOf(ns, "Head").pick.piece.name, "New Helm")
+    equal(rowOf(ns, "Waist").pick.piece.name, "Strong Belt")
+    L.SetPin(6, 1003)
+    Mock.frame()
+    row, _, _, note = rowOf(ns, "Waist")
+    equal(row.pick.piece.name, "Spider Belt")
+    equal(row.pinned, true)
+    check(string.find(Mock.plain(note or ""), "PvP utility: breaks a root (30 min)", 1, true), "against a player what it does is said: " .. tostring(note))
+    equal(ns.cdb.pins["melee:pvp"][6], 1003)
+    L.SetTargetKey("same")
+    Mock.frame()
+    equal(rowOf(ns, "Waist").pick.piece.name, "Strong Belt", "the belt pinned against players is not in the set against a monster")
+    equal(rowOf(ns, "Head").pick.piece.name, "Old Helm", "the helm pinned there still is")
+    -- pinned against a monster too: there its effect is only "not counted"
+    L.SetPin(6, 1003)
+    Mock.frame()
+    row, _, _, note = rowOf(ns, "Waist")
+    equal(row.pick.piece.name, "Spider Belt")
+    check(not string.find(Mock.plain(note or ""), "PvP utility", 1, true), "no such words against a monster: " .. tostring(note))
+    check(string.find(Mock.plain(note or ""), "an effect not counted", 1, true), "there it is an effect the number leaves out: " .. tostring(note))
+    L.SetPin(6, nil)
+    Mock.frame()
+    -- another tab: its own pins
+    equal(L.Pins("healer")[1], nil)
+    -- off again
+    L.SetPin(1, nil)
+    Mock.frame()
+    equal(rowOf(ns, "Head").pick.piece.name, "New Helm")
+    equal(ns.cdb.pins.melee, nil, "nothing left of the tab's pins")
+    -- a pin whose piece is not with you: the slot says so and the set is as without it
+    L.SetPin(1, 9999)
+    Mock.frame()
+    row, _, _, note = rowOf(ns, "Head")
+    equal(row.pick.piece.name, "New Helm")
+    equal(row.pinMissing, 9999)
+    check(string.find(Mock.plain(note or ""), "your pinned piece is not among your gear", 1, true), tostring(note))
+    L.SetPin(nil)
+    Mock.frame()
+    equal(next(L.Pins()), nil, "all of the tab's pins off at once")
+    equal(#Mock.errors, 0)
+end)
+
+scenario("'/ll pin': a slot and a piece's name pins it, 'off' takes it back, alone it lists the pins", function()
+    local ns = start(nil, pinWorld)
+    open()
+    local L = ns.Loadout
+    Mock.slash("pin")
+    check(printed("Nothing is pinned"), "nothing yet")
+    Mock.slash("pin head old")
+    Mock.frame()
+    equal(L.Pins()[1], 1001, "a part of the name is enough")
+    equal(rowOf(ns, "Head").pick.piece.name, "Old Helm")
+    check(printed("Pinned to Head: Old Helm"), "said")
+    Mock.slash("pin waist 1003")
+    equal(L.Pins()[6], 1003, "or its item id")
+    Mock.slash("pin")
+    check(printed("Head: Old Helm") and printed("Waist: Spider Belt"), "the list")
+    Mock.slash("pin head nothing of the kind")
+    equal(L.Pins()[1], 1001, "no such piece of yours: nothing changes")
+    check(printed("No piece of yours for Head is called"), "and it says so")
+    Mock.slash("pin head off")
+    equal(L.Pins()[1], nil)
+    equal(L.Pins()[6], 1003)
+    Mock.slash("pin off")
+    equal(next(L.Pins()), nil)
+    Mock.slash("pin elbow old")
+    check(printed("'/ll pin <slot> <a part of the piece's name>'"), "a slot it does not know: how to say it")
+    equal(#Mock.errors, 0)
+end)
+
+scenario("the '+' menu: 'Always wear (pins)' offers each slot's pieces of yours, and against a player the break-out switch", function()
+    local ns = start(nil, function(state)
+        pinWorld(state)
+        item(state, 2003, "Greater Insignia", "INVTYPE_TRINKET", {}, { lines = { "Unique-Equipped", BREAKOUT } })
+        Mock.carry(0, 3, 2003)
+    end)
+    open()
+    local L = ns.Loadout
+    local function pins()
+        for _, entry in ipairs(Mock.menu(_G.LoadoutLabForeverAdd)) do
+            if entry.text == "Always wear (pins)" then
+                return entry
+            end
+        end
+    end
+    local branch = pins()
+    check(branch, "the branch is there")
+    local names = {}
+    for _, entry in ipairs(branch.items) do
+        names[#names + 1] = entry.text .. (entry.items and (" > " .. #entry.items) or "")
+    end
+    equal(table.concat(names, " / "), "Head > 3 / Waist > 3", "the slots with a choice; against a monster no break-out switch, and one trinket is no choice")
+    local head = branch.items[1]
+    equal(head.items[1].text, "No pin")
+    equal(head.items[1].selected, true)
+    equal(head.items[2].text, "New Helm", "the best first")
+    equal(head.items[3].text, "Old Helm")
+    equal(branch.items[2].items[3].text, "Spider Belt", "against a monster: the name alone")
+    head.items[3].pick()
+    equal(L.Pins()[1], 1001)
+    Mock.frame()
+    head = pins().items[1]
+    equal(head.items[3].selected, true)
+    equal(head.items[1].selected, false)
+    head.items[1].pick()
+    equal(L.Pins()[1], nil, "'No pin' takes it off")
+    -- against a player: the switch first, and what a piece does beside its name
+    L.SetTargetKey("player")
+    Mock.frame()
+    branch = pins()
+    equal(branch.items[1].text, "Against a player: hold a trinket slot for a break-out trinket")
+    equal(branch.items[1].checkbox, true)
+    equal(branch.items[1].selected, true)
+    branch.items[1].pick()
+    equal(L.PvpHold(), false)
+    equal(pins().items[1].selected, false)
+    local waist
+    for _, entry in ipairs(branch.items) do
+        if entry.text == "Waist" then
+            waist = entry
+        end
+    end
+    equal(waist.items[3].text, "Spider Belt - breaks a root (30 min)")
+    equal(#Mock.errors, 0)
+end)
+
+scenario("a slot's list against a player: a piece worn for what it does is listed and labelled 'PvP utility'; a right click pins a row's piece", function()
+    local ns = start(nil, function(state)
+        enhancement(state)
+        item(state, 1004, "Strong Belt", "INVTYPE_WAIST", { [AP] = 30 })
+        item(state, 2001, "Spider Belt", "INVTYPE_WAIST", {}, { lines = { ROOT_BREAK } })
+        item(state, 2002, "Better Belt", "INVTYPE_WAIST", { [AP] = 50 })
+        item(state, 2003, "Dull Belt", "INVTYPE_WAIST", { [AP] = 1 })
+        Mock.wear(6, 1004)
+    end)
+    gear(ns, { [6] = { entry(2001, { kind = "d", name = 1, zone = 7 }), entry(2002, { kind = "q", name = 2 }), entry(2003) } },
+        { "Maexxna's Cousin", "A Belt" }, { [7] = "Somewhere" })
+    open()
+    click(ns, "Waist")
+    local rows = listed(ns)
+    equal(#rows, 1, "against a monster: only what is better")
+    check(string.find(rows[1], "^Better Belt %+[%d%.]+ Quest: A Belt$"), rows[1])
+    ns.Loadout.SetTargetKey("player")
+    Mock.frame()
+    rows = listed(ns)
+    equal(#rows, 2, "against a player the belt that breaks a root is listed too - and no other lesser piece")
+    equal(rows[2], "Spider Belt ? PvP utility: breaks a root (30 min) - Dungeon: Maexxna's Cousin, Somewhere")
+    equal(ns.UpgradeList.list.rows[2].utility, "breaks a root (30 min)")
+    -- a right click on a row: always wear this
+    ns.UpgradeList.Pin(ns.UpgradeList.list.rows[2])
+    equal(ns.Loadout.Pins()[6], 2001)
+    check(printed("Pinned to Waist: Spider Belt"), "said in chat")
+    Mock.frame()
+    local row, _, _, note = rowOf(ns, "Waist")
+    equal(row.pinMissing, 2001, "it is not yours: Mine cannot wear it")
+    check(string.find(Mock.plain(note or ""), "your pinned piece is not among your gear", 1, true), tostring(note))
+    equal(#Mock.errors, 0)
+end)
+
+scenario("against a player a 'Carry (PvP)' bar hangs under the window: what breaks you out or gets you away - yours first, with their count, the rest stepped back (his pick: a 'carry' group)", function()
+    local function world(state)
+        enhancement(state)
+        item(state, 5634, "Free Action Potion", nil, {}, { minLevel = 20 })
+        item(state, 20008, "Living Action Potion", nil, {}, { minLevel = 47 })
+        item(state, 3387, "Limited Invulnerability Potion", nil, {}, { minLevel = 45 })
+        item(state, 2459, "Swiftness Potion", nil, {}, { minLevel = 5 })
+        item(state, 9421, "Major Healthstone", nil, {}, { minLevel = 48 })
+        item(state, 10646, "Goblin Sapper Charge", nil, {})
+        Mock.carry(0, 5, 3387, { count = 3 })
+        Mock.carry(0, 6, 9421)
+    end
+    local ns = start(nil, world)
+    local function names(rows)
+        local out = {}
+        for _, row in ipairs(rows) do
+            out[#out + 1] = row.name .. (row.have > 0 and (" x" .. row.have) or "")
+        end
+        return table.concat(out, " / ")
+    end
+    equal(names(ns.Consumes.Carry(60)), "Limited Invulnerability Potion x3 / Major Healthstone x1 / Free Action Potion / Living Action Potion / Swiftness Potion",
+        "yours first; then what the game has for your level; a sapper charge, a grenade, a bandage only when you carry one; what the game does not know is left out")
+    equal(names(ns.Consumes.Carry(30)), "Limited Invulnerability Potion x3 / Major Healthstone x1 / Free Action Potion / Swiftness Potion",
+        "what your level cannot drink yet is not offered (what you carry is shown all the same)")
+    local rows = ns.Consumes.Carry(60)
+    equal(rows[1].id, 3387)
+    equal(rows[3].have, 0)
+    equal(rows[3].id, 5634)
+    -- the bar: only against a player
+    open()
+    local W = ns.Window
+    equal(W.w.carry:IsShown(), false, "against a monster: no bar")
+    ns.Loadout.SetTargetKey("player")
+    Mock.frame()
+    equal(W.w.carry:IsShown(), true)
+    equal(Mock.plain(W.w.carryLabel:GetText()), "Carry (PvP)")
+    equal(W.carry[1].row.id, 3387)
+    equal(W.carry[1]:IsShown(), true)
+    equal(Mock.plain(W.carry[1].count:GetText()), "3")
+    equal(W.carry[2].row.id, 9421)
+    equal(Mock.plain(W.carry[2].count:GetText() or ""), "", "one: no number on it")
+    equal(W.carry[3].row.id, 5634)
+    equal(W.carry[3].icon.alpha, 0.45, "one you do not carry steps back")
+    equal(W.carry[1].icon.alpha, 1)
+    equal(W.carry[6]:IsShown(), false, "five of them: the sixth place is empty")
+    check(string.find(Mock.plain(W.CarryWords(W.carry[3].row)), "You carry none", 1, true), W.CarryWords(W.carry[3].row))
+    check(string.find(Mock.plain(W.CarryWords(W.carry[1].row)), "You carry 3", 1, true), W.CarryWords(W.carry[1].row))
+    check(string.find(Mock.plain(W.CarryWords(W.carry[1].row)), "not in the number", 1, true), "and it is said that the number does not count it")
+    ns.Loadout.SetTargetKey("same")
+    Mock.frame()
+    equal(W.w.carry:IsShown(), false, "back against a monster: gone")
+    -- nothing of the kind in the game or the bags: no bar against a player either
+    ns = start(nil, enhancement)
+    ns.Loadout.SetTargetKey("player")
+    open()
+    equal(ns.Window.w.carry:IsShown(), false)
+    equal(#Mock.errors, 0)
+end)
+
 scenario("under the stats: each set of the gear with its pieces and the bonuses that are on; hovering says all of it", function()
     local ns = start(nil, function(state)
         mightWorld(state, "(2) Set: +40 Attack Power.")
@@ -16694,6 +17446,8 @@ scenario("the logs' table is the generator's: a spec's best kills of a boss and 
             check(data.bosses[encounter], "a boss with a name: " .. encounter)
             check(row[1] >= row[2] and row[2] >= row[3] and row[3] >= row[4] and row[4] > 0, key .. ": best, 10th, 50th, 100th")
             check(row[5] > 0, "a kill takes time")
+            check(row[6] == nil or (row[6] >= 10 and row[6] < 100), key .. ": the share on other enemies, where it is a tenth or more")
+            check((row[6] == nil) == (row[7] == nil) and (row[7] == nil or (row[7] >= 2 and row[7] <= 4)), key .. ": with it, how many enemies (2 to 4)")
         end
         check(bosses > 0, key .. " has a boss")
         for _, cast in ipairs(spec.casts) do
@@ -16752,6 +17506,22 @@ scenario("the logs' spec is the tab's - a hunter's the spec in use - and a boss'
     check(string.find(G.Lines({ best = 900, tenth = 800, fiftieth = 700, hundredth = 600, seconds = 185, boss = "X", spec = "Y" })[1],
         "the usual kill took 3:05", 1, true), "five seconds past the minute is :05")
     equal(#G.Lines(nil), 0)
+    -- the weekly round of 2026-12-31: on some bosses a good part of the logged damage lands on other enemies
+    -- than the one most hit (Bandalar: 35% of an enhancement shaman's) - and a set's number is against one
+    equal(parse.others, nil, "a boss that stands alone: nothing said")
+    equal(#lines, 2)
+    ns.LogData = { read = "2026-12-31", bosses = { [3337] = "Bandalar, Summit Guardian" }, specs = {
+        ["SHAMAN/Enhancement"] = { kills = 50, ranks = 500, parses = { [3337] = { 1632, 1506, 1427, 1391, 124, 35 } }, casts = {} } } }
+    local wide = G.Parse("SHAMAN", "melee", 3337)
+    equal(wide.others, 35)
+    local said = G.Lines(wide)
+    equal(#said, 3)
+    equal(said[2], "In the kills read of it 35% of the damage landed on other enemies than the one most hit; your number is against one enemy ('/ll enemies').")
+    check(string.find(said[3], "A logged kill is a raid's", 1, true), said[3])
+    ns.LogData.specs["SHAMAN/Enhancement"].parses[3337][6] = 0
+    equal(G.Parse("SHAMAN", "melee", 3337).others, nil, "none to speak of: not said")
+    ns.LogData.specs["SHAMAN/Enhancement"].parses[3337][6] = "many"
+    equal(G.Parse("SHAMAN", "melee", 3337).others, nil, "not a number: not said")
     ns.LogData = nil
     equal(G.Parse("SHAMAN", "melee", 3349), nil, "no table: nothing")
     equal(G.Casts("SHAMAN", "melee"), nil)
@@ -16772,6 +17542,24 @@ scenario("against a raid boss the target's row sets your number against the best
     equal(W.TopWords().number, W.Number(set) .. " DPS \194\183 " .. share .. "% of best logged 1171")
     equal(W.TopWords().logged.best, 1171)
     equal(G.Of(W.view).boss, "The Wild King")
+    -- the whole raid with that boss picked on its tab: the row is his fight - his number against his best logged kill
+    L.SetTargetKey("raid:16597")
+    Mock.frame()
+    equal(W.TopWords().logged, nil, "the raid as a whole has no logged kill")
+    W.PickBoss(3349)
+    local king
+    for _, boss in ipairs(W.view.raid.bosses) do
+        king = king or (boss.id == 3349 and boss)
+    end
+    local kingWords = Mock.plain(W.TopWords().number)
+    local kingFirst = W.Number(king.number) .. " DPS \194\183 " .. math.floor(king.number / 1171 * 100 + 0.5) .. "% of best logged 1171"
+    equal(kingWords:sub(1, #kingFirst), kingFirst)
+    check(kingWords:find("whole raid " .. W.Number(W.view.raid.number), 1, true), kingWords)
+    equal(W.TopWords().logged.best, 1171)
+    W.PickBoss(nil)
+    equal(W.TopWords().logged, nil)
+    Mock.slash("target wild king")
+    Mock.frame()
     -- only a number that is damage a second is set against a damage log
     equal(G.Of({ ready = true, roleKey = "melee", role = { unit = "HPS" } }), nil)
     equal(G.Of({ ready = false, roleKey = "melee", role = { unit = "DPS" } }), nil, "a view that is not ready has none")
@@ -17532,6 +18320,7 @@ end)
 
 scenario("viewing as a built character: class, settings and sheet are its own, and yours come back whole", function()
     local ns = reporter()
+    Mock.slash("") -- (the window closed: a choice then redraws no row - which reads the target's store and clears the old field used below)
     realStats(ns)
     ns.ClassSpells = ROGUE_SPELLS
     local B, L = ns.Built, ns.Loadout
@@ -18069,23 +18858,29 @@ scenario("the window opens on what it last showed: the set is worked out again o
     settle()
     close()
     state.model.ap = state.model.ap + 100
-    reopen()
-    Mock.frame()
-    equal(L.stats.computes, sums + 1, "more attack power on the sheet")
+    local function waits(what)
+        -- (the user, 2026-12-31, "Wait for me": out of date, it opens on what it last showed and works nothing out
+        -- until asked - here by the tag off its top edge)
+        reopen()
+        Mock.frame()
+        equal(L.stats.computes, sums, what .. ": shown as it was, nothing worked out")
+        equal(W.waiting, true, what)
+        W.wait.scripts.OnClick(W.wait)
+        Mock.frame()
+        equal(L.stats.computes, sums + 1, what .. ": worked out when asked")
+        equal(W.waiting, false)
+    end
+    waits("more attack power on the sheet")
     -- ... a buff on you
     settle()
     close()
     state.auras = { "Some New Buff" }
-    reopen()
-    Mock.frame()
-    equal(L.stats.computes, sums + 1, "a buff came")
+    waits("a buff came")
     -- ... or five minutes gone by
     settle()
     close()
     state.now = state.now + W.REUSE_FOR + 1
-    reopen()
-    Mock.frame()
-    equal(L.stats.computes, sums + 1, "too long ago")
+    waits("too long ago")
     -- within the five minutes: as it stood
     settle()
     close()
@@ -18098,9 +18893,7 @@ scenario("the window opens on what it last showed: the set is worked out again o
     close()
     Mock.combat(true)
     Mock.combat(false)
-    reopen()
-    Mock.frame()
-    equal(L.stats.computes, sums + 1)
+    waits("a fight came and went")
     -- asked for while it is up: always
     settle()
     W.Refresh()
@@ -19090,6 +19883,66 @@ scenario("the bags' own event says nothing while nothing in them moved: an arrow
     equal(next(ns.errors), nil)
 end)
 
+-- (the user, 2026-12-29: "i'm having trouble clicking the healing tab" - "nvm it was just loading" - "maybe some
+-- better loading indicators")
+scenario("while a long sum runs the window says so: the clicked tab is lit at once, and a veil over the gear says how far it is", function()
+    local ns = start(nil, resistWorld)
+    local L, W, J = ns.Loadout, ns.Window, ns.Job
+    open()
+    equal(W.w.veil:IsShown(), false, "nothing under way: no veil")
+    local roles = L.Roles()
+    check(#roles >= 2, "two tabs at least")
+    local first, second = _G.LoadoutLabForeverRoleTab1, _G.LoadoutLabForeverRoleTab2
+    equal(first.lit, true)
+    equal(second.lit, false)
+    ticking(2)
+    J.BUDGET = 1
+    equal(W.VEIL_AFTER, 0.2, "a fifth of a second before the veil comes")
+    W.VEIL_AFTER = 0.04 -- (here: the third frame of a sum - this raid's sums are few frames long)
+    L.SetTargetKey(DEEPS)
+    Mock.frame()
+    equal(W.working, true, "a raid's sums are under way")
+    equal(W.w.veil:IsShown(), false, "not in the first blink: a short sum shows no veil")
+    local frames, seen, words = 0, false, nil
+    while (J.Busy() or W.working) and frames < 5000 do
+        Mock.frame()
+        frames = frames + 1
+        if W.w.veil:IsShown() and not seen then
+            seen = true
+            check(frames >= 2, "after the wait, not before: frame " .. frames)
+            equal(Mock.plain(W.w.target.number:GetText()), "working...", "the number's place says so too")
+        end
+        if W.w.veil:IsShown() then
+            words = Mock.plain(W.w.veil.words:GetText())
+        end
+    end
+    check(seen, "the veil came up while it worked (" .. frames .. " frames)")
+    check(string.find(words or "", "^Working it out"), tostring(words))
+    check(string.find(W.WorkingWords({ done = 3, of = 6 }), "fight 3 of 6", 1, true), W.WorkingWords({ done = 3, of = 6 }))
+    check(string.find(W.WorkingWords({ done = 7, of = 6 }), "what to swap", 1, true), "past the fights: the swaps - " .. W.WorkingWords({ done = 7, of = 6 }))
+    equal(W.WorkingWords(nil), "Working it out...")
+    Mock.frame()
+    equal(W.working, false)
+    equal(W.w.veil:IsShown(), false, "done: the veil is gone")
+    equal(L.progress, nil, "and nothing is left of how far it was")
+    check(not string.find(Mock.plain(W.w.target.number:GetText()), "working", 1, true), "the number is back: " .. Mock.plain(W.w.target.number:GetText()))
+    -- a tab clicked: lit at once, with "..." for its number - the set follows
+    second:Click()
+    equal(second.lit, true, "the clicked tab is lit before its set is worked out")
+    equal(first.lit, false)
+    check(string.find(Mock.plain(second.words:GetText()), "...", 1, true), "and says it is being worked out: " .. Mock.plain(second.words:GetText()))
+    frames = 0
+    while (frames < 2 or J.Busy() or W.working) and frames < 5000 do
+        Mock.frame()
+        frames = frames + 1
+    end
+    equal(second.lit, true)
+    equal(W.view.roleKey, roles[2], "the set shown is the tab's now")
+    check(not string.find(Mock.plain(second.words:GetText()), "...", 1, true), "no more dots: " .. Mock.plain(second.words:GetText()))
+    equal(#Mock.violations, 0, tostring(Mock.violations[1]))
+    equal(next(ns.errors), nil)
+end)
+
 scenario("one target's sum in slices - the searches, each consumable - comes to the same set, number and consumables", function()
     local function world()
         local ns = start(nil, function(state)
@@ -19492,11 +20345,3251 @@ scenario("'/ll as target' reads what the player wears by inspecting: their own s
     check(printed("Their gear was not read: not in a fight"), table.concat(Mock.printed, " | "))
     Mock.combat(false)
     Mock.slash("as me")
+    -- every run is kept for the report (the user, 2026-12-30: "it was kind of doing it as me" - and nothing told what a run had done)
+    local runs = ns.db.asRuns
+    check(type(runs) == "table" and #runs >= 3 and #runs <= B.RUNS_KEPT, "the last runs, five at most: " .. tostring(runs and #runs))
+    local read, refused
+    for _, kept in ipairs(runs) do
+        equal(kept.class, "ROGUE")
+        equal(kept.level, 29)
+        equal(kept.race, "Orc")
+        equal(kept.entered, true)
+        check(kept.role ~= nil and kept.mode ~= nil, "the role and the view it opened on")
+        read = kept.pieces == 3 and kept or read
+        refused = kept.problem == "not in a fight" and kept or refused
+        for key, value in pairs(kept) do
+            check(not tostring(value):find("Player%-1"), "no GUID in '" .. key .. "'")
+        end
+    end
+    check(read and read.problem == nil and read.mode == "mine", "the run that read three pieces")
+    check(refused and refused.pieces == 0 and refused.mode == "bis", "the run in a fight")
+    Mock.slash("diag")
+    equal(#(ns.cdb.report or ns.db.report).asRuns, #runs, "in the saved report")
     -- their name was never asked for
     equal(named, 0)
     _G.UnitClass, _G.UnitLevel, _G.UnitRace, _G.UnitName, _G.GetInventoryItemLink = unitClass, unitLevel, unitRace, unitName, itemLink
     _G.UnitExists, _G.UnitIsPlayer, _G.UnitGUID, _G.NotifyInspect, _G.CanInspect, _G.C_Timer = nil, nil, nil, nil, nil, nil
     equal(#Mock.violations, 0)
+    equal(next(ns.errors), nil)
+end)
+
+scenario("news that keeps coming does not keep the set from being shown: the sum under way goes on to its end and is shown, then the set is worked out once more", function()
+    local ns, state = reporter()
+    local L, W, J = ns.Loadout, ns.Window, ns.Job
+    for _ = 1, 80 do
+        Mock.frame()
+    end
+    local paints = 0
+    ns:Listen("WINDOW_DRAWN", function()
+        paints = paints + 1
+    end)
+    ticking(2)
+    J.BUDGET = 1
+    -- how long a sum takes with nothing in its way
+    W.Refresh()
+    local alone = 0
+    repeat
+        Mock.frame()
+        alone = alone + 1
+    until paints > 0 or alone > 500
+    check(alone >= 4 and alone < 500, "a sum of several frames: " .. alone)
+    for _ = 1, 4 * alone do
+        Mock.frame()
+    end
+    equal(J.Busy(), false, "the tabs' numbers are in too")
+    -- news every frame (the game telling of pieces, one after another): each used to throw the sum away and
+    -- start it anew - nothing was ever shown while it went on
+    local restarts, kept, before, causes = W.stats.restarts or 0, W.stats.kept or 0, paints, W.stats.causes.GEAR_CHANGED or 0
+    local first
+    for frame = 1, 10 * alone do
+        ns:Fire("GEAR_CHANGED")
+        Mock.frame()
+        if not first and paints > before then
+            first = frame
+        end
+    end
+    check(first and first <= alone + 2, "the first sum is shown as soon as a sum can be: frame " .. tostring(first) .. " of a sum of " .. alone)
+    check(paints - before >= 3, "and the set is worked out again as the news goes on: " .. (paints - before) .. " shown")
+    equal(W.stats.restarts or 0, restarts, "no sum was thrown away for news")
+    check((W.stats.kept or 0) > kept, "the sums that went on are counted")
+    equal(W.stats.causes.GEAR_CHANGED, causes + 10 * alone, "what the news was is counted, for the report")
+    -- the last news is real - a better helm in the bags: once the news stops, the set has it
+    item(state, 1003, "Best Helm", "INVTYPE_HEAD", { [AP] = 90 })
+    Mock.carry(0, 2, 1003)
+    Mock.fire("BAG_UPDATE_DELAYED")
+    for _ = 1, 6 * alone do
+        Mock.frame()
+    end
+    equal(W.working, false, "nothing is left under way")
+    equal(J.Busy(), false)
+    local _, piece = rowOf(ns, "Head")
+    equal(piece, "Best Helm", "the last news is in the set")
+    Mock.slash("diag")
+    local report = ns.cdb.report or ns.db.report
+    check(type(report.window.causes) == "table" and report.window.causes.GEAR_CHANGED > 0, "the report says what started the sums")
+    check(report.window.kept > 0)
+    -- A CHOICE OF YOURS IS NOT NEWS: the sum under way is for what you no longer ask - dropped, the new one at once
+    ns:Fire("GEAR_CHANGED")
+    Mock.frame()
+    equal(J.Running("view"), true, "a sum is under way")
+    restarts = W.stats.restarts or 0
+    L.SetTargetKey("boss")
+    Mock.frame()
+    equal(W.stats.restarts, restarts + 1, "thrown away for the choice")
+    for _ = 1, 6 * alone do
+        Mock.frame()
+    end
+    -- each kind of news goes the same way; a fight starting is no news (nothing is summed in one)
+    for _, message in ipairs({ "TALENTS_CHANGED", "SPELLS_CHANGED", "CONSUMES_CHANGED" }) do
+        ns:Fire("GEAR_CHANGED")
+        Mock.frame()
+        equal(J.Running("view"), true, "a sum is under way")
+        restarts = W.stats.restarts
+        ns:Fire(message)
+        Mock.frame()
+        equal(W.stats.restarts, restarts, message .. " is news")
+        for _ = 1, 6 * alone do
+            Mock.frame()
+        end
+        equal(W.working, false)
+    end
+    ns:Fire("GEAR_CHANGED")
+    Mock.frame()
+    restarts = W.stats.restarts
+    ns:Fire("COMBAT_END")
+    Mock.frame()
+    equal(W.stats.restarts, restarts + 1, "a fight's end starts the sum anew")
+    for _ = 1, 6 * alone do
+        Mock.frame()
+    end
+    -- ...and news after a choice does not throw the choice's sum away either
+    restarts, before = W.stats.restarts, paints
+    first = nil
+    for frame = 1, 10 * alone do
+        ns:Fire("GEAR_CHANGED")
+        Mock.frame()
+        if not first and paints > before then
+            first = frame
+        end
+    end
+    check(first and first <= 2 * alone + 2, "the choice's set is shown while the news goes on: frame " .. tostring(first))
+    equal(W.stats.restarts, restarts)
+    for _ = 1, 6 * alone do
+        Mock.frame()
+    end
+    equal(W.working, false)
+    -- a closed window: what was under way is dropped, and no "once more" is left over for the next opening
+    ns:Fire("GEAR_CHANGED")
+    Mock.frame()
+    ns:Fire("GEAR_CHANGED")
+    Mock.frame()
+    Mock.slash("")
+    equal(W.IsShown(), false)
+    equal(J.Running("view"), false)
+    open()
+    for _ = 1, 6 * alone do
+        Mock.frame()
+    end
+    equal(W.working, false)
+    equal(J.Busy(), false)
+    equal(next(ns.errors), nil)
+end)
+
+scenario("the veil is for a choice: news has the set worked out again under what is shown, with only 'working...' beside the name", function()
+    local ns, state = reporter()
+    local L, W, J = ns.Loadout, ns.Window, ns.Job
+    for _ = 1, 80 do
+        Mock.frame()
+    end
+    ticking(2)
+    J.BUDGET = 1
+    W.VEIL_AFTER = 0.02 -- (the second frame of a sum)
+    local function watch(frames)
+        local veil, label, number, took = false, false, false, 0
+        while (W.working or took == 0) and took < frames do
+            Mock.frame()
+            took = took + 1
+            veil = veil or W.w.veil:IsShown()
+            label = label or (W.working and W.w.working:IsShown())
+            number = number or string.find(Mock.plain(W.w.target.number:GetText() or ""), "working", 1, true) ~= nil
+        end
+        return veil, label, number, took
+    end
+    -- news: what is shown is the set you asked for, a moment old
+    equal(W.asked, false, "the set shown is the one asked for")
+    ns:Fire("GEAR_CHANGED")
+    local veil, label, number, took = watch(500)
+    check(took >= 4, "a sum of several frames: " .. took)
+    equal(veil, false, "no veil for news")
+    equal(number, false, "the number stays")
+    equal(label, true, "'working...' beside the name says it is being worked out again")
+    equal(W.working, false)
+    -- a choice: what is shown is not what you asked for - the veil
+    L.SetTargetKey("boss")
+    equal(W.asked, true)
+    veil, label, number = watch(500)
+    equal(veil, true, "the veil for a choice")
+    equal(number, true)
+    equal(W.asked, false, "shown: the set is the one asked for again")
+    equal(W.w.veil:IsShown(), false)
+    -- news while a choice's sum is under way: the veil stays until that set is shown
+    L.SetTargetKey(DEEPS)
+    Mock.frame()
+    equal(W.working, true, "the choice's sum is under way")
+    ns:Fire("GEAR_CHANGED")
+    Mock.frame()
+    equal(W.working, true, "and still is, with the news")
+    equal(W.asked, true, "still not shown")
+    veil = watch(500)
+    equal(W.asked, false)
+    -- a choice made just as an older sum ends: that sum's set is not the one asked for
+    ns:Fire("GEAR_CHANGED")
+    Mock.frame()
+    equal(J.Running("view"), true)
+    equal(L.SetTargetKey("boss"), true)
+    while J.Running("view") do
+        J.Step()
+    end
+    equal(W.asked, true, "the older sum is shown, but it is not what was asked for: the choice's own sum is still to come")
+    veil = watch(500)
+    equal(W.asked, false)
+    equal(next(ns.errors), nil)
+end)
+
+scenario("a built character's spell the game never tells does not keep its list open: asked for once, waited for a few seconds, then the list stands without it", function()
+    local ns, state = reporter(function(state)
+        state.idSpells = {
+            { id = 1759, name = "Sinister Strike", text = "An instant strike that causes 60 to 80 Physical damage.", cost = 45, powerType = 3 },
+        }
+    end)
+    realStats(ns)
+    ns.ClassSpells = ROGUE_SPELLS
+    local B, S = ns.Built, ns.Spells
+    local asks = {}
+    _G.C_Spell.RequestLoadSpellData = function(id)
+        asks[id] = (asks[id] or 0) + 1
+    end
+    equal(B.SPELL_WAIT, 5, "five seconds for the game to tell a spell's words")
+    equal(B.Enter("ROGUE", "Orc", 29), true)
+    for _ = 1, 40 do
+        Mock.frame()
+    end
+    S.Known()
+    S.Known()
+    equal(S.pending, true, "within the wait: the list is read again each time, should the words come")
+    check(next(asks) ~= nil, "what was not told is asked for")
+    for id, times in pairs(asks) do
+        equal(times, 1, "once, not at every reading: spell " .. id)
+    end
+    -- told within the wait: it is in
+    state.idSpells[2] = { id = 5277, name = "Evasion", text = "Increases your dodge chance by 50% for 15 sec.", powerType = 3 }
+    local names = {}
+    for _, spell in ipairs(S.Known()) do
+        names[spell.name] = true
+    end
+    check(names["Evasion"], "a spell told a moment later is in the list")
+    equal(S.pending, true, "others are still not told")
+    -- the wait over: the list stands as it is, and is not read again
+    state.now = state.now + B.SPELL_WAIT + 0.1
+    local list = S.Known()
+    equal(S.pending, false, "nothing is waited for any more")
+    local reads = S.stats.reads
+    equal(S.Known(), list, "the list stands")
+    S.Known()
+    equal(S.stats.reads, reads, "not read again")
+    -- another character: asked anew, waited for anew
+    equal(B.Enter("ROGUE", "Orc", 30), true)
+    S.Known()
+    equal(S.pending, true)
+    equal(asks[6762], 2, "asked once more for the new one")
+    equal(asks[408], 1, "and what only the new one has: once")
+    B.Leave()
+    equal(next(ns.errors), nil)
+end)
+
+scenario("a tank's stats under the gear: health, armor and the share it stops, dodge, parry, block - and how often a crit or a crushing blow lands", function()
+    local ns = start({ class = "WARRIOR" }, tankWorld)
+    Mock.slash("role tank")
+    open()
+    local W = ns.Window
+    local view = W.view
+    check(view.tank, "the table speaks")
+    local lines = W.StatWords(view)
+    check(#lines >= 1 and #lines <= 2, "one or two lines: " .. #lines)
+    local all = Mock.plain(table.concat(lines, " | "))
+    local function has(words)
+        check(string.find(all, words, 1, true), "'" .. words .. "' in: " .. all)
+    end
+    local t = view.tank
+    has("Health 9,750 (-250)")
+    has("Armor ")
+    has(string.format("Reduction %.1f%%", t.table.armor * 100))
+    has(string.format("Dodge %.1f%% (+%.1f)", t.table.dodge, t.table.dodge - t.nowTable.dodge))
+    has(string.format("Crit taken %.1f%%", t.table.crit))
+    has(string.format("Crush taken %.1f%%", t.table.crush))
+    check(t.table.crush > 0, "a boss crushes")
+    -- what is for the better is green: more health, fewer crits taken; what a tank cannot do is left out,
+    -- but crits and crushing blows are said even at none
+    local raw = table.concat(W.TankStatWords({
+        start = { health = 5000, armor = 4000 }, state = { health = 5200, armor = 4000 },
+        nowTable = { armor = 0.4, dodge = 10, parry = 0, block = 0, crit = 5.6, crush = 15 },
+        table = { armor = 0.4, dodge = 9, parry = 0, block = 0, crit = 4.6, crush = 0 },
+    }), " ")
+    local plain = Mock.plain(raw)
+    check(string.find(plain, "Health 5,200 (+200)", 1, true), plain)
+    check(string.find(plain, "Armor 4,000", 1, true) and not string.find(plain, "Armor 4,000 (", 1, true), "no change: none said - " .. plain)
+    check(string.find(plain, "Reduction 40.0%", 1, true), plain)
+    check(string.find(plain, "Crit taken 4.6% (-1.0)", 1, true), plain)
+    check(string.find(plain, "Crush taken 0.0% (-15.0)", 1, true), plain)
+    check(not string.find(plain, "Parry", 1, true) and not string.find(plain, "Block", 1, true), "no parry, no block: left out - " .. plain)
+    local good = string.match(raw, "(|c%x%x%x%x%x%x%x%x)%(%+200%)")
+    local bad = string.match(raw, "(|c%x%x%x%x%x%x%x%x)%(%-1%.0%)", (string.find(raw, "Dodge", 1, true)))
+    check(good and bad and good ~= bad, "less dodge is for the worse")
+    equal(string.match(raw, "Crit taken.-(|c%x%x%x%x%x%x%x%x)%(%-1%.0%)"), good, "fewer crits taken is for the better")
+    equal(string.match(raw, "Crush taken.-(|c%x%x%x%x%x%x%x%x)%(%-15%.0%)"), good, "and fewer crushing blows")
+    equal(#W.TankStatWords({}), 0, "nothing told: nothing said")
+    local none = Mock.plain(table.concat(W.TankStatWords({ start = { health = 1 }, state = { health = 1 },
+        nowTable = { crit = 0, crush = 0 }, table = { crit = 0, crush = 0 } }), " "))
+    check(string.find(none, "Crit taken 0.0%", 1, true) and string.find(none, "Crush taken 0.0%", 1, true), "none at all is said too: " .. none)
+    check(not string.find(none, "Dodge", 1, true) and not string.find(none, "Armor", 1, true), none)
+    -- who has no mana (energy, rage) is not told of mana: Intellect on the gear makes none
+    local function melee(power)
+        local state = { ap = 1000, crit = 20, hit = 5, manaMax = 1485, mp5Casting = 74, health = 5000, power = power }
+        return Mock.plain(table.concat(W.StatWords({ roleKey = "melee", model = { state = state, setState = state, weights = {} } }), " | "))
+    end
+    check(string.find(melee("mana"), "Mana 1,485", 1, true) and string.find(melee("mana"), "mp5 74", 1, true), melee("mana"))
+    check(string.find(melee(nil), "Mana 1,485", 1, true), "not told what it spends: as before")
+    for _, power in ipairs({ "energy", "rage" }) do
+        local said = melee(power)
+        check(string.find(said, "AP 1,000", 1, true) and string.find(said, "Health 5,000", 1, true), said)
+        check(not string.find(said, "Mana", 1, true) and not string.find(said, "mp5", 1, true), power .. ": no mana rows - " .. said)
+    end
+    equal(next(ns.errors), nil)
+end)
+
+scenario("a set bonus that restores energy is energy coming in: so much a second, at the rate measured for the dungeon sets' proc", function()
+    local ns = start()
+    local I, M = ns.Items, ns.Model
+    equal(I.ENERGY_PROCS, 0.8, "0.8 a minute: WoWSims Forever's measurement of the rogue dungeon sets' proc (EV-0144)")
+    equal(I.ENERGY_PROCS_OF.DRUID, 1, "the druid's: 1 a minute")
+    local said = I.ReadLines({
+        { leftText = "Darkmantle Cap" },
+        { leftText = "Darkmantle Armor (0/8)" },
+        { leftText = "(2) Set: +40 Attack Power." },
+        { leftText = "(4) Set: Chance on melee attack to restore 35 energy." },
+        { leftText = "(6) Set: Your finishing moves have a 5% chance to restore 30 energy." },
+        { leftText = "(7) Set: 5% chance on melee attack to restore 20 energy." },
+        { leftText = "(8) Set: Increases your maximum Energy by 10." },
+    })
+    equal(#said.set.bonuses, 5)
+    local kill = I.ReadLines({ { leftText = "Killer's Cap" }, { leftText = "Killer's Garb (0/3)" },
+        { leftText = "(2) Set: Killing a target restores 20 energy." } })
+    equal(kill.set.bonuses[1].adds, nil, "energy for something else than a melee attack's chance: not read")
+    equal(said.set.bonuses[4].adds, nil, "a chance that is said is not the measured one: not read")
+    equal(said.set.bonuses[5].adds, nil, "a bigger bar is not energy coming in")
+    near(said.set.bonuses[2].adds.flat.energy, 35 * 0.8 / 60)
+    equal(said.set.bonuses[2].adds.estimate, true, "an estimate: the words say no rate")
+    equal(said.set.bonuses[3].adds, nil, "a chance of its own on something else: not this proc, not read")
+    -- a druid's goes off once a minute
+    local druid = start({ class = "DRUID" })
+    local paw = druid.Items.ReadLines({
+        { leftText = "Feralheart Cowl" },
+        { leftText = "Feralheart Raiment (0/8)" },
+        { leftText = "(4) Set: Chance on melee attack to restore 35 energy." },
+    })
+    near(paw.set.bonuses[1].adds.flat.energy, 35 / 60)
+    -- it reaches what a piece gives, and a role that weighs it
+    local out = ns.Worth.Outputs({ flat = { energy = 0.5 }, rating = {}, percent = {} }, { str = 100, agi = 80, sta = 120, int = 150, spi = 90 }, nil, false)
+    near(out.energy, 0.5)
+    local worth = ns.Worth.Score(out, { weights = { energy = 4 }, percent = {}, dps = {} })
+    near(worth, 2)
+    -- the model: more energy a second, more strikes
+    M.PACED_SHARE = 1
+    local sinister = { name = "Sinister Strike", kind = "damage", school = "physical", weapon = 1, flat = 68, over = 0, cast = 0, cooldown = 0, cost = 45, power = "energy" }
+    near(partOf(M.Dps("melee", modelState(), { sinister }), "Sinister Strike").uses, 10 / 45)
+    near(partOf(M.Dps("melee", M.Apply(modelState(), { energy = 1 }), { sinister }), "Sinister Strike").uses, 11 / 45, "eleven a second")
+    local weighed = M.Weights("melee", modelState(), { sinister })
+    check((weighed.weights.energy or 0) > 0, "a point of energy a second is worth damage to who spends energy")
+    equal(M.Weights("melee", modelState(), { STORMSTRIKE }).weights.energy, nil, "nothing of this one's costs energy: not weighed")
+    equal(next(ns.errors), nil)
+end)
+
+scenario("'/ll as check talents <class>': would the game tell another class's talents - with your config, with the view as it stands, and with a view opened for that class", function()
+    local ns, state = start(nil, rogueWorld)
+    local B = ns.Built
+    local traits, talents, spec, consts, spellName = _G.C_Traits, _G.C_ClassTalents, _G.C_SpecializationInfo, _G.Constants, _G.C_Spell.GetSpellName
+    local VIEW, OWN = -3, 777
+    local opened
+    _G.Constants = { TraitConsts = { VIEW_TRAIT_CONFIG_ID = VIEW } }
+    _G.C_SpecializationInfo = { GetSpecializationInfoForClassID = function(class, index) return class == 4 and index == 1 and 1488 or nil end,
+        GetNumSpecializationsForClassID = function() return 1 end }
+    _G.C_ClassTalents = {
+        GetActiveConfigID = function() return OWN end,
+        GetTraitTreeForSpec = function(id) return id == 1488 and 1089 or nil end,
+        InitializeViewLoadout = function(id, level) opened = { id, level } end,
+    }
+    local WORDS = { [11] = "Increases your chance to hit with melee weapons by 1%.", [12] = "An instant strike that deals 110% weapon damage.", [13] = "" }
+    _G.C_Traits = {
+        GetTreeNodes = function(tree) return tree == 1089 and { 1, 2, 3 } or nil end,
+        GetGroupDisplayInfoByTreeID = function(tree) return tree == 1089 and { { name = "Assassination" }, { name = "Combat" }, { name = "Subtlety" } } or nil end,
+        GetNodeInfo = function(config, node)
+            if config == VIEW and opened then
+                return { ID = node, entryIDs = { 10 + node }, maxRanks = node == 2 and 1 or 5 }
+            end
+            return { ID = 0, entryIDs = {} } -- (a node of a tree that is not the config's: nothing)
+        end,
+        GetTraitDescription = function(entry) return WORDS[entry] end,
+        GetEntryInfo = function(_, entry) return { definitionID = 100 + entry } end,
+        GetDefinitionInfo = function(definition) return { spellID = 1000 + definition } end,
+    }
+    _G.C_Spell.GetSpellName = function(id) return ({ [1111] = "Precision", [1112] = "Hemorrhage" })[id] end
+    Mock.printed = {}
+    Mock.slash("as check talents rogue")
+    local record = ns.cdb.builtTalents
+    check(type(record) == "table", "kept with the character")
+    equal(record.class, "ROGUE")
+    equal(record.tree, 1089)
+    equal(record.count, 3)
+    equal(table.concat(record.groups, ","), "Assassination,Combat,Subtlety")
+    equal(record.ways.own.nodes, 0, "your own config knows no node of another class's tree")
+    equal(record.ways.view.nodes, 0, "nor the view before it was opened for the class")
+    equal(opened[1], 1488, "a view loadout opened for the class's spec")
+    equal(opened[2], 60)
+    equal(record.opened, true)
+    local way = record.ways.opened
+    equal(way.nodes, 3)
+    equal(way.entries, 3)
+    equal(way.texts, 2, "words for two of the three")
+    equal(way.spells, 3)
+    equal(way.samples[2].name, "Hemorrhage")
+    equal(way.samples[2].max, 1)
+    equal(way.samples[2].spell, 1112)
+    check(string.find(way.samples[2].text, "110% weapon damage", 1, true))
+    check(printed("Rogue talents: a tree of 3 (Assassination, Combat, Subtlety)"), table.concat(Mock.printed, " | "))
+    check(printed("With your own talents' config: 0 read"), table.concat(Mock.printed, " | "))
+    check(printed("With a view opened for the class: 3 read, 2 with words"), table.concat(Mock.printed, " | "))
+    check(printed("/reload"), "how it gets saved")
+    equal(ns.as, nil, "the check alone changes nothing")
+    Mock.slash("diag")
+    equal((ns.cdb.report or ns.db.report).builtTalents.ways.opened.texts, 2, "in the report")
+    -- in a fight no view is opened
+    opened = nil
+    Mock.combat(true)
+    Mock.printed = {}
+    Mock.slash("as check talents rogue")
+    equal(opened, nil)
+    equal(ns.cdb.builtTalents.opened, nil)
+    equal(ns.cdb.builtTalents.ways.opened, nil)
+    check(printed("no view was opened: in a fight"), table.concat(Mock.printed, " | "))
+    Mock.combat(false)
+    -- what cannot be asked says so
+    Mock.printed = {}
+    Mock.slash("as check talents bard")
+    check(printed("no class 'bard'"), table.concat(Mock.printed, " | "))
+    Mock.printed = {}
+    Mock.slash("as check talents mage")
+    check(printed("the game named no talent tree for the class"), table.concat(Mock.printed, " | "))
+    _G.C_Traits = nil
+    Mock.printed = {}
+    Mock.slash("as check talents rogue")
+    check(printed("the game has no talent API here"), table.concat(Mock.printed, " | "))
+    _G.C_Traits, _G.C_ClassTalents, _G.C_SpecializationInfo, _G.Constants, _G.C_Spell.GetSpellName = traits, talents, spec, consts, spellName
+    equal(#Mock.violations, 0)
+    equal(next(ns.errors), nil)
+end)
+
+local INSTANT6 = "Use: Coats a weapon with poison that lasts for 30 minutes. Each strike has a 20% chance of poisoning the enemy which instantly inflicts 112 to 148 Nature damage. 115 charges."
+local INSTANT5 = "Use: Coats a weapon with poison that lasts for 30 minutes. Each strike has a 20% chance of poisoning the enemy which instantly inflicts 92 to 118 Nature damage. 105 charges."
+local DEADLY4 = "Use: Coats a weapon with poison that lasts for 30 minutes. Each strike has a 30% chance of poisoning the enemy for 108 Nature damage over 12 sec. Stacks up to 5 times on a single target. 105 charges."
+
+scenario("a poison's words: its chance a strike, and what it lands at once or over time, in stacks", function()
+    local ns = start()
+    local C = ns.Consumes
+    local instant = C.Parse("Instant Poison VI", { INSTANT6 })
+    equal(instant.kind, "poison")
+    equal(instant.poison.chance, 20)
+    equal(instant.poison.hit, 130)
+    equal(instant.poison.over, nil)
+    equal(instant.poison.school, "nature")
+    equal(instant.minutes, 30)
+    local deadly = C.Parse("Deadly Poison IV", { DEADLY4 })
+    equal(deadly.kind, "poison")
+    equal(deadly.poison.chance, 30)
+    equal(deadly.poison.over, 108)
+    equal(deadly.poison.seconds, 12)
+    equal(deadly.poison.stacks, 5)
+    equal(deadly.poison.hit, nil)
+    -- a poison that deals nothing (it slows, it dulls the mind) is no pick: not read as one
+    local crippling = C.Parse("Crippling Poison", { "Use: Coats a weapon with poison that lasts for 30 minutes. Each strike has a 30% chance of poisoning the enemy, slowing their movement speed by 50% for 12 sec." })
+    check(not crippling or crippling.kind ~= "poison", "no damage: no poison pick")
+    equal(next(ns.errors), nil)
+end)
+
+scenario("the model counts a poison as its weapon's chance on a hit: no crits, and one that stacks is worth its stacks while a strike keeps it up", function()
+    local ns = start()
+    local M = ns.Model
+    local function amount(result, name)
+        local part = partOf(result, name)
+        return part and part.amount or 0, part
+    end
+    local bare = M.Dps("melee", modelState(), {})
+    -- at once: a share of the main hand's hits, each for the amount - less the target's miss and resistance, never a crit
+    local with = modelState()
+    with.itemProcs = { { name = "Instant Poison VI", kind = "chance", rate = 20, flat = 130, school = "nature", hand = "main", noCrit = true } }
+    local once, part = amount(M.Dps("melee", with, {}), "Instant Poison VI")
+    check(once > 0, "counted")
+    local crits = modelState()
+    crits.itemProcs = { { name = "Instant Poison VI", kind = "chance", rate = 20, flat = 130, school = "nature", hand = "main" } }
+    local critting = amount(M.Dps("melee", crits, {}), "Instant Poison VI")
+    check(critting > once * 1.01, "the same effect that can crit lands more: " .. critting .. " and " .. once)
+    near(part.each * part.uses, once)
+    near(M.Dps("melee", with, {}).total, bare.total + once, "added to the rest, which stands")
+    -- in stacks: five of 108 over 12 seconds are 45 a second while it holds; a strike every few seconds holds it
+    local function deadly(rate, fight)
+        local state = modelState(fight and { target = M.Target({ offset = 3, fight = fight }, 60) } or nil)
+        state.itemProcs = { { name = "Deadly Poison IV", kind = "chance", rate = rate, over = 108, seconds = 12, stacks = 5, school = "nature", hand = "main", noCrit = true } }
+        local got, row = amount(M.Dps("melee", state, {}), "Deadly Poison IV")
+        return got, row, state
+    end
+    local usual, row, state = deadly(30)
+    local taken = (1 - M.Resisted(state, "nature")) * M.Taken(state, "nature")
+    check(usual > 0 and usual < 45 * taken, "never more than five stacks: " .. usual)
+    local sure = deadly(100, 100000)
+    check(sure > 44 * taken * 0.8 and sure <= 45 * taken + 1e-6, "every hit poisons, a fight without end: the five stacks whole, less what misses - " .. sure)
+    local seldom = deadly(1)
+    check(seldom < usual / 3, "a chance in a hundred seldom holds it: " .. seldom)
+    -- one that misses (the target's spell miss) starts no time anew: with every one landing it holds better
+    local sureHit = modelState({ spellHit = 100 })
+    sureHit.itemProcs = { { name = "Deadly Poison IV", kind = "chance", rate = 30, over = 108, seconds = 12, stacks = 5, school = "nature", hand = "main", noCrit = true } }
+    local landing = amount(M.Dps("melee", sureHit, {}), "Deadly Poison IV")
+    check(landing > usual * 1.01, "none missing: " .. landing .. " over " .. usual)
+    local short = deadly(30, 15)
+    check(short < usual, "a short fight is over before the stacks are whole: " .. short .. " under " .. usual)
+    equal(next(ns.errors), nil)
+end)
+
+scenario("a rogue's supplies hold a poison for each weapon: the one that adds most to the number, of those its level can use", function()
+    local ns, state = start({ class = "ROGUE" }, function(state)
+        potion(state, 8928, "Instant Poison VI", INSTANT6)
+        potion(state, 8927, "Instant Poison V", INSTANT5)
+        potion(state, 8985, "Deadly Poison IV", DEADLY4)
+        potion(state, 6947, "Not A Poison At All", INSTANT6) -- (the id is another thing to this client)
+        potion(state, 12404, "Dense Sharpening Stone", "Use: Increase sharp weapon damage by 8 for 30 minutes.")
+        state.items[8928].minLevel, state.items[8927].minLevel, state.items[8985].minLevel = 60, 52, 54
+    end)
+    consumables(ns, { { 12404, sub = 9 } }, {})
+    local C, M = ns.Consumes, ns.Model
+    equal(C.POISON_CLASSES.ROGUE, true)
+    local function pick(level, more)
+        local st = modelState(more)
+        return C.Pick({ roleKey = "melee", state = st, abilities = {}, level = level, rates = { weaponSpeed = 3 }, talents = ns.Talents.NONE }), st
+    end
+    local function poisons(result)
+        local by = {}
+        for _, one in ipairs(result.picks) do
+            if one.kind == "poison" then
+                by[one.hand] = one
+            end
+        end
+        return by
+    end
+    -- one weapon: one poison, on the main hand
+    local result, st = pick(60)
+    local by = poisons(result)
+    check(by.main, "a poison on the main hand")
+    equal(by.off, nil, "no off hand: none there")
+    check(by.main.gain > 0, "it adds to the number")
+    check(by.main.name == "Instant Poison VI" or by.main.name == "Deadly Poison IV", tostring(by.main.name))
+    near(result.total, M.Dps("melee", st, {}).total + by.main.gain, "the number with it")
+    for _, one in ipairs(result.picks) do
+        check(one.kind ~= "weapon", "a stone would sit where the poison sits: not proposed to who has poisons")
+    end
+    check(string.find(by.main.source, "Poisons", 1, true), "where it comes from: " .. tostring(by.main.source))
+    -- two weapons: one each; the stacking poison is not counted twice over
+    result, st = pick(60, { off = { dps = 40, speed = 1.8, extra = 0, mod = 1 } })
+    by = poisons(result)
+    check(by.main and by.off, "one on each weapon")
+    local both = result.total - M.Dps("melee", st, {}).total
+    near(by.main.gain + by.off.gain, both, "their gains are the whole of what they add")
+    -- the same stacking poison on both weapons is ONE poison on the enemy, kept up by the hits of both
+    local list = C.Poisons(60)
+    equal(#list, 2, "the best rank of each family")
+    local instant, deadly = list[1], list[2]
+    equal(instant.known.name, "Instant Poison VI")
+    equal(deadly.known.name, "Deadly Poison IV")
+    local one = C.WithPoisons(st, deadly, deadly).itemProcs
+    equal(#one, 1, "one poison")
+    equal(one[1].hand, nil, "of both hands")
+    equal(one[1].noCrit, true)
+    local two = C.WithPoisons(st, instant, deadly).itemProcs
+    equal(#two, 2)
+    equal(two[1].hand, "main")
+    equal(two[1].flat, 130)
+    equal(two[2].hand, "off")
+    equal(two[2].stacks, 5)
+    equal(#C.WithPoisons(st, instant, instant).itemProcs, 2, "one that lands at once is each weapon's own")
+    equal(st.itemProcs, nil, "the state it was given is left as it was")
+    if by.main.name == by.off.name and by.main.name == "Deadly Poison IV" then
+        check(both <= 45, "never more than its five stacks: " .. both)
+    end
+    -- by level: 60's is not for 55 - the next rank down, and the stacking one of 54
+    result = pick(55)
+    by = poisons(result)
+    check(by.main and by.main.name ~= "Instant Poison VI", "level 55 cannot use the poison of 60: " .. tostring(by.main and by.main.name))
+    result = pick(20)
+    equal(poisons(result).main, nil, "nothing its level can use")
+    -- what the id is to this client is checked by its name
+    for _, one in ipairs(pick(60).picks) do
+        check(one.name ~= "Not A Poison At All")
+    end
+    -- a poison the game has not told of yet is waited for, like any consumable
+    local early = start({ class = "ROGUE" }, function(state)
+        potion(state, 8928, "Instant Poison VI", INSTANT6, { unknown = true })
+    end)
+    consumables(early, {}, {})
+    local soon = early.Consumes.Pick({ roleKey = "melee", state = modelState(), abilities = {}, level = 60, rates = {}, talents = early.Talents.NONE })
+    check(soon.waiting >= 1, "asked for, and counted as not told yet: " .. soon.waiting)
+    -- nobody else has poisons - and keeps the stone
+    local shaman = start(nil, function(state)
+        potion(state, 8928, "Instant Poison VI", INSTANT6)
+        potion(state, 12404, "Dense Sharpening Stone", "Use: Increase sharp weapon damage by 8 for 30 minutes.")
+    end)
+    consumables(shaman, { { 12404, sub = 9 } }, {})
+    local other = shaman.Consumes.Pick({ roleKey = "melee", state = modelState(), abilities = {}, level = 60, rates = { weaponSpeed = 3 }, talents = shaman.Talents.NONE })
+    local stone
+    for _, one in ipairs(other.picks) do
+        check(one.kind ~= "poison", "a shaman has no poisons")
+        stone = stone or one.kind == "weapon"
+    end
+    check(stone, "and is still offered a stone")
+    equal(next(ns.errors), nil)
+end)
+
+-- a warrior who tanks, with a sheet the damage model can read and a choice in two slots: a helm of dodge
+-- or of attack power, a chest of health or of attack power
+local function bruteWorld(state)
+    tankWorld(state, { ap = 1000, crit = 15, haste = 0 })
+    state.sheet.swing = { 100, 150, 2 }
+    state.sheet.hit.melee = 5
+    item(state, 1003, "Brute Helm", "INVTYPE_HEAD", { [AP] = 300 })
+    item(state, 1011, "Guard Chest", "INVTYPE_CHEST", { [HEALTH] = 1500 })
+    item(state, 1012, "Brute Chest", "INVTYPE_CHEST", { [AP] = 100 })
+    item(state, 1091, "Sword", "INVTYPE_WEAPONMAINHAND", { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 40 })
+    Mock.wear(5, 1011)
+    Mock.wear(16, 1091)
+    Mock.carry(0, 2, 1003)
+    Mock.carry(0, 3, 1012)
+end
+
+scenario("a tank's set, damage heavy: the most damage whose effective health stays above a share of the mitigation set's", function()
+    local ns, state = start({ class = "WARRIOR" }, bruteWorld)
+    local L, W = ns.Loadout, ns.Window
+    Mock.slash("role tank")
+    open()
+    equal(L.TankMode(), "mitigation", "as ever, until you say otherwise")
+    equal(L.TankFloor(), 85)
+    local view = W.view
+    equal(rowOf(ns, "Head").pick.piece.name, "Nimble Helm")
+    equal(rowOf(ns, "Chest").pick.piece.name, "Guard Chest", "the chest of health stays")
+    equal(view.tankDamage, nil)
+    local mitigation = view.tank.set
+    equal(select(2, L.NumberOf(view)), "effective health")
+    -- damage heavy: the helm of attack power costs little health - the chest of attack power would break the floor
+    equal(L.SetTankMode("damage"), true)
+    Mock.frame()
+    view = W.view
+    local damage = view.tankDamage
+    check(type(damage) == "table" and type(damage.set) == "number", "a damage number: " .. tostring(view.tankDamage and view.tankDamage.why))
+    equal(rowOf(ns, "Head").pick.piece.name, "Brute Helm")
+    equal(rowOf(ns, "Chest").pick.piece.name, "Guard Chest", "the chest of health stays: without it the set would fall under the floor")
+    near(damage.mitigation, mitigation, "the mitigation set's effective health, to measure against")
+    check(damage.ehp >= 0.85 * mitigation and damage.ehp < mitigation, "above the floor, under the mitigation set's: " .. damage.ehp .. " of " .. mitigation)
+    check(damage.set > damage.mitigationDps, "more damage than the mitigation set does: " .. damage.set .. " over " .. damage.mitigationDps)
+    equal(damage.floor, 85)
+    near(view.tank.set, damage.ehp, "the tank's own numbers are the set's")
+    local value, unit = L.NumberOf(view)
+    near(value, damage.set)
+    equal(unit, "DPS")
+    local words = W.TopWords().number
+    check(string.find(words, W.Number(damage.set) .. " DPS", 1, true), words)
+    check(string.find(words, W.Number(damage.ehp) .. " effective health", 1, true), words)
+    check(string.find(words, math.floor(damage.ehp / mitigation * 100 + 0.5) .. "% of the mitigation set's", 1, true), words)
+    -- the stats under the gear are still a tank's
+    check(string.find(Mock.plain(table.concat(W.StatWords(view), " ")), "Crit taken", 1, true), "the tank's stats stand")
+    -- a lower floor lets the chest go too; a floor of 99 lets nothing go
+    equal(L.SetTankFloor(80), true)
+    Mock.frame()
+    equal(rowOf(ns, "Head").pick.piece.name, "Brute Helm")
+    equal(rowOf(ns, "Chest").pick.piece.name, "Brute Chest")
+    check(W.view.tankDamage.set > damage.set, "more damage for less health")
+    check(W.view.tankDamage.ehp >= 0.80 * mitigation, "above its own floor")
+    equal(L.SetTankFloor(99), true)
+    Mock.frame()
+    equal(rowOf(ns, "Head").pick.piece.name, "Nimble Helm", "nothing may go: the mitigation set stands")
+    near(W.view.tankDamage.ehp, mitigation)
+    check(string.find(W.TopWords().number, "DPS", 1, true), "its damage is said all the same")
+    equal(L.SetTankFloor(30), false, "a floor from 50 to 100")
+    equal(L.SetTankFloor(101), false)
+    equal(L.SetTankFloor("x"), false)
+    equal(L.TankFloor(), 99)
+    -- the shield stays in hand, whatever a two-handed weapon would do
+    L.SetTankFloor(50)
+    item(state, 1092, "Great Axe", "INVTYPE_2HWEAPON", { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 60 })
+    item(state, 1093, "Wall Shield", "INVTYPE_SHIELD", { RESISTANCE0_NAME = 3000 })
+    Mock.carry(0, 4, 1092)
+    Mock.carry(0, 5, 1093)
+    Mock.fire("BAG_UPDATE_DELAYED")
+    Mock.frame()
+    Mock.frame()
+    check(W.view.tankDamage and W.view.tankDamage.set, "a damage set")
+    equal(rowOf(ns, "Off hand").pick.piece.name, "Wall Shield", "the shield the mitigation set tanks with is kept")
+    equal(rowOf(ns, "Main hand").pick.piece.name, "Sword", "so no two-handed axe, though it hits harder and the floor would let it")
+    -- back to mitigation
+    equal(L.SetTankMode("mitigation"), true)
+    Mock.frame()
+    equal(W.view.tankDamage, nil)
+    equal(rowOf(ns, "Head").pick.piece.name, "Nimble Helm")
+    equal(L.SetTankMode("threat"), false, "two modes")
+    equal(next(ns.errors), nil)
+end)
+
+scenario("the tank's two buttons: Mitigation and Damage side by side on a tank's tab, and the same by command", function()
+    local ns = start({ class = "WARRIOR" }, bruteWorld)
+    local L, W = ns.Loadout, ns.Window
+    Mock.slash("role tank")
+    open()
+    local mit, dmg = _G.LoadoutLabForeverTankMitigation, _G.LoadoutLabForeverTankDamage
+    check(mit and dmg, "two buttons")
+    equal(mit:IsShown(), true)
+    equal(dmg:IsShown(), true)
+    local function chips()
+        return table.concat(W.TopWords().chips, " | ")
+    end
+    check(string.find(chips(), "Mitigation", 1, true) and string.find(chips(), "Damage", 1, true), chips())
+    equal(mit.tinted, "lit", "the one chosen is lit")
+    equal(dmg.tinted, nil)
+    dmg:Click()
+    equal(L.TankMode(), "damage")
+    Mock.frame()
+    equal(dmg.tinted, "lit")
+    equal(mit.tinted, nil)
+    check(W.view.tankDamage, "the damage set")
+    mit:Click()
+    Mock.frame()
+    equal(L.TankMode(), "mitigation")
+    equal(W.view.tankDamage, nil)
+    -- by command
+    Mock.printed = {}
+    Mock.slash("tank damage")
+    equal(L.TankMode(), "damage")
+    check(printed("damage heavy"), table.concat(Mock.printed, " | "))
+    Mock.slash("tank floor 70")
+    equal(L.TankFloor(), 70)
+    Mock.printed = {}
+    Mock.slash("tank floor 20")
+    equal(L.TankFloor(), 70)
+    check(printed("50 to 100"), table.concat(Mock.printed, " | "))
+    Mock.printed = {}
+    Mock.slash("tank")
+    check(printed("damage heavy") and printed("70%"), table.concat(Mock.printed, " | "))
+    Mock.slash("tank mitigation")
+    equal(L.TankMode(), "mitigation")
+    -- kept with the character
+    equal(ns.cdb.tankMode, nil, "mitigation is the unsaid one")
+    equal(ns.cdb.tankFloor, 70)
+    -- on a tab that is no tank's the buttons are away
+    Mock.slash("role arms")
+    Mock.frame()
+    equal(mit:IsShown(), false)
+    equal(dmg:IsShown(), false)
+    equal(next(ns.errors), nil)
+end)
+
+-- (field report 2026-12-30: "there's no way preserved moments + 5/6 pvp set is better than 6/6 pvp set (set
+-- bonus is 44 heailng)" - the bonus's words as his set has them, weighed by the healer's model)
+local function wartide(state, helmHeal, circletHeal)
+    local HEAL = "ITEM_MOD_SPELL_HEALING_DONE_SHORT"
+    enhancement(state, { manaMax = 4840, regenCasting = 13.4, healing = 200 })
+    state.sheet.castingShare = 0.58
+    state.spells = { { id = 331, name = "Healing Wave", text = "Heals a friendly target for 1620 to 1850.", cast = 3, cost = 560 } }
+    local slots = { { 1, "INVTYPE_HEAD", "Head" }, { 3, "INVTYPE_SHOULDER", "Shoulder" }, { 5, "INVTYPE_CHEST", "Chest" }, { 7, "INVTYPE_LEGS", "Legs" },
+        { 8, "INVTYPE_FEET", "Feet" }, { 10, "INVTYPE_HAND", "Hands" } }
+    for index, slot in ipairs(slots) do
+        item(state, 2000 + index, "Wartide " .. slot[3], slot[2], { [HEAL] = index == 1 and helmHeal or 20 },
+            setLines("Warlord's Wartide", 0, 6, "(2) Set: +20 Stamina.",
+                "(3) Set: Improves your chance to get a critical strike with all Shock spells by 2%.",
+                "(6) Set: Increases healing done by up to 44 and damage done by up to 15 for all magical spells and effects."))
+        item(state, 2100 + index, "Old " .. slot[3], slot[2], { [AP] = 30 })
+        Mock.wear(slot[1], 2100 + index)
+        Mock.carry(0, index, 2000 + index)
+    end
+    item(state, 2200, "Circlet", "INVTYPE_HEAD", { [HEAL] = circletHeal })
+    Mock.carry(0, 10, 2200)
+end
+
+scenario("a healer's set of six: the sixth piece and its 44 healing together are weighed against a better helm alone", function()
+    local function head(helmHeal, circletHeal)
+        local ns = start(nil, function(state)
+            wartide(state, helmHeal, circletHeal)
+        end)
+        ns.Loadout.SetRole("healer")
+        open()
+        local view = ns.Window.view
+        check(view.model, "the healer's model speaks")
+        local set = view.sets[1]
+        equal(set.name, "Warlord's Wartide")
+        return rowOf(ns, "Head").pick.piece.name, set
+    end
+    local picked, set = head(20, 50)
+    equal(picked, "Wartide Head", "20 of its own and the bonus's 44 are 64: more than the Circlet's 50")
+    equal(set.count, 6)
+    equal(set.bonuses[3].need, 6)
+    equal(set.bonuses[3].on, true)
+    check(set.bonuses[3].score > 0, "the 44 healing is worth something to a healer: " .. tostring(set.bonuses[3].score))
+    equal(set.bonuses[2].score, 0, "the shocks' crit is words alone: worth nothing here")
+    picked, set = head(20, 70)
+    equal(picked, "Circlet", "70 alone is more than 64")
+    equal(set.count, 5)
+    equal(set.bonuses[3].on, false)
+    picked = head(20, 64.5)
+    equal(picked, "Circlet", "by a hair")
+    picked = head(20, 63.5)
+    equal(picked, "Wartide Head", "and by a hair the other way")
+end)
+
+scenario("a plain critical strike enchant is a crit of spells too", function()
+    -- The user, 2026-12-30: "it seems to be undervaluing the crit?" - his Evergreen Shield's
+    -- "+1% Critical Strike Chance" was worth 0 on the Healer tab. The game's own stat table gives a
+    -- piece's "critical strike by 1%" as one rating for melee, ranged and spells alike.
+    local ns = start()
+    local chance = ns.Items.ReadAdds("Enchanted: +1% Critical Strike Chance")
+    equal(chance.percent.physCrit, 1)
+    equal(chance.percent.spellCrit, 1, "of spells too")
+    local short = ns.Items.ReadAdds("+1% Critical Strike")
+    equal(short.percent.physCrit, 1)
+    equal(short.percent.spellCrit, 1)
+    local spell = ns.Items.ReadAdds("+1% Spell Critical Strike")
+    equal(spell.percent.spellCrit, 1)
+    equal(spell.percent.physCrit, nil, "a spell's alone stays a spell's")
+    -- ... and it reaches the number: a piece wearing it gives a caster that crit
+    local piece = { flat = {}, rating = {}, textPercent = {}, enchantPercent = chance.percent }
+    local out = ns.Worth.Outputs(piece, {}, nil, false)
+    near(out.spellCrit, 1)
+    near(out.meleeCrit, 1)
+    -- a hit named outright stays the weapon's kind: nothing seen says otherwise
+    equal(ns.Items.ReadAdds("+1% Hit").percent.spellHit, nil)
+end)
+
+scenario("a raid's marks on the boss that raise one school's damage: Shadow Weaving at its five, the others for the share of the fight the logs show", function()
+    -- The logs round of 2026-12-30 (blind spots): Shadow Weaving on the boss in 67% of the top kills (up 99%
+    -- of the fight), Fire Vulnerability in 28% (up 96%), Shadow Vulnerability in 69% (up 13%) - and no tick.
+    local ns = reporter()
+    local W, B = ns.Window, ns.WorldBuffs
+    _G.C_Spell.RequestLoadSpellData = function() end
+    equal(W.view.model.state.target.taken.shadow, nil)
+    B.Set("weaving", true)
+    Mock.frame()
+    local row = W.view.model.buffs.enemy.rows[1]
+    equal(row.key, "weaving")
+    equal(row.from, "classic")
+    near(W.view.model.state.target.taken.shadow, 15, 0.001, "3% five times")
+    near(row.effects.taken.shadow, 15, 0.001, "... and said so")
+    -- the game's own words name ONE application: the five still count
+    local told = _G.C_Spell.GetSpellDescription
+    _G.C_Spell.GetSpellDescription = function(id)
+        if id == 15258 then
+            return "Shadow damage taken increased by 3%."
+        end
+        return told and told(id) or nil
+    end
+    B.Forget()
+    B.Set("weaving", false)
+    B.Set("weaving", true)
+    Mock.frame()
+    equal(W.view.model.buffs.enemy.rows[1].from, "game")
+    near(W.view.model.state.target.taken.shadow, 15)
+    -- words that already say the whole of it: not five times that
+    _G.C_Spell.GetSpellDescription = function(id)
+        if id == 15258 then
+            return "Shadow damage taken increased by 15%."
+        end
+        return told and told(id) or nil
+    end
+    B.Forget()
+    B.Set("weaving", false)
+    B.Set("weaving", true)
+    Mock.frame()
+    near(W.view.model.state.target.taken.shadow, 15)
+    _G.C_Spell.GetSpellDescription = told
+    B.Forget()
+    B.Clear()
+    -- Improved Shadow Bolt's mark is up an eighth of the fight; Improved Scorch's nearly all of it
+    B.Set("isb", true)
+    Mock.frame()
+    near(W.view.model.state.target.taken.shadow, 20 * 0.13)
+    B.Set("scorch", true)
+    Mock.frame()
+    near(W.view.model.state.target.taken.fire, 15 * 0.96)
+    near(W.view.model.state.target.taken.shadow, 20 * 0.13, 0.001, "each its own school")
+    B.Clear()
+end)
+
+scenario("what the logs show and nobody explains is asked of the game: the report holds each spell's own words", function()
+    -- The logs round of 2026-12-30 ("focus on blind spots"): a debuff on the boss in 98% of the top kills
+    -- (Blackhand's Breadth) and nothing we read says what it does. The game knows: Data/Logs.lua lists such
+    -- spells by id, and the saved report carries their descriptions back.
+    local ns = start()
+    ns.LogData = { specs = {}, learn = { [1318944] = "Blackhand's Breadth", [20232] = "Judgement of Fury" } }
+    local asked = {}
+    _G.C_Spell.GetSpellDescription = function(id)
+        return id == 1318944 and "Increases all damage taken by 2% for 10 sec." or nil
+    end
+    _G.C_Spell.RequestLoadSpellData = function(id)
+        asked[#asked + 1] = id
+    end
+    local learned = ns.Logs.Learn()
+    equal(learned.told, 1)
+    equal(learned.waiting, 1)
+    equal(learned.spells[1318944].name, "Blackhand's Breadth")
+    equal(learned.spells[1318944].text, "Increases all damage taken by 2% for 10 sec.")
+    equal(learned.spells[20232].text, nil, "not told yet")
+    equal(#asked, 1, "the one not told is asked for")
+    equal(asked[1], 20232)
+    ns.Logs.Learn()
+    equal(#asked, 1, "... once")
+    -- in the saved report
+    Mock.slash("diag")
+    local report = ns.cdb.report or ns.db.report
+    equal(report.learn.spells[1318944].text, "Increases all damage taken by 2% for 10 sec.")
+    -- no list, or a client without the call: nothing, and no error
+    ns.LogData.learn = nil
+    equal(ns.Logs.Learn(), nil)
+end)
+
+scenario("Sources has a tick for each colour of gear: green, blue and purple", function()
+    -- The user, 2026-12-30: "for sources could we also have a checkbox style for green/blue/purple gear".
+    local ns = reporter()
+    local U = ns.Upgrades
+    equal(#U.QUALITIES, 3)
+    local green, blue, purple = { kind = "d", quality = 2 }, { kind = "d", quality = 3 }, { kind = "r", quality = 4 }
+    local white, orange = { kind = "v", quality = 1 }, { kind = "r", quality = 5 }
+    for _, entry in ipairs({ green, blue, purple, white, orange }) do
+        equal(U.SourceAllowed(entry, nil), true)
+    end
+    equal(U.SetSource("green", false), true)
+    equal(U.SourceAllowed(green, nil), false)
+    equal(U.SourceAllowed(blue, nil), true)
+    equal(U.SourceAllowed(purple, nil), true)
+    equal(U.SourceAllowed(white, nil), true, "a colour with no tick is never left out")
+    equal(U.SourcesWords(), "no greens")
+    U.SetSource("purple", false)
+    equal(U.SourceAllowed(purple, nil), false)
+    equal(U.SourceAllowed(orange, nil), true)
+    equal(U.SourcesWords(), "no greens, no purples")
+    U.SetSource("raid", false)
+    U.SetSource("boe", false)
+    equal(U.SourcesWords(), "no raids, no BoE, no greens, no purples")
+    U.SetSourcesAll()
+    equal(U.SourceAllowed(green, nil), true)
+    equal(U.SourcesAll(), true)
+    -- by the command, and in what it says
+    Mock.slash("sources blue off")
+    equal(U.SourceAllowed(blue, nil), false)
+    check(printed("Left out: Blue (rare)."), "said")
+    Mock.slash("sources blue on")
+    equal(U.SourceAllowed(blue, nil), true)
+    -- in the chip's menu: a tick each, after the ways of binding
+    local seen = {}
+    local root = { CreateDivider = function() seen[#seen + 1] = "-" end, CreateButton = function(_, text) seen[#seen + 1] = text end,
+        CreateCheckbox = function(_, text) seen[#seen + 1] = text end }
+    ns.Window.SourcesMenu(root)
+    equal(table.concat(seen, " / ", #seen - 6), "Bind on equip / - / Green (uncommon) / Blue (rare) / Purple (epic) / - / Everything")
+end)
+
+scenario("a dungeon's or a raid's own line in the target menu can be clicked: it picks the place whole", function()
+    -- The user, 2026-12-30: "i dont like how for dungeons i have to click into dungeons -> specific dungeon ->
+    -- whole dugeon ... the specific dungeon itself should be clickable and have the same effect".
+    local ns = reporter()
+    local L = ns.Loadout
+    placeData(ns)
+    local menu = Mock.menu(_G.LoadoutLabForeverTarget)
+    local east = menu[9].items[2]
+    equal(east.text, "Test Hold: East (55-60)")
+    equal(east.items[1].text, "The whole dungeon", "its own line stays")
+    east.items[1].pick()
+    Mock.frame()
+    local whole = L.TargetKey()
+    L.SetTargetKey("boss")
+    Mock.frame()
+    check(L.TargetKey() ~= whole, "back on something else")
+    equal(type(east.pick), "function", "the dungeon's line answers a click")
+    east.pick()
+    Mock.frame()
+    equal(L.TargetKey(), whole, "the same as its 'The whole dungeon'")
+    -- a place of one boss: its line picks that boss
+    local lair = Mock.menu(_G.LoadoutLabForeverTarget)[8].items[3]
+    equal(lair.text, "Onyxia's Lair")
+    lair.items[1].pick()
+    Mock.frame()
+    local onyxia = L.TargetKey()
+    L.SetTargetKey("boss")
+    lair.pick()
+    Mock.frame()
+    equal(L.TargetKey(), onyxia)
+    -- "Raids" and "Dungeons" themselves are only branches
+    equal(menu[8].pick, nil)
+    equal(menu[9].pick, nil)
+end)
+
+scenario("'Drops here' after a slot's enchants: the place's pieces - nothing of the enchants stays up, and news does not start its sum again", function()
+    -- The user, 2026-12-30: "i click the 'drops here' button while focused on enchants before and then it
+    -- was bugged to show enchants. id expect when i click drops here it basically does the equivalent of
+    -- disabling the enchants mode".
+    local ns = hereWorld()
+    local L, UL = ns.Loadout, ns.UpgradeList
+    open()
+    L.SetTargetKey("raid:16554:east")
+    Mock.frame()
+    ns:Fire("SLOT_CLICKED", 1, "enchants")
+    equal(UL.Mode(), "enchants")
+    check(UL.Title():find("nchants for: Head", 1, true), UL.Title())
+    check(UL.w.mode:IsShown(), "the Pieces / Enchants button is a slot's")
+    -- the place's list is a long sum: it takes more than a frame
+    ticking(1)
+    _G.LoadoutLabForeverHere:Click()
+    equal(UL.slot, "here")
+    equal(UL.Mode(), "pieces", "'Drops here' leaves the enchants")
+    check(UL.working, "the sum is under way")
+    equal(UL.Title(), "Drops in Test Hold: East")
+    for index, button in ipairs(UL.rows) do
+        equal(button:IsShown(), false, "no row of the enchants is left up (" .. index .. ")")
+    end
+    equal(UL.w.mode:IsShown(), false, "nor a slot's button")
+    equal(UL.w.lower:IsShown(), false)
+    -- news while it works (the window drawn again, pieces told): the sum goes on, it is not begun again
+    local runs = ns.Job.stats.runs
+    ns:Fire("WINDOW_DRAWN")
+    ns:Fire("WINDOW_DRAWN")
+    equal(ns.Job.stats.runs, runs, "not begun again")
+    for _ = 1, 400 do
+        if not UL.working then
+            break
+        end
+        Mock.frame()
+    end
+    _G.debugprofilestop = nil
+    equal(UL.working, false)
+    for _ = 1, 20 do
+        Mock.frame() -- (the once-more the news asked for)
+    end
+    equal(UL.Title(), "Drops in Test Hold: East")
+    check(#UL.list.rows > 0, "the place's drops")
+    for _, row in ipairs(UL.list.rows) do
+        check(row.piece ~= nil, "a piece, not an enchant")
+    end
+    check(UL.rows[1]:IsShown(), "drawn")
+    -- a slot's picture afterwards: its pieces
+    ns:Fire("SLOT_CLICKED", 1)
+    equal(UL.Mode(), "pieces")
+    check(UL.Title():find("for: Head", 1, true) and not UL.Title():find("nchants", 1, true), UL.Title())
+end)
+
+scenario("a spell crit that sharpens the melee crit (Elemental Devastation): read from the talent's words, on for as long as a spell of yours critted lately", function()
+    local ns = start()
+    local words = "Your offensive spell crits will increase your chance to get a critical strike with melee attacks by 9% for 10 sec."
+    local read = ns.Spells.Devastation(words)
+    equal(read.crit, 9)
+    equal(read.lasts, 10)
+    equal(ns.Spells.Devastation("Increases your chance to get a critical strike with melee attacks by 5%."), nil, "always on: the sheet has it already")
+    equal(ns.Spells.Devastation("Your spell crits heal you for 9% of your health over 10 sec."), nil, "no melee crit in it")
+    equal(ns.Spells.Devastation(nil), nil)
+    equal(ns.Spells.Procs({}, { words }).devastation.crit, 9, "among the procs read from the talents bought")
+    equal(ns.Spells.Procs({}, {}).devastation, nil)
+
+    ns.Model.PACED_SHARE = 1
+    local shock = { name = "Shock", kind = "damage", school = "nature", flat = 500, over = 0, cast = 0, cooldown = 6, cost = 0 }
+    local proc = { devastation = { crit = 9, lasts = 10 } }
+    local plain = ns.Model.Dps("melee", modelState(), { shock })
+    local with = ns.Model.Dps("melee", modelState({ procs = proc }), { shock })
+    -- a shock every 6 sec, a tenth of them a crit where they land (83% on a boss): on for so much of the time
+    local uptime = 1 - (1 - 0.10 * 0.83) ^ (10 / 6)
+    check(with.total > plain.total, "the melee crits more")
+    near(with.total, ns.Model.Dps("melee", modelState({ crit = 24.8 + 9 * uptime }), { shock }).total, "as much crit as it is up")
+    near(with.devastation, uptime, "the share of the fight it is up is told")
+    equal(plain.devastation, nil)
+    -- no spell cast, no crit of one: nothing
+    near(ns.Model.Dps("melee", modelState({ procs = proc }), {}).total, ns.Model.Dps("melee", modelState(), {}).total, "no spell: never on")
+    near(ns.Model.Dps("melee", modelState({ procs = proc, spellCrit = 0 }), { shock }).total,
+        ns.Model.Dps("melee", modelState({ spellCrit = 0 }), { shock }).total, "no spell crit: never on")
+    -- more spell crit: on for more of the fight, so spell crit is worth more than its spells alone
+    local keen = ns.Model.Dps("melee", modelState({ procs = proc, spellCrit = 30 }), { shock })
+    local keenPlain = ns.Model.Dps("melee", modelState({ spellCrit = 30 }), { shock })
+    check(keen.total - keenPlain.total > with.total - plain.total, "more spell crit keeps it up longer")
+    -- a heal is no offensive spell
+    local heal = { name = "Heal", kind = "heal", school = "nature", flat = 500, over = 0, cast = 0, cooldown = 6, cost = 0 }
+    equal(ns.Model.Dps("melee", modelState({ procs = proc }), { heal }).devastation, nil, "a heal's crit does not count")
+    -- (planted-bug check 2026-12-30: three slips nothing above saw)
+    near(ns.Model.Dps("melee", modelState({ procs = proc }), { shock, STORMSTRIKE }).devastation, uptime, "a strike is no spell: it keeps nothing up")
+    equal(ns.Spells.Devastation("After a melee crit, increases your chance to get a critical strike with melee attacks by 9% for 10 sec."), nil,
+        "no spell's crit sets it off: not this rule")
+    -- the whole way: the talent bought, the window's model, '/ll model', and off by its name
+    local whole = start(nil, function(state)
+        enhancement(state)
+        state.talents[1] = { words }
+    end)
+    open()
+    local model = whole.Window.view.model
+    equal(model.procs.devastation.crit, 9, "read from the talents bought")
+    check(type(model.devastation) == "number" and model.devastation > 0 and model.devastation < 1,
+        "the window's model holds the share of the fight it is up: " .. tostring(model.devastation))
+    Mock.slash("model")
+    check(printed("Elemental Devastation: 9% more melee crit for 10 sec after a spell of yours crits, up "
+        .. whole.Window.Number(model.devastation * 100) .. "% of the fight."), "'/ll model' names it, with its share")
+    Mock.slash("ability elemental devastation off")
+    Mock.frame()
+    equal(whole.Window.view.model.procs.devastation, nil, "switched off by its name")
+    equal(whole.Window.view.model.devastation, nil)
+    equal(#Mock.errors, 0)
+end)
+
+local CHAIN_WORDS = "Heals the friendly target for 605 to 692, then jumps to heal additional nearby targets.  If cast on a party member, the heal will only jump to other party members.  Each jump reduces the effectiveness of the heal by 50%.  Heals 3 total targets."
+
+scenario("a heal that lands on several players says so in its words; in raid healing it counts once for each hurt player it reaches", function()
+    local ns = start()
+    local many = ns.Spells.Many(CHAIN_WORDS)
+    equal(many.targets, 3, "Chain Heal: three players")
+    equal(many.falloff, 50, "each jump half of the one before")
+    local prayer = ns.Spells.Many("A powerful prayer heals party members within 30 yards for 997 to 1054.")
+    equal(prayer.targets, 5, "a party")
+    equal(prayer.falloff, 0)
+    equal(ns.Spells.Many("Heals up to 4 friendly party or raid members within 15 yards of the target for 686 over 7 sec.").targets, 4, "'up to' so many")
+    equal(ns.Spells.Many("Places a spell on the target that heals them for 800 the next time they take damage.  When the heal occurs, Prayer of Mending jumps to a raid member within 20 yards.  Jumps up to 5 times and lasts 30 sec after each jump.").targets,
+        6, "the first and five jumps")
+    equal(ns.Spells.Many("Heals a friendly target for 1620 to 1850."), nil, "one player")
+    equal(ns.Spells.Many("Heals a friendly target for 400 and increases the armor of party members by 25% for 15 sec."), nil,
+        "a heal on one player whose words name the party for something else")
+    equal(ns.Spells.Many(nil), nil)
+    equal(ns.Spells.Many("Heals a friendly target for 100.  Heals 1 total targets."), nil, "one player is not several (planted-bug check 2026-12-30)")
+    near(ns.Spells.Parse(CHAIN_WORDS).heal.flat, (605 + 692) / 2, "its amount is the first player's")
+
+    local chain = { many = { targets = 3, falloff = 50 } }
+    near(ns.Model.Many({ hurt = 3 }, chain), 1.75, "100% + 50% + 25%")
+    near(ns.Model.Many({ hurt = 2 }, chain), 1.5, "two hurt: the last jump heals nobody")
+    near(ns.Model.Many({ hurt = 5 }, chain), 1.75, "never more players than its words allow")
+    near(ns.Model.Many({ hurt = 4 }, { many = { targets = 5, falloff = 0 } }), 4, "a party's heal on four hurt")
+    near(ns.Model.Many({}, chain), 1, "healing one target: one player")
+    near(ns.Model.Many({ hurt = 1 }, chain), 1)
+    near(ns.Model.Many({ hurt = 3 }, {}), 1, "a heal on one player stays one")
+
+    -- the spellbook's heal carries it
+    local used = ns.Spells.For("healer", { { id = 10623, name = "Chain Heal", text = CHAIN_WORDS, parsed = ns.Spells.Parse(CHAIN_WORDS), cast = 2.5, cost = 300 },
+        { id = 331, name = "Healing Wave", text = "Heals a friendly target for 1620 to 1850.", parsed = ns.Spells.Parse("Heals a friendly target for 1620 to 1850."), cast = 3, cost = 400 } }, {}, {})
+    equal(used[1].many.targets, 3, "Chain Heal's ability knows its three players")
+    equal(used[2].many, nil)
+
+    -- the model: the same cast heals so much more
+    ns.Model.PACED_SHARE = 1
+    local heal = { name = "Chain Heal", kind = "heal", school = "nature", flat = 648.5, over = 0, cast = 2.5, cooldown = 0, cost = 0, many = { targets = 3, falloff = 50 } }
+    local wave = { name = "Healing Wave", kind = "heal", school = "nature", flat = 900, over = 0, cast = 2.5, cooldown = 0, cost = 0 }
+    local one = ns.Model.Dps("healer", modelState({ manaFree = true }), { heal }).total
+    near(ns.Model.Dps("healer", modelState({ manaFree = true, hurt = 3 }), { heal }).total, one * 1.75, "three hurt: 1.75 of it")
+    near(ns.Model.Dps("healer", modelState({ manaFree = true, hurt = 2 }), { heal }).total, one * 1.5)
+    near(ns.Model.Dps("healer", modelState({ manaFree = true, hurt = 3 }), { wave }).total, ns.Model.Dps("healer", modelState({ manaFree = true }), { wave }).total,
+        "a heal on one player heals one player, raid or not")
+    -- which heal is cast follows it: the wave heals one player more, the chain three players more
+    equal(ns.Model.Dps("healer", modelState({ manaFree = true }), { heal, wave }).parts[1].name, "Healing Wave", "one target: the bigger heal")
+    equal(ns.Model.Dps("healer", modelState({ manaFree = true, hurt = 3 }), { heal, wave }).parts[1].name, "Chain Heal", "three hurt: the heal that reaches them")
+    -- healing power goes into every player it lands on
+    local more = ns.Model.Dps("healer", modelState({ manaFree = true, hurt = 3, healing = 600 }), { heal }).total
+        - ns.Model.Dps("healer", modelState({ manaFree = true, hurt = 3 }), { heal }).total
+    local moreOne = ns.Model.Dps("healer", modelState({ manaFree = true, healing = 600 }), { heal }).total - one
+    near(more, moreOne * 1.75, "a point of healing is worth 1.75 of what it was")
+end)
+
+scenario("Raid healing: two buttons on a healer's tab, One target and Raid, and how many are hurt at once in a drop-down beside them", function()
+    local ns = start(nil, function(state)
+        hisHealer(state)
+        state.spells[#state.spells + 1] = { id = 10623, name = "Chain Heal", text = CHAIN_WORDS, cast = 2.5, cost = 405 }
+    end)
+    local L, W = ns.Loadout, ns.Window
+    L.SetRole("healer")
+    open()
+    local one, raid, hurt = _G.LoadoutLabForeverHealOne, _G.LoadoutLabForeverHealRaid, _G.LoadoutLabForeverHurt
+    check(one and raid and hurt, "two buttons and a drop-down")
+    equal(one:IsShown(), true)
+    equal(raid:IsShown(), true)
+    equal(L.HealMode(), "one", "it starts on one target (his pick, 2026-12-30)")
+    equal(one.tinted, "lit", "the one chosen is lit")
+    equal(raid.tinted, nil)
+    equal(hurt:IsShown(), false, "no number of hurt players while healing one")
+    equal(W.view.model.state.hurt, nil)
+    local alone = W.view.model.now
+    check(string.find(Mock.plain(W.Footer(W.view)), "healing alone (PvE)", 1, true), Mock.plain(W.Footer(W.view)))
+
+    raid:Click()
+    Mock.frame()
+    equal(L.HealMode(), "raid")
+    equal(ns.cdb.healMode, "raid", "kept with the character")
+    equal(raid.tinted, "lit")
+    equal(one.tinted, nil)
+    equal(hurt:IsShown(), true)
+    equal(hurt.said, "Hurt: 3", "three hurt to begin with")
+    equal(L.Hurt(), 3)
+    equal(W.view.model.state.hurt, 3, "the model heals three")
+    check(W.view.model.now > alone, "Chain Heal reaches three: " .. tostring(W.view.model.now) .. " over " .. tostring(alone))
+    check(string.find(Mock.plain(W.Footer(W.view)), "raid healing, 3 hurt", 1, true), Mock.plain(W.Footer(W.view)))
+    local three = W.view.model.now
+    Mock.printed = {}
+    Mock.slash("model")
+    check(printed("Raid healing, 3 hurt at once: Chain Heal on 3 (x" .. W.Number(1.75) .. ")"), "'/ll model' says which heals reach them: " .. table.concat(Mock.printed, " | "))
+
+    -- the drop-down lists the choices at once: 2, 3, 4, 5
+    local menu = Mock.menu(hurt)
+    equal(#menu, 4)
+    equal(menu[1].text, "2 hurt at once")
+    equal(menu[4].text, "5 hurt at once")
+    equal(menu[2].selected, true, "three is the one chosen")
+    equal(menu[1].selected, false)
+    menu[1].pick()
+    Mock.frame()
+    equal(L.Hurt(), 2)
+    equal(ns.cdb.hurt, 2, "kept with the character")
+    equal(hurt.said, "Hurt: 2")
+    check(W.view.model.now < three and W.view.model.now > alone, "two hurt: between the two")
+
+    -- by command
+    Mock.printed = {}
+    Mock.slash("hurt 4")
+    equal(L.Hurt(), 4)
+    check(printed("4 hurt at once"), table.concat(Mock.printed, " | "))
+    Mock.printed = {}
+    Mock.slash("hurt 9")
+    equal(L.Hurt(), 4, "2 to 5")
+    check(printed("2 to 5"), table.concat(Mock.printed, " | "))
+    Mock.slash("heal one")
+    Mock.frame()
+    equal(L.HealMode(), "one")
+    equal(ns.cdb.healMode, nil)
+    near(W.view.model.now, alone, "as it was")
+    equal(hurt:IsShown(), false)
+    Mock.printed = {}
+    Mock.slash("heal raid")
+    check(printed("Raid healing") and printed("4 hurt"), table.concat(Mock.printed, " | "))
+    equal(L.SetHealMode("tank"), false, "two modes")
+    equal(L.SetHurt(1), false)
+    equal(L.SetHurt(2.5), false, "whole players")
+
+    -- another role's tab has none of it
+    equal(L.HealMode(), "raid")
+    L.SetRole("melee")
+    Mock.frame()
+    equal(one:IsShown(), false)
+    equal(raid:IsShown(), false)
+    equal(hurt:IsShown(), false)
+    check(W.view.model ~= nil, "the melee tab's model")
+    equal(W.view.model.state.hurt, nil, "a damage tab heals nobody, whatever the healer's tab is set to (planted-bug check 2026-12-30)")
+    equal(#Mock.errors, 0)
+    equal(next(ns.errors), nil)
+end)
+
+-- (the user, 2026-12-30: "how are we doing for talent evaluation? can we see if we can recommend moving points
+-- around in talent spec?" - his picks: "Best single moves", in the side panel from the Talents menu)
+local function ranksOf(make, most)
+    local texts = {}
+    for rank = 1, most do
+        texts[rank] = make(rank)
+    end
+    return texts
+end
+
+scenario("talent moves: every legal move of one point is scored and the best come first - the tree's rules kept, and a talent the model cannot weigh is never moved", function()
+    local ns = start()
+    local T = ns.Talents
+    local names = { [7601] = "Brawn", [7602] = "Keen Edge", [7603] = "Wolf Pace", [7604] = "Agile", [7605] = "Bulwark", [7606] = "Mana Font", [7607] = "Swift Paws" }
+    Mock.state.tree = {
+        nodes = {
+            { id = 601, max = 5, group = 1, row = 1, spell = { id = 7601, passive = true }, texts = ranksOf(function(r) return "Increases your Strength by " .. r .. "%." end, 5) },
+            { id = 602, max = 5, group = 1, row = 1, spell = { id = 7602, passive = true },
+                texts = ranksOf(function(r) return "Increases your chance to get a critical strike with melee weapons by " .. r .. "%." end, 5) },
+            { id = 603, max = 2, group = 1, row = 1, spell = { id = 7603, passive = true }, texts = ranksOf(function(r) return "Reduces the cast time of your Ghost Wolf spell by " .. r .. " sec." end, 2) },
+            { id = 604, max = 5, group = 1, row = 2, unlocks = { 605 }, spell = { id = 7604, passive = true }, texts = ranksOf(function(r) return "Increases your Agility by " .. r .. "%." end, 5) },
+            { id = 605, max = 1, group = 1, row = 3, spell = { id = 7605, passive = true }, texts = { "Increases your Stamina by 10%." } },
+            { id = 606, max = 5, group = 2, row = 1, spell = { id = 7606, passive = true }, texts = ranksOf(function(r) return "Increases your maximum mana by " .. r .. "%." end, 5) },
+            -- (a talent with room that the model cannot weigh: never moved INTO, whatever a number says of it)
+            { id = 607, max = 2, group = 2, row = 1, spell = { id = 7607, passive = true }, texts = ranksOf(function(r) return "Reduces the cooldown of your Ghost Wolf spell by " .. r .. " sec." end, 2) },
+        },
+        bought = { [1] = { [601] = 5, [603] = 2, [604] = 1, [606] = 2 } },
+    }
+    _G.C_Spell.GetSpellName = function(spell) return names[spell] end
+    T.Forget()
+
+    -- the tree's rules, as the client lays it out: a row needs five points a row above it in its tree, and
+    -- a talent an arrow points at needs the arrow's talent full
+    local tree = T.Tree()
+    equal(tree.nodes[601].row, 1)
+    equal(tree.nodes[604].row, 2)
+    equal(tree.nodes[605].row, 3)
+    equal(table.concat(tree.nodes[605].needs, " "), "604", "the arrow's talent")
+    equal(#tree.nodes[604].needs, 0)
+    equal(T.NameOf(604), "Agile")
+    local mine = T.Mine()
+    equal(mine[601], 5)
+    equal(mine[602], nil, "only what is bought")
+    equal(T.Valid(mine), true)
+    local ok, why = T.Valid({ [604] = 1 })
+    equal(ok, false, "a second-row talent with no points under it")
+    check(string.find(why, "5 points", 1, true), why)
+    equal(T.Valid({ [601] = 2, [603] = 2, [604] = 1 }), false, "four points under a second-row talent")
+    equal(T.Valid({ [601] = 3, [603] = 2, [604] = 1 }), true, "five")
+    equal(T.Valid({ [601] = 5, [602] = 5, [604] = 3, [605] = 1 }), false, "its prerequisite is not full")
+    equal(T.Valid({ [601] = 5, [602] = 5, [604] = 5, [605] = 1 }), true)
+    equal(T.Valid({ [601] = 6 }), false, "no more ranks than it has")
+
+    -- what the model can weigh: words one of its readers understands
+    equal(T.Reads("Increases your Strength by 3%."), true)
+    equal(T.Reads("Increases your chance to get a critical strike with melee weapons by 2%."), true)
+    equal(T.Reads("Increases your attack speed by 30% for your next 3 swings after dealing a critical strike."), true, "a proc it knows")
+    equal(T.Reads("Reduces the cast time of your Ghost Wolf spell by 1 sec."), false)
+    equal(T.Reads(nil), false)
+
+    -- the moves, with a number that knows what each point is worth
+    local worth = { [601] = 2, [602] = 3, [604] = 5, [605] = 9, [607] = 7 } -- (Bulwark would be worth the most - and cannot be taken; Swift Paws is not weighed)
+    local asked = 0
+    local function score(ranks)
+        asked = asked + 1
+        local total = 100
+        for node, rank in pairs(ranks) do
+            total = total + (worth[node] or 0) * rank
+        end
+        return total
+    end
+    local found = T.Moves(score)
+    equal(found.base, 100 + 10 + 5)
+    local said = {}
+    for _, move in ipairs(found.moves) do
+        said[#said + 1] = move.fromName .. " -> " .. move.toName .. " +" .. move.gain
+    end
+    equal(table.concat(said, " | "), "Mana Font -> Agile +5 | Brawn -> Agile +3 | Mana Font -> Keen Edge +3 | Brawn -> Keen Edge +1",
+        "the best first; never out of Wolf Pace (not weighed), never into Bulwark (its row and its arrow)")
+    equal(found.moves[1].ranks[606], 1, "the build the move makes")
+    equal(found.moves[1].ranks[604], 2)
+    equal(found.moves[1].ranks[601], 5)
+    equal(T.Valid(found.moves[1].ranks), true)
+    equal(table.concat(found.unweighed, ", "), "Wolf Pace", "what it cannot weigh is named")
+    equal(#found.nexts, 0, "no unspent point")
+    -- (planted-bug check 2026-12-30) your own once; a point out of Brawn, Agile, Mana Font; a point into Keen
+    -- Edge, Agile, Bulwark, Mana Font; and only the four pairs that could gain once more, whole
+    equal(asked, 12, "each point out and each point in once, the pairs that could gain once more")
+    for _, move in ipairs(found.moves) do
+        check(move.to ~= 607, "never INTO a talent it cannot weigh")
+    end
+    -- a move that would break a row is none: with three in Brawn, a point out of it leaves four under Agile
+    Mock.state.tree.bought[1] = { [601] = 3, [603] = 2, [604] = 1, [606] = 2 }
+    T.Forget()
+    for _, move in ipairs(T.Moves(score).moves) do
+        -- (within its own row the point still stands under Agile: Brawn -> Keen Edge is a move)
+        check(move.from ~= 601 or move.to == 602, "Brawn holds the second row up: " .. move.fromName .. " -> " .. move.toName)
+    end
+    -- an unspent point: where it is worth most
+    Mock.state.tree.bought[1] = { [601] = 5, [603] = 2, [604] = 1, [606] = 2 }
+    Mock.state.tree.unspent = 1
+    T.Forget()
+    found = T.Moves(score)
+    equal(found.unspent, 1)
+    equal(found.nexts[1].toName, "Agile")
+    equal(found.nexts[1].gain, 5)
+    equal(found.nexts[2].toName, "Keen Edge")
+    equal(found.nexts[1].ranks[604], 2)
+    for _, nextOne in ipairs(found.nexts) do
+        check(nextOne.to ~= 605, "Bulwark cannot be taken yet")
+    end
+    -- no number: no moves, and why
+    local none = T.Moves(function() return nil end)
+    equal(#none.moves, 0)
+    check(none.why, "it says why")
+
+    -- trying a move: a what-if of its own, and back
+    equal(T.Try(found.moves[1].ranks, "Mana Font -> Agile"), true)
+    local what = T.WhatIf()
+    equal(what.label, "Mana Font -> Agile")
+    equal(what.key, "ranks")
+    near(what.effects.stat.agi, 1.02, "Agile at its second rank")
+    near(what.effects.mana, 1.01, "Mana Font at its first")
+    local listed = {}
+    for _, choice in ipairs(T.Choices()) do
+        listed[#listed + 1] = choice.label .. (choice.picked and "*" or "")
+    end
+    check(string.find(table.concat(listed, " | "), "Mana Font -> Agile*", 1, true), table.concat(listed, " | "))
+    equal(T.Choose("mine"), true)
+    equal(T.WhatIf(), nil)
+    equal(T.Try({ [604] = 1 }, "broken"), false, "a build the tree does not allow is not tried")
+    equal(Mock.state.tree.bought[1][604], 1, "nothing was ever bought or refunded")
+end)
+
+scenario("talent moves in the window: the Talents menu opens them in the side panel, a click tries one as a what-if, and '/ll talents moves' says the same", function()
+    local ns = start(nil, function(state)
+        enhancement(state)
+        state.tree = {
+            nodes = {
+                { id = 701, max = 5, group = 2, row = 1, spell = { id = 7701, passive = true },
+                    texts = ranksOf(function(r) return "Increases your attack speed by " .. (5 + 5 * r) .. "% for your next 3 swings after dealing a critical strike." end, 5) },
+                { id = 702, max = 5, group = 3, row = 1, spell = { id = 7702, passive = true }, texts = ranksOf(function(r) return "Increases your maximum health by " .. r .. "%." end, 5) },
+                { id = 703, max = 2, group = 2, row = 1, spell = { id = 7703, passive = true }, texts = ranksOf(function(r) return "Reduces the cast time of your Ghost Wolf spell by " .. r .. " sec." end, 2) },
+            },
+            bought = { [1] = { [701] = 1, [702] = 3, [703] = 2 } },
+        }
+    end)
+    local names = { [7701] = "Flurry", [7702] = "Hardy", [7703] = "Wolf Pace" }
+    _G.C_Spell.GetSpellName = function(spell) return names[spell] end
+    local T, W, UL = ns.Talents, ns.Window, ns.UpgradeList
+    T.Forget()
+    open()
+    Mock.frame()
+    local before = W.view.model.now
+    check(type(W.view.talentScore) == "function", "the window can score a build")
+    near(W.view.talentScore(T.Mine()), before, "your own talents: the number as it stands")
+    equal(T.WhatIf(), nil, "a score leaves no build behind (planted-bug check 2026-12-30)")
+
+    -- the Talents menu has the line
+    local line
+    for _, entry in ipairs(Mock.menu({ menuGenerator = function(_, root) W.TalentsMenu(root) end })) do
+        if entry.text == "Talent moves" then
+            line = entry
+        end
+    end
+    check(line, "a 'Talent moves' line in the Talents menu")
+    line.pick()
+    for _ = 1, 400 do
+        if not UL.working then
+            break
+        end
+        Mock.frame()
+    end
+    equal(UL.slot, "talents")
+    check(UL.IsShown(), "the side panel")
+    equal(UL.Title(), "Talent moves")
+    local rows = UL.list.rows
+    check(#rows >= 2, "a move and the note: " .. #rows)
+    equal(rows[1].move.fromName, "Hardy")
+    equal(rows[1].move.toName, "Flurry")
+    check(rows[1].move.gain > 0, "Flurry's next rank is worth more than a per cent of health")
+    local name, gain, source = UL.RowText(rows[1])
+    check(string.find(Mock.plain(name), "Hardy -> Flurry", 1, true), Mock.plain(name))
+    equal(Mock.plain(gain), "+" .. W.Number(rows[1].move.gain))
+    check(string.find(Mock.plain(source), "click to try", 1, true), Mock.plain(source))
+    for _, row in ipairs(rows) do
+        check(not (row.move and row.move.from == 703), "never out of a talent it cannot weigh")
+    end
+    check(string.find(UL.StatusText(), "Not weighed: Wolf Pace", 1, true), UL.StatusText())
+
+    -- a click on a move tries it: a what-if, and the whole window follows
+    local expected = rows[1].move.gain
+    UL.rows[1]:Click()
+    Mock.frame()
+    equal(T.WhatIf().label, "Hardy -> Flurry")
+    for _ = 1, 20 do
+        Mock.frame()
+    end
+    near(W.view.model.now - before, expected, "the window's number moved by what the list said")
+    check(string.find(table.concat(W.TopWords().chips, " | "), "Talents: Hardy -> Flurry (what-if)", 1, true), table.concat(W.TopWords().chips, " | "))
+    equal(Mock.state.tree.bought[1][701], 1, "nothing was bought")
+
+    -- back to your own, and by command
+    Mock.slash("talents mine")
+    Mock.frame()
+    near(W.view.model.now, before)
+    Mock.printed = {}
+    Mock.slash("talents moves")
+    check(printed("Hardy -> Flurry"), table.concat(Mock.printed, " | "))
+    check(printed("Not weighed: Wolf Pace"), table.concat(Mock.printed, " | "))
+    equal(#Mock.errors, 0)
+    equal(next(ns.errors), nil)
+end)
+
+scenario("the saved report holds the words of every rank of every talent of your class, bought or not - what the next talent work is read from", function()
+    -- The user, 2026-12-30: "Add the dump" - so talent moves can come to weigh the talents that change a
+    -- spell's own damage, crit, cast or cost, from Forever's real wording.
+    local ns = start()
+    local T = ns.Talents
+    local names = { [7601] = "Brawn", [7604] = "Agile", [7605] = "Bulwark" }
+    Mock.state.tree = {
+        nodes = {
+            { id = 601, max = 3, group = 1, row = 1, spell = { id = 7601, passive = true }, texts = ranksOf(function(r) return "Increases the damage of your Lightning Bolt spell by " .. r .. "%." end, 3) },
+            { id = 604, max = 2, group = 1, row = 2, unlocks = { 605 }, spell = { id = 7604, passive = true }, texts = ranksOf(function(r) return "Reduces the cast time of your Healing Wave spell by 0." .. r .. " sec." end, 2) },
+            { id = 605, max = 1, group = 2, row = 3, spell = { id = 7605, passive = false }, texts = { "Instantly strike the target for 150% weapon damage." } },
+        },
+        bought = { [1] = { [601] = 2 } },
+    }
+    _G.C_Spell.GetSpellName = function(spell) return names[spell] end
+    T.Forget()
+    local words = T.Words()
+    equal(#words.talents, 3, "every talent, bought or not")
+    equal(words.class, ns.class)
+    equal(words.trees[1], Mock.state.trees[1], "the trees' names")
+    local brawn, agile, bulwark = words.talents[1], words.talents[2], words.talents[3]
+    equal(brawn.name, "Brawn")
+    equal(brawn.node, 601)
+    equal(brawn.max, 3)
+    equal(brawn.have, 2)
+    equal(brawn.tree, 1)
+    equal(brawn.row, 1)
+    equal(brawn.spell, 7601)
+    equal(#brawn.words, 3, "a line a rank")
+    equal(brawn.words[3], "Increases the damage of your Lightning Bolt spell by 3%.")
+    equal(brawn.reads, false, "and whether the model weighs it today")
+    equal(agile.row, 2)
+    equal(agile.have, 0)
+    equal(agile.words[2], "Reduces the cast time of your Healing Wave spell by 0.2 sec.")
+    equal(bulwark.tree, 2)
+    equal(table.concat(bulwark.needs, " "), "604", "its prerequisite, by node")
+    equal(bulwark.teaches, true, "a talent that is a spell to press")
+    equal(brawn.teaches, nil)
+    equal(Mock.state.tree.bought[1][604], nil, "nothing was bought")
+    -- in the saved report
+    Mock.slash("diag")
+    local report = ns.cdb.report or ns.db.report
+    equal(report.talentWords.talents[1].words[1], "Increases the damage of your Lightning Bolt spell by 1%.")
+    equal(report.talentWords.talents[3].name, "Bulwark")
+    -- no trees told: nothing, and no error
+    Mock.state.tree = nil
+    Mock.state.talents = {}
+    T.Forget()
+    equal(T.Words(), nil)
+    equal(#Mock.errors, 0)
+end)
+
+-- the user, 2026-12-30: "it's still using up a lot of brainpower and sending the game into a slow loop"
+scenario("a background job takes its own share of a frame, and the longest slices are kept with the places they began and ended at", function()
+    local ns = start()
+    local J = ns.Job
+    local now = 0
+    _G.debugprofilestop = function()
+        return now
+    end
+    equal(J.BUDGET, 4, "a slice takes four milliseconds of a frame")
+    local done
+    J.Run("quiet", function()
+        now = now + 3
+        J.Breathe("first") -- 3 ms: over this job's own 2, under the 4 of any other
+        now = now + 50
+        J.Breathe("second")
+        now = now + 1
+        return "x"
+    end, function(_, value)
+        done = value
+    end, nil, 2)
+    equal(done, nil, "its own budget of 2 ms stopped it at the first place")
+    Mock.frame()
+    equal(done, nil)
+    Mock.frame()
+    equal(done, "x")
+    local report = J.Report()
+    equal(#report.long, 3, "every slice so far is one of the longest")
+    equal(report.long[1].took, 50)
+    equal(report.long[1].job, "quiet")
+    equal(report.long[1].from, "first")
+    equal(report.long[1].to, "second")
+    equal(report.long[2].took, 3)
+    equal(report.long[2].from, "start")
+    equal(report.long[2].to, "first")
+    equal(report.long[3].to, "end")
+    equal(report.over, 1, "one slice ran three times its budget or more")
+    equal(report.sum, 54)
+    -- without a budget of its own a job has the common one
+    local stopped = 0
+    J.Run("common", function()
+        now = now + 3
+        J.Breathe("a")
+        stopped = 1
+        now = now + 5
+        J.Breathe("b")
+        stopped = 2
+    end, function() end)
+    equal(stopped, 1, "3 ms is under the common 4: no stop; 8 ms is over")
+    -- only the longest few are kept, the longest first
+    for index = 1, 10 do
+        J.Run("many", function()
+            now = now + 100 + index
+        end, function() end)
+    end
+    report = J.Report()
+    equal(#report.long, J.LONG)
+    equal(report.long[1].took, 110)
+    equal(report.long[J.LONG].took, 110 - J.LONG + 1)
+    equal(next(ns.errors), nil)
+end)
+
+scenario("the set's sum stops between every whole sum of the model: no slice of it makes more than a few", function()
+    local KEYS = { "ITEM_MOD_ATTACK_POWER_SHORT", "ITEM_MOD_STAMINA_SHORT", "ITEM_MOD_AGILITY_SHORT", "ITEM_MOD_STRENGTH_SHORT",
+        "ITEM_MOD_INTELLECT_SHORT", "ITEM_MOD_CRIT_RATING_SHORT", "ITEM_MOD_HIT_RATING_SHORT" }
+    local SLOTS = { { 1, "INVTYPE_HEAD" }, { 5, "INVTYPE_CHEST" }, { 7, "INVTYPE_LEGS" }, { 8, "INVTYPE_FEET" }, { 10, "INVTYPE_HAND" } }
+    local ns = start(nil, function(state)
+        enhancement(state)
+        local id = 5000
+        for index, slot in ipairs(SLOTS) do
+            for copy = 1, 3 do
+                id = id + 1
+                item(state, id, "Piece " .. id, slot[2], { [KEYS[(index + copy) % #KEYS + 1]] = 10 + copy * 3, [KEYS[(index * 3 + copy) % #KEYS + 1]] = 8 + index })
+                if copy == 1 then
+                    Mock.wear(slot[1], id)
+                else
+                    Mock.carry(0, (index - 1) * 2 + copy - 1, id)
+                end
+            end
+        end
+    end)
+    ticking(100) -- (every look at the clock is past any budget: the sum stops wherever it may)
+    local sums, most, slices, places = 0, 0, 0, {}
+    local dps = ns.Model.Dps
+    ns.Model.Dps = function(...)
+        sums = sums + 1
+        return dps(...)
+    end
+    local guard = ns.Job.onYield
+    ns.Job.onYield = function(job)
+        guard(job)
+        most, slices, sums = math.max(most, sums), slices + 1, 0
+    end
+    local breathe = ns.Job.Breathe
+    ns.Job.Breathe = function(tag)
+        if ns.Job.Inside() then
+            places[tag or "?"] = true
+        end
+        return breathe(tag)
+    end
+    open()
+    for _ = 1, 3000 do
+        Mock.frame()
+        if not ns.Job.Busy() and not ns.Window.working then
+            break
+        end
+    end
+    for _ = 1, 3000 do
+        Mock.frame() -- (the other roles' numbers: the same sum, the same stops)
+    end
+    equal(ns.Job.Busy(), false, "every sum came to its end")
+    check(ns.Window.view and ns.Window.view.ready and ns.Window.view.model, "the set was worked out")
+    check(slices > 40, "cut into many slices: " .. slices)
+    check(most <= 3, "no slice made more than three whole sums of the model: " .. most)
+    for _, tag in ipairs({ "sheet", "talents", "gather", "search", "state", "spellbook", "spells", "pet", "buffs", "model", "weights", "try",
+        "found", "measured", "sets", "numbers" }) do
+        check(places[tag], "the sum breathes at '" .. tag .. "'")
+    end
+    -- each piece of the sum has its own time in the report
+    local stages = ns.Loadout.stats.stages
+    for _, name in ipairs({ "sheet", "talents", "gather", "state", "spellbook", "spells", "pet", "buffs", "model", "sets" }) do
+        check(type(stages[name]) == "table" and stages[name].count > 0, "timed: " .. name)
+    end
+    _G.debugprofilestop = nil
+    Mock.slash("diag")
+    local report = ns.cdb.report or ns.db.report
+    check(type(report.timing.jobs.long) == "table" and #report.timing.jobs.long > 0, "the saved report names the longest slices")
+    check(type(report.timing.jobs.long[1].from) == "string" and type(report.timing.jobs.long[1].to) == "string")
+    equal(next(ns.errors), nil)
+end)
+
+scenario("another role's number is worked out with half the set's share of a frame", function()
+    local ns = start(nil, function(state)
+        enhancement(state)
+    end)
+    local budgets = {}
+    local run = ns.Job.Run
+    ns.Job.Run = function(name, fn, done, abandon, budget)
+        budgets[name] = budget or "common"
+        return run(name, fn, done, abandon, budget)
+    end
+    open()
+    for _ = 1, 200 do
+        Mock.frame()
+    end
+    equal(budgets.view, "common", "the set you wait for: the common share")
+    equal(budgets.tab, ns.Window.TAB_BUDGET)
+    check(ns.Window.TAB_BUDGET < ns.Job.BUDGET)
+    equal(next(ns.errors), nil)
+end)
+
+scenario("the game says 'the spellbook changed' and nothing in it did: nothing is read again and no set is worked out again", function()
+    local ns, state = start(nil, function(state)
+        enhancement(state)
+    end)
+    local L, S = ns.Loadout, ns.Spells
+    open()
+    Mock.fire("SPELLS_CHANGED") -- (the first word after a login: the spellbook as it stands is noted)
+    Mock.frame()
+    local computes, reads = L.stats.computes, S.stats.reads
+    for _ = 1, 5 do
+        Mock.fire("SPELLS_CHANGED")
+        Mock.frame()
+    end
+    equal(L.stats.computes, computes, "five times the same spellbook: nothing worked out")
+    equal(S.stats.reads, reads, "... and nothing read again")
+    equal(S.stats.quiet, 5)
+    check(type(S.Line()) == "string" and S.Line():find("17364:", 1, true) ~= nil, "the spellbook as a line: " .. tostring(S.Line()))
+    -- a spell's words change (a rank learned, a talent): read again, worked out again
+    state.spells[2].text = "Instantly shocks the target with concussive force, causing 600 Nature damage."
+    Mock.fire("SPELLS_CHANGED")
+    Mock.frame()
+    check(S.stats.reads > reads, "new words: read again")
+    check(L.stats.computes > computes, "... and worked out again")
+    computes, reads = L.stats.computes, S.stats.reads
+    -- its cast time changes (haste): read again too
+    state.spells[3].cast = 2.2
+    Mock.fire("SPELLS_CHANGED")
+    Mock.frame()
+    check(S.stats.reads > reads, "a new cast time: read again")
+    computes, reads = L.stats.computes, S.stats.reads
+    Mock.fire("LEARNED_SPELL_IN_SKILL_LINE")
+    Mock.frame()
+    equal(S.stats.reads, reads, "the same again: quiet")
+    -- a spell more
+    state.spells[#state.spells + 1] = { id = 99001, name = "New Shock", text = "Shocks the target for 100 Nature damage.", cooldown = 6, cost = 10 }
+    Mock.fire("LEARNED_SPELL_IN_SKILL_LINE")
+    Mock.frame()
+    check(S.stats.reads > reads, "a spell learned: read again")
+    equal(next(ns.errors), nil)
+end)
+
+scenario("news rests between two sums: after a sum the next one made for news waits, a choice of yours and opening the window never do", function()
+    local ns, state = start(nil, function(state)
+        enhancement(state)
+        item(state, 1001, "Old Helm", "INVTYPE_HEAD", { ["ITEM_MOD_STRENGTH_SHORT"] = 10 })
+        Mock.wear(1, 1001)
+    end)
+    local W, L = ns.Window, ns.Loadout
+    W.NEWS_REST, W.NEWS_REST_MOST = 1.5, 8
+    state.now = 100
+    open()
+    for _ = 1, 20 do
+        Mock.frame()
+    end
+    local draws = W.stats.draws
+    -- the first news after a calm: worked out at once
+    state.now = 200
+    Mock.fire("PLAYER_EQUIPMENT_CHANGED")
+    Mock.frame()
+    equal(W.stats.draws, draws + 1, "news after a calm: at once")
+    -- more news right after it: it waits the rest out, however many frames go by
+    Mock.fire("PLAYER_EQUIPMENT_CHANGED")
+    for _ = 1, 30 do
+        Mock.frame()
+    end
+    equal(W.stats.draws, draws + 1, "news right after a sum: not yet")
+    equal(W.stats.rests, 1)
+    Mock.fire("PLAYER_EQUIPMENT_CHANGED")
+    Mock.fire("PLAYER_EQUIPMENT_CHANGED")
+    state.now = 201.4
+    Mock.frame()
+    equal(W.stats.draws, draws + 1, "1.4 seconds: still resting")
+    state.now = 201.6
+    Mock.frame()
+    equal(W.stats.draws, draws + 2, "the rest is over: all the news that came is ONE sum")
+    for _ = 1, 10 do
+        Mock.frame()
+    end
+    equal(W.stats.draws, draws + 2)
+    -- a choice of yours never waits, rest or no rest
+    Mock.fire("PLAYER_EQUIPMENT_CHANGED")
+    Mock.frame()
+    equal(W.stats.draws, draws + 2, "(news again: resting)")
+    L.SetRole("healer")
+    Mock.frame()
+    equal(W.stats.draws, draws + 3, "a choice: at once, with the news in it")
+    for _ = 1, 10 do
+        Mock.frame()
+    end
+    equal(W.stats.draws, draws + 3, "... and the news it took in asks for no sum of its own")
+    -- the sum you asked for is followed by a rest like any other
+    Mock.fire("PLAYER_EQUIPMENT_CHANGED")
+    Mock.frame()
+    equal(W.stats.draws, draws + 3, "news right after a sum you asked for: resting")
+    state.now = state.now + 1.6
+    Mock.frame()
+    equal(W.stats.draws, draws + 4)
+    -- closing and opening it again: no rest first
+    Mock.fire("PLAYER_EQUIPMENT_CHANGED")
+    Mock.frame()
+    equal(W.stats.draws, draws + 4, "(resting)")
+    Mock.slash("")
+    Mock.frame()
+    Mock.slash("")
+    Mock.frame()
+    equal(W.stats.draws, draws + 4, "opened on what it last showed: it waits for you (2026-12-31)")
+    equal(W.waiting, true)
+    W.wait.scripts.OnClick(W.wait)
+    Mock.frame()
+    equal(W.stats.draws, draws + 5, "asked: worked out at once, no rest first")
+    equal(next(ns.errors), nil)
+end)
+
+scenario("the rest after a sum made for news is as long as the sum took: a second and a half at least, eight seconds at most", function()
+    local ns, state = start(nil, function(state)
+        enhancement(state)
+    end)
+    local W = ns.Window
+    W.NEWS_REST, W.NEWS_REST_MOST = 1.5, 8
+    ns.Job.BUDGET = math.huge -- (the clock here times the sum; it is not cut)
+    state.now = 100
+    open()
+    Mock.frame()
+    state.now = 200 -- (a calm: the opening sum's own rest is over)
+    local clock = 0
+    local function newsSumTaking(ms)
+        -- a sum made for news whose clock reads `ms` from its start to its end
+        local at = 0
+        _G.debugprofilestop = function()
+            at = at + 1
+            return at == 1 and clock or clock + ms
+        end
+        local draws = W.stats.draws
+        Mock.fire("PLAYER_EQUIPMENT_CHANGED")
+        Mock.frame()
+        equal(W.stats.draws, draws + 1)
+        _G.debugprofilestop = nil
+        Mock.fire("PLAYER_EQUIPMENT_CHANGED")
+        return draws + 1
+    end
+    local function restIs(draws, seconds, what)
+        local from = state.now
+        state.now = from + seconds - 0.05
+        Mock.frame()
+        equal(W.stats.draws, draws, what .. ": still resting just before " .. seconds .. " s")
+        state.now = from + seconds + 0.05
+        Mock.frame()
+        equal(W.stats.draws, draws + 1, what .. ": over after " .. seconds .. " s")
+        state.now = state.now + 100 -- (a calm: that last sum's own rest is over)
+    end
+    restIs(newsSumTaking(200), 1.5, "a quick sum")
+    restIs(newsSumTaking(4000), 4, "a sum of four seconds")
+    restIs(newsSumTaking(60000), 8, "a sum of a minute")
+    equal(next(ns.errors), nil)
+end)
+
+-- the user, 2026-12-30: "one thing i want it to work on is swap items for raid like in osrs - to show for a
+-- fight you'd swap in these items and show this really easily"
+local function bossBar(ns)
+    local byName, shown = {}, 0
+    for _, button in ipairs(ns.Window.bossButtons) do
+        if button:IsShown() then
+            shown = shown + 1
+            byName[Mock.plain(button.words:GetText())] = button
+        end
+    end
+    return byName, shown
+end
+local function slotsByName(ns)
+    local bySlot = {}
+    for index, slot in ipairs(ns.Pool.SLOTS) do
+        bySlot[slot.name] = ns.Window.slots[index]
+    end
+    return bySlot
+end
+
+scenario("a whole raid: a tab a boss off the window's left edge, one under another - a click lights that boss's swaps on the slots and names them, 'All' is the one set again", function()
+    local ns = start(nil, resistWorld)
+    local L, W = ns.Loadout, ns.Window
+    open()
+    local bar = _G.LoadoutLabForeverBosses
+    check(type(bar) == "table", "the bar of bosses")
+    equal(bar:IsShown(), false, "no raid: no bar")
+    Mock.slash("target chillhowl")
+    Mock.slash("need fire 30")
+    Mock.frame()
+    equal(bar:IsShown(), false, "one boss: no bar")
+    L.SetTargetKey(DEEPS)
+    Mock.frame()
+    local view = W.view
+    equal(bar:IsShown(), true)
+    local buttons, shown = bossBar(ns)
+    equal(shown, 10, "All, and the nine bosses")
+    check(buttons["All"], "All")
+    equal(buttons["All"].tinted, "lit", "the one set is what is shown")
+    local chill, umbrinoth = buttons["Chillhowl (1)"], buttons["Umbrinoth"]
+    check(chill, "a boss with a swap says how many")
+    check(umbrinoth, "a boss the one set does for: its name alone")
+    equal(chill.tinted, nil)
+    equal(W.BossPick(), nil)
+    -- the user, 2026-12-31: "i was hoping the boss list would be more on the side, vertically stacked" /
+    -- "like off the rectangle frame": tabs that hang off the window's left edge, no box around them
+    local main = _G.LoadoutLabForeverWindow
+    equal(bar.anchor[1], "TOPRIGHT")
+    equal(bar.anchor[2], main, "the list hangs on the window")
+    equal(bar.anchor[3], "TOPLEFT", "... off its left edge")
+    equal(bar.template, nil, "no box around the list")
+    equal(Mock.plain(W.bossButtons[1].words:GetText()), "All", "All on top")
+    local last
+    for index = 1, shown do
+        local tab = W.bossButtons[index]
+        equal(tab.anchor[1], "TOPRIGHT", "a tab's right edge is the window's edge")
+        equal(tab.anchor[2], bar)
+        equal(tab.anchor[4], 0)
+        check(last == nil or tab.anchor[5] < last, "one under another")
+        last = tab.anchor[5]
+    end
+    -- a boss's swap pieces are pictures beside its tab; a boss the one set does for has none
+    bossIn(view, "Chillhowl").swaps[1].to.piece.icon = 135001
+    W.PickBoss(nil)
+    equal(chill.icons[1]:IsShown(), true)
+    equal(chill.icons[1].texture, 135001, "the piece to swap in")
+    equal(chill.icons[1].alpha, 0.6, "(stepped back until its boss is picked)")
+    equal(chill.icons[2]:IsShown(), false)
+    equal(umbrinoth.icons[1]:IsShown(), false)
+    -- the user, 2026-12-31: "i like the tabs for bosses but they should ahve some artistic fade effect and be
+    -- more uniform in width": every tab is one width, and each fades out away from the window's edge
+    local narrow = chill.width
+    for index = 1, shown do
+        local tab = W.bossButtons[index]
+        equal(tab.width, narrow, "every tab is one width")
+        equal(tab.edges, nil, "no box around a tab")
+        check(type(tab.fade) == "table" and type(tab.fade.gradient) == "table", "a tab's fill is a fade")
+        equal(tab.fade.gradient[1], "HORIZONTAL")
+        equal(tab.fade.gradient[2].a, 0, "clear at its far end")
+        check(tab.fade.gradient[3].a > 0.5, "solid at the window's edge")
+        equal(tab.lines[1].gradient[2].a, 0, "the line over it fades the same way")
+    end
+    check(narrow >= W.BOSS_NARROW and narrow <= W.BOSS_WIDE, "as wide as the longest name, within bounds: " .. tostring(narrow))
+    local longest = W.BOSS_NARROW
+    for index = 1, shown do
+        longest = math.max(longest, #Mock.plain(W.bossButtons[index].words:GetText()) * 6 + 18)
+    end
+    check(longest > W.BOSS_NARROW, "(a name in this raid is longer than the narrowest tab: " .. longest .. ")")
+    equal(narrow, math.min(W.BOSS_WIDE, longest), "the longest name's width")
+    equal(W.BOSS_OUT, nil, "(no tab stands further out any more)")
+    equal(bar.fadeIn.plays, 1, "the list fades in as it appears")
+    equal(buttons["All"].alpha, 1, "the picked tab is at full strength")
+    equal(chill.alpha, W.BOSS_BACK, "the others step back")
+    check(buttons["All"].fade.gradient[3].a > chill.fade.gradient[3].a, "the picked tab's fade is the strongest")
+    -- the mouse over a tab brings it forward, and off it it steps back again
+    umbrinoth.scripts.OnEnter(umbrinoth)
+    equal(umbrinoth.alpha, 1)
+    check(umbrinoth.fade.gradient[3].a > chill.fade.gradient[3].a, "... and its fade is stronger")
+    umbrinoth.scripts.OnLeave(umbrinoth)
+    equal(umbrinoth.alpha, W.BOSS_BACK)
+    equal(umbrinoth.fade.gradient[3].a, chill.fade.gradient[3].a)
+    -- a boss whose fight asks something the gear does not reach: its tab is marked - until it is the picked one
+    local asked = bossIn(view, "Umbrinoth")
+    local needs = asked.needs
+    asked.needs = { { short = true } }
+    W.DrawBosses(view)
+    equal(umbrinoth.tinted, "short")
+    equal(chill.tinted, nil)
+    asked.needs = needs
+    W.DrawBosses(view)
+    equal(umbrinoth.tinted, nil)
+    -- the row's number is the raid's while no boss is picked
+    equal(W.TopWords().number, W.Number(view.raid.number) .. " " .. view.role.unit)
+    local slots = slotsByName(ns)
+    local chest, head = slots["Chest"], slots["Head"]
+    equal(Mock.plain(chest.name:GetText()), "War Chest")
+    equal(chest.swapped, false)
+    local line = Mock.plain(W.bossLine:GetText())
+    check(line:find("Barrow Deeps: one set, and 1 piece to carry for swaps. Click a boss to see its swaps.", 1, true), line)
+    -- a click on the boss: its swap is lit on its slot, the rest steps far back - and nothing is worked out again
+    local computes, draws = L.stats.computes, W.stats.draws
+    chill.scripts.OnClick(chill)
+    local boss = bossIn(view, "Chillhowl")
+    equal(W.BossPick(), boss.id)
+    equal(chill.tinted, "lit")
+    equal(buttons["All"].tinted, nil)
+    equal(chill.width, narrow, "the picked tab keeps the one width")
+    equal(chill.alpha, 1, "... it is the one at full strength now")
+    equal(buttons["All"].alpha, W.BOSS_BACK)
+    check(chill.fade.gradient[3].a > buttons["All"].fade.gradient[3].a, "... with the strongest fade")
+    equal(bar.fadeIn.plays, 1, "a click does not fade the list in again")
+    equal(chill.icons[1].alpha, 1)
+    -- the user, 2026-12-31: "when i click individual bosses - the output dps number for the whole raid
+    -- continues to show prominently and the output number for the individual fight is a footnote - these
+    -- should be swapped in prominence": the row is the boss's fight, the raid's number the footnote
+    local words = W.TopWords()
+    local big = W.Number(boss.number) .. " " .. view.role.unit
+    equal(Mock.plain(words.number):sub(1, #big), big, "the boss's own number first: " .. tostring(words.number))
+    check(Mock.plain(words.number):find("whole raid " .. W.Number(view.raid.number), #big, true), "the raid's after it: " .. tostring(words.number))
+    equal(Mock.plain(words.target), "Chillhowl - Barrow Deeps")
+    equal(Mock.plain(chest.name:GetText()), "Fire Chest", "the piece swapped in")
+    check(Mock.plain(chest.gain:GetText()):find("swap for Chillhowl", 1, true), Mock.plain(chest.gain:GetText()))
+    equal(chest.icon.alpha, 1)
+    equal(chest.edge:IsShown(), true)
+    equal(chest.swapped, true)
+    equal(Mock.plain(head.name:GetText()), "War Helm", "what stays is the one set's")
+    equal(head.icon.alpha, 0.3, "... and steps far back")
+    equal(head.edge:IsShown(), false)
+    equal(head.swapped, false)
+    line = Mock.plain(W.bossLine:GetText())
+    check(line:find("Chillhowl: 1 swap - Chest: Fire Chest.", 1, true), line)
+    check(line:find(W.Number(boss.number) .. " " .. view.role.unit, 1, true), "its number with the swap: " .. line)
+    check(line:find("(" .. W.Number(boss.plain) .. " in the one set)", 1, true), "and without: " .. line)
+    check(line:find("Fire resistance 30 of 30", 1, true), "what the fight asks, reached: " .. line)
+    check(boss.plain > boss.number, "(the fire chest costs a little: the one set did more, and reached nothing)")
+    equal(L.stats.computes, computes, "a click works nothing out again")
+    equal(W.stats.draws, draws)
+    -- hovering a boss's button: the same in a tooltip
+    chill.scripts.OnEnter(chill)
+    local tip = Mock.plain(table.concat(_G.GameTooltip.lines, " / "))
+    check(tip:find("Chillhowl", 1, true) and tip:find("Chest: Fire Chest", 1, true), tip)
+    -- a boss the one set does for: nothing lit, nothing dimmed
+    umbrinoth.scripts.OnClick(umbrinoth)
+    equal(W.BossPick(), bossIn(view, "Umbrinoth").id)
+    equal(umbrinoth.tinted, "lit")
+    equal(chill.tinted, nil)
+    equal(Mock.plain(chest.name:GetText()), "War Chest")
+    equal(chest.swapped, false)
+    equal(head.icon.alpha, 0.55, "as in the one set")
+    line = Mock.plain(W.bossLine:GetText())
+    check(line:find("Umbrinoth: the one set does.", 1, true), line)
+    -- the pick stays when the set is worked out again
+    chill.scripts.OnClick(chill)
+    W.Refresh()
+    Mock.frame()
+    equal(W.BossPick(), boss.id)
+    equal(Mock.plain(slotsByName(ns)["Chest"].name:GetText()), "Fire Chest")
+    equal(bossBar(ns)["Chillhowl (1)"].tinted, "lit")
+    -- All: the one set again
+    buttons["All"].scripts.OnClick(buttons["All"])
+    equal(W.BossPick(), nil)
+    equal(Mock.plain(chest.name:GetText()), "War Chest")
+    equal(chest.swapped, false)
+    equal(chest.icon.alpha, 0.55)
+    equal(buttons["All"].tinted, "lit")
+    equal(W.TopWords().number, W.Number(view.raid.number) .. " " .. view.role.unit, "All: the raid's number again")
+    check(Mock.plain(W.TopWords().target):find("whole", 1, true), W.TopWords().target)
+    equal(chill.width, narrow)
+    -- the rotation panel opens on the same side: the tabs move out to its far edge, and back
+    ns.Rotation.Open()
+    equal(bar.anchor[2], _G.LoadoutLabForeverRotation, "off the rotation panel's edge")
+    equal(bar.anchor[3], "TOPLEFT")
+    ns.Rotation.Close()
+    equal(bar.anchor[2], main)
+    -- '/ll boss <name>' picks too, and '/ll boss all'
+    Mock.printed = {}
+    Mock.slash("boss chill")
+    equal(W.BossPick(), boss.id)
+    check(printed("Chillhowl: 1 swap - Chest: Fire Chest."), table.concat(Mock.printed, " | "))
+    Mock.slash("boss all")
+    equal(W.BossPick(), nil)
+    Mock.printed = {}
+    Mock.slash("boss nobody")
+    check(printed("no boss 'nobody' in Barrow Deeps"), table.concat(Mock.printed, " | "))
+    -- another raid or dungeon: its own bosses on the bar - no button left over, and no pick of the old one
+    chill.scripts.OnClick(chill)
+    L.BOSSES[#L.BOSSES + 1] = { raid = "Test Hall", zone = 99001, bosses = { { 99011, "First" }, { 99012, "Second" }, { 99013, "Third" } } }
+    equal(L.SetTargetKey("raid:99001"), true)
+    Mock.frame()
+    equal(W.view.raid.name, "Test Hall")
+    equal(bar:IsShown(), true)
+    equal(W.BossPick(), nil, "the boss picked is none of this one's: dropped")
+    local others, count = bossBar(ns)
+    equal(count, 4, "All and its own three bosses: no button left over from the bigger raid")
+    equal(others["All"].tinted, "lit")
+    check(others["First"] and others["Third"], "its own bosses")
+    equal(L.SetTargetKey(DEEPS), true)
+    Mock.frame()
+    L.BOSSES[#L.BOSSES] = nil
+    -- another target: the bar goes, and so does the pick
+    chill.scripts.OnClick(chill)
+    Mock.slash("target chillhowl")
+    Mock.frame()
+    equal(bar:IsShown(), false)
+    equal(W.BossPick(), nil)
+    equal(slotsByName(ns)["Chest"].swapped, false)
+    -- the list fades in each time it appears - never on a redraw while it is up
+    local plays = bar.fadeIn.plays
+    L.SetTargetKey(DEEPS)
+    Mock.frame()
+    equal(bar.fadeIn.plays, plays + 1, "up again: faded in again")
+    W.Refresh()
+    Mock.frame()
+    equal(bar.fadeIn.plays, plays + 1, "a redraw: not again")
+    Mock.slash("target chillhowl")
+    Mock.frame()
+    Mock.printed = {}
+    Mock.slash("boss chill")
+    check(printed("'/ll boss' is for a whole raid or dungeon as the target"), table.concat(Mock.printed, " | "))
+    equal(next(ns.errors), nil)
+end)
+
+scenario("a whole raid: with a boss picked the Equip button swaps that boss's set in, and with 'All' it puts the one set back on", function()
+    local ns = start(nil, resistWorld)
+    local L, W = ns.Loadout, ns.Window
+    open()
+    Mock.slash("target chillhowl")
+    Mock.slash("need fire 30")
+    L.SetTargetKey(DEEPS)
+    Mock.frame()
+    local equip = _G.LoadoutLabForeverEquip
+    equal(equip:GetText(), "Equip")
+    equal(equip:IsEnabled(), false, "the one set is on")
+    local buttons = bossBar(ns)
+    local chill = buttons["Chillhowl (1)"]
+    chill.scripts.OnClick(chill)
+    equal(equip:GetText(), "Swap in 1")
+    equal(equip:IsEnabled(), true)
+    equip.scripts.OnEnter(equip)
+    check(Mock.plain(table.concat(_G.GameTooltip.lines, " / ")):find("Puts on Chillhowl's set: Chest: Fire Chest.", 1, true), table.concat(_G.GameTooltip.lines, " / "))
+    Mock.printed = {}
+    equip:Click()
+    equal(Mock.wornId(5), 1012, "the fire chest is on")
+    equal(Mock.wornId(1), 1001, "nothing else was touched")
+    check(printed("For Chillhowl: put on 1 of 1."), table.concat(Mock.printed, " | "))
+    Mock.frame()
+    -- what is on is Chillhowl's set now: nothing more to swap in for it; the one set is one change away
+    equal(W.BossPick(), bossIn(W.view, "Chillhowl").id, "the boss stays picked")
+    equal(equip:GetText(), "Swap in")
+    equal(equip:IsEnabled(), false)
+    equal(rowOf(ns, "Chest").pick.piece.name, "War Chest", "the one set is what it was")
+    local all = bossBar(ns)["All"]
+    all.scripts.OnClick(all)
+    equal(equip:GetText(), "Equip 1")
+    equal(equip:IsEnabled(), true)
+    equip:Click()
+    equal(Mock.wornId(5), 1011, "the one set is back on")
+    Mock.frame()
+    -- from the one set straight to a boss, and from a boss to another: only what differs is moved
+    local L2 = ns.Loadout
+    local changes = L2.BossChanges(W.view, bossIn(W.view, "Chillhowl").id)
+    equal(#changes.changes, 1)
+    equal(changes.changes[1].slot, 5)
+    equal(changes.changes[1].to.piece.name, "Fire Chest")
+    equal(changes.changes[1].from.piece.name, "War Chest")
+    equal(#L2.BossChanges(W.view, bossIn(W.view, "Umbrinoth").id).changes, 0, "a boss the one set does for: nothing to move")
+    equal(L2.BossChanges(W.view, -1), nil, "no such boss")
+    equal(L2.BossChanges({ ready = true }, 1), nil, "no raid")
+    -- in a fight nothing is put on
+    local chill2 = bossBar(ns)["Chillhowl (1)"]
+    chill2.scripts.OnClick(chill2)
+    Mock.combat(true)
+    equal(select(2, W.EquipState(W.view)), false, "not in a fight")
+    Mock.combat(false)
+    equal(next(ns.errors), nil)
+end)
+
+scenario("a whole raid: the pieces to carry for swaps are a strip of pictures under the window, each naming the bosses it is for", function()
+    local ns = start(nil, resistWorld)
+    local L, W = ns.Loadout, ns.Window
+    open()
+    local carry = _G.LoadoutLabForeverCarry
+    equal(carry:IsShown(), false)
+    Mock.slash("target chillhowl")
+    Mock.slash("need fire 30")
+    L.SetTargetKey(DEEPS)
+    Mock.frame()
+    equal(carry:IsShown(), true, "a piece to carry: the strip is up")
+    equal(carry.anchor[2], _G.LoadoutLabForeverWindow, "under the window itself: the bosses are at its side")
+    equal(Mock.plain(W.carryLabel:GetText()), "Carry (1)")
+    equal(W.carry[1]:IsShown(), true)
+    equal(W.carry[2]:IsShown(), false)
+    equal(W.carry[1].row.candidate.piece.name, "Fire Chest")
+    equal(W.carry[1].icon.alpha, 1, "with you")
+    check(Mock.plain(W.carryNote:GetText()):find("to swap in for single bosses", 1, true), W.carryNote:GetText())
+    W.carry[1].scripts.OnEnter(W.carry[1])
+    local tip = Mock.plain(table.concat(_G.GameTooltip.lines, " / "))
+    check(tip:find("To swap in for Chillhowl.", 1, true), tip)
+    -- a piece that lies in the bank says so, and steps back
+    local words = W.RaidCarryWords({ raid = true, bosses = { "A", "B" }, candidate = { source = "bank", piece = { name = "X" } } })
+    check(words:find("To swap in for A, B.", 1, true) and words:find("In your bank", 1, true), words)
+    -- no swaps to carry: no strip
+    Mock.slash("swaps 0")
+    Mock.frame()
+    equal(#W.view.raid.bag, 0)
+    equal(carry:IsShown(), false)
+    Mock.slash("swaps off")
+    Mock.frame()
+    equal(carry:IsShown(), true)
+    -- a boss alone: gone
+    Mock.slash("target chillhowl")
+    Mock.frame()
+    equal(carry:IsShown(), false)
+    equal(next(ns.errors), nil)
+end)
+
+------------------------------------------------------------------------
+-- A PLACE FOR EVERY BOSS, AND A PIN FOR A PLACE (the user, 2026-12-31: "for my hyjal setting i'm not seeing it
+-- switch in boots that get +20 spell power in snowy areas ... i just want to make sure that for the fights
+-- that are in mountains - we are considering mountain bonuses, for the wing in underground we aren't
+-- considering forest bonus. personaly for healing i alway use the darkspear trinket for 15 mp5 wheneever
+-- i'm in a forest area ... i kinda always want to see that on for fights i'm in a forest"; his picks:
+-- "Learn at the pull + let me set it", "A pin that holds only where its bonus counts")
+------------------------------------------------------------------------
+local function wings(here, items)
+    local api = biomes(here, items)
+    function api.Biomes()
+        return { { key = "forest", name = "Forest and Grassland", short = "Forest" }, { key = "snowy", name = "Snowy", short = "Snowy" },
+            { key = "cave", name = "Cavernous or Underground", short = "Cavern" } }
+    end
+    function api.Area(area)
+        return area == 16871 and { biomes = { cave = true }, zones = {} } or nil -- Barrow Deeps, as the game's tables have it
+    end
+    return api
+end
+
+scenario("each boss of a raid has its own place - learned where you stand at the pull, or set from its tab - and a bonus of a place counts only on the fights that are there", function()
+    local api = wings({ snowy = true }, { [1002] = { { where = { "snowy" } } } })
+    local ns = start({ biomes = api }, function(state)
+        item(state, 1001, "Plain Band", "INVTYPE_FINGER", { [STR] = 4 })
+        item(state, 1002, "Rime Band", "INVTYPE_FINGER", { [STR] = 1 }, { lines = { "Equip: Strength increased by 6 in Snowy areas." } })
+        item(state, 1004, "Other Band", "INVTYPE_FINGER", { [STR] = 3 })
+        Mock.wear(11, 1001)
+        Mock.wear(12, 1004)
+        Mock.carry(0, 1, 1002)
+    end)
+    local L, W = ns.Loadout, ns.Window
+    open()
+    -- nothing learned: a boss's place is its raid's
+    local place, from = L.BossPlace(3491)
+    equal(place, nil)
+    equal(from, "raid")
+    equal(L.BossPlacePick(3491), nil)
+    L.SetTargetKey(DEEPS)
+    Mock.frame()
+    equal(#bossIn(W.view, "Chillhowl").swaps, 0, "the whole raid is a cavern: the snow's bonus counts nowhere")
+    local kinds = W.view.raid.groups -- (how many sums the raid takes while no boss has a place of its own)
+    local drop = _G.LoadoutLabForeverBossPlace
+    check(type(drop) == "table", "the place's drop-down, under the tabs")
+    equal(drop:IsShown(), false, "no boss picked: none")
+    -- a pull where the place is not told teaches nothing
+    api.here = {}
+    Mock.fire("ENCOUNTER_START", 3488, "Umbrinoth", 1, 20)
+    Mock.fire("ENCOUNTER_END", 3488, "Umbrinoth", 1, 20, 0)
+    equal(type(_G.LoadoutLabForeverDB.bossPlaces) == "table" and _G.LoadoutLabForeverDB.bossPlaces[3488] or nil, nil)
+    equal(select(2, L.BossPlace(3488)), "raid")
+    -- the pull: the biomes you stand in are kept for that boss
+    api.here = { snowy = true }
+    Mock.fire("ENCOUNTER_START", 3491, "Chillhowl", 1, 20)
+    Mock.fire("ENCOUNTER_END", 3491, "Chillhowl", 1, 20, 0)
+    place, from = L.BossPlace(3491)
+    equal(from, "learned")
+    equal(place.biomes.snowy, true)
+    equal(place.biomes.cave, nil)
+    equal(place.text, "Snowy")
+    equal(_G.LoadoutLabForeverDB.bossPlaces[3491].biomes[1], "snowy")
+    check(type(_G.LoadoutLabForeverDB.bossPlaces[3491].on) == "string", "the day it was learned")
+    Mock.frame()
+    local view = W.view
+    local chill = bossIn(view, "Chillhowl")
+    equal(#chill.swaps, 1, "that fight is in the snow now")
+    equal(chill.swaps[1].to.piece.name, "Rime Band")
+    equal(#bossIn(view, "Umbrinoth").swaps, 0, "the others are in the raid's cavern still")
+    equal(view.raid.bag[1].candidate.piece.name, "Rime Band", "... a piece to carry")
+    -- its tab: the line says where the fight is, the drop-down sets it
+    W.PickBoss(chill.id)
+    equal(drop:IsShown(), true)
+    check(Mock.plain(drop.words:GetText()):find("Place: Snowy", 1, true), drop.words:GetText())
+    check(Mock.plain(W.bossLine:GetText()):find("Place: Snowy (learned at your pull)", 1, true), W.bossLine:GetText())
+    local menu = Mock.menu(drop)
+    equal(menu[1].text, "Learned at your pull: Snowy")
+    equal(menu[1].selected, true)
+    equal(menu[2].text, "The raid's: Cavern")
+    equal(menu[2].selected, false)
+    equal(menu[3].text, "Forest and Grassland")
+    equal(menu[4].text, "Snowy")
+    equal(menu[4].selected, false, "(learned, not set)")
+    equal(menu[5].text, "Cavernous or Underground")
+    equal(menu[6].text, "No place")
+    equal(#menu, 6)
+    menu[2].pick()
+    Mock.frame()
+    equal(L.BossPlacePick(3491), "raid")
+    place, from = L.BossPlace(3491)
+    equal(place, nil)
+    equal(from, "raid")
+    equal(#bossIn(W.view, "Chillhowl").swaps, 0, "the raid's place, by your word")
+    equal(W.BossPick(), chill.id, "the boss stays picked")
+    equal(Mock.menu(drop)[2].selected, true)
+    check(not Mock.plain(W.bossLine:GetText()):find("Place:", 1, true), "the raid's own place is not said: " .. tostring(W.bossLine:GetText()))
+    -- back to what was learned
+    Mock.menu(drop)[1].pick()
+    Mock.frame()
+    equal(L.BossPlacePick(3491), nil)
+    equal(#bossIn(W.view, "Chillhowl").swaps, 1)
+    -- a boss never pulled: set by hand - a biome, or none
+    local umbrinoth = bossIn(W.view, "Umbrinoth")
+    W.PickBoss(umbrinoth.id)
+    menu = Mock.menu(drop)
+    equal(menu[1].text, "The raid's: Cavern", "nothing learned for this one")
+    equal(menu[1].selected, true)
+    equal(menu[3].text, "Snowy")
+    menu[3].pick()
+    Mock.frame()
+    equal(L.BossPlacePick(3488), "snowy")
+    place, from = L.BossPlace(3488)
+    equal(from, "set")
+    equal(place.biomes.snowy, true)
+    equal(#bossIn(W.view, "Umbrinoth").swaps, 1)
+    check(Mock.plain(W.bossLine:GetText()):find("Place: Snowy (set by you)", 1, true), W.bossLine:GetText())
+    L.SetBossPlace(3488, "none")
+    place, from = L.BossPlace(3488)
+    equal(place, false, "no place at all")
+    equal(from, "set")
+    L.SetBossPlace(3488, "nowhere")
+    equal(L.BossPlacePick(3488), nil, "a word that is no biome: the pick is taken off")
+    Mock.frame()
+    equal(#bossIn(W.view, "Umbrinoth").swaps, 0)
+    -- the boss alone as the target: its own place too
+    Mock.slash("target chillhowl")
+    Mock.frame()
+    equal(W.view.place.biomes.snowy, true)
+    equal(rowOf(ns, "Ring 2").pick.piece.name, "Rime Band")
+    -- a biome you picked yourself stands for every fight
+    L.SetTargetKey(DEEPS)
+    L.SetPlace("forest")
+    Mock.frame()
+    equal(#bossIn(W.view, "Chillhowl").swaps, 0, "your own place: every boss's")
+    equal(W.view.raid.groups, kinds, "... and no sum of its own for a boss whose place does not count")
+    W.PickBoss(bossIn(W.view, "Chillhowl").id)
+    equal(drop:IsShown(), false, "nothing to set while your own place stands")
+    L.SetPlace("here")
+    Mock.frame()
+    equal(#bossIn(W.view, "Chillhowl").swaps, 1)
+    equal(W.view.raid.groups, kinds + 1, "a boss in a place of its own is a sum of its own")
+    -- the same pull again teaches nothing new; another place replaces it
+    local sums = L.stats.computes
+    Mock.fire("ENCOUNTER_START", 3491, "Chillhowl", 1, 20)
+    Mock.fire("ENCOUNTER_END", 3491, "Chillhowl", 1, 20, 0)
+    Mock.frame()
+    equal(L.stats.computes, sums, "nothing changed: nothing worked out again")
+    api.here = { forest = true, snowy = true }
+    Mock.fire("ENCOUNTER_START", 3491, "Chillhowl", 1, 20)
+    Mock.fire("ENCOUNTER_END", 3491, "Chillhowl", 1, 20, 0)
+    equal(L.BossPlace(3491).text, "Forest, Snowy")
+    -- a secret id teaches nothing
+    Mock.fire("ENCOUNTER_START", Mock.secret(), "Chillhowl", 1, 20)
+    -- the report carries what was learned and set
+    L.SetBossPlace(3488, "snowy")
+    Mock.slash("diag")
+    local report = _G.LoadoutLabForeverDB.report
+    equal(report.bossPlaces[3491].biomes[1], "forest")
+    equal(report.bossPlaces[3491].biomes[2], "snowy")
+    equal(report.bossPlacePicks[3488], "snowy")
+    equal(#Mock.errors, 0)
+    equal(next(ns.errors), nil)
+end)
+
+scenario("without the biomes addon a boss has no place of its own, and nothing is learned at a pull", function()
+    local ns = start(nil, resistWorld)
+    local L = ns.Loadout
+    open()
+    Mock.fire("ENCOUNTER_START", 3491, "Chillhowl", 1, 20)
+    equal(type(_G.LoadoutLabForeverDB.bossPlaces) == "table" and _G.LoadoutLabForeverDB.bossPlaces[3491] or nil, nil)
+    local place, from = L.BossPlace(3491)
+    equal(place, nil)
+    equal(from, "raid")
+    L.SetBossPlace(3491, "snowy")
+    equal(L.BossPlacePick(3491), nil, "no biome is known: nothing to set")
+    L.SetTargetKey(DEEPS)
+    Mock.frame()
+    ns.Window.PickBoss(bossIn(ns.Window.view, "Chillhowl").id)
+    equal(_G.LoadoutLabForeverBossPlace:IsShown(), false)
+    equal(next(ns.errors), nil)
+end)
+
+scenario("a pin that holds a piece only where its place bonus counts: on in a forest fight, free everywhere else - and a swap for the bosses that are in a forest", function()
+    local api = wings({ forest = true }, { [1002] = { { where = { "forest" } } } })
+    local ns = start({ biomes = api }, function(state)
+        item(state, 1001, "Strong Charm", "INVTYPE_TRINKET", { [STR] = 20 })
+        item(state, 1002, "Grove Charm", "INVTYPE_TRINKET", { [STR] = 1 }, { lines = { "Equip: Strength increased by 6 in Forest areas." } })
+        item(state, 1004, "Other Charm", "INVTYPE_TRINKET", { [STR] = 15 })
+        Mock.wear(13, 1001)
+        Mock.wear(14, 1004)
+        Mock.carry(0, 1, 1002)
+    end)
+    local L, W = ns.Loadout, ns.Window
+    open()
+    equal(rowOf(ns, "Trinket 2").changed, false, "even in its forest it adds less than the other two")
+    -- which pieces have a bonus of a place
+    local byName = {}
+    for _, piece in ipairs(L.Pinnable(W.view, 14)) do
+        byName[piece.name] = piece
+    end
+    equal(byName["Grove Charm"].place, true)
+    equal(byName["Strong Charm"].place, false)
+    equal(L.PinInPlace(14), false)
+    -- pinned for its place: on, here in the forest
+    L.SetPin(14, 1002, nil, true)
+    equal(L.Pins()[14], 1002)
+    equal(L.PinInPlace(14), true)
+    Mock.frame()
+    local row, what, _, note = rowOf(ns, "Trinket 2")
+    equal(what, "Grove Charm")
+    equal(row.pinned, true)
+    equal(row.pinPlace, true)
+    check(Mock.plain(tostring(note)):find("pinned for its place", 1, true), tostring(note))
+    equal(W.view.pinIdle[14], nil)
+    -- under 'No place' the pin rests: the slot is free, and nothing is said to be missing
+    L.SetPlace("none")
+    Mock.frame()
+    equal(rowOf(ns, "Trinket 2").changed, false)
+    equal(rowOf(ns, "Trinket 2").pinned, nil)
+    equal(W.view.pinMissing[14], nil, "it is among your gear")
+    equal(W.view.pinIdle[14], 1002, "it rests")
+    L.SetPlace("here")
+    Mock.frame()
+    equal(rowOf(ns, "Trinket 2").pick.piece.name, "Grove Charm")
+    -- a raid in a cavern: it rests on every boss
+    L.SetTargetKey(DEEPS)
+    Mock.frame()
+    equal(#bossIn(W.view, "Chillhowl").swaps, 0)
+    equal(rowOf(ns, "Trinket 2").changed, false)
+    -- one boss stands in a forest (learned at its pull): the charm is a swap for it, though it adds less there
+    Mock.fire("ENCOUNTER_START", 3491, "Chillhowl", 1, 20)
+    Mock.fire("ENCOUNTER_END", 3491, "Chillhowl", 1, 20, 0)
+    Mock.frame()
+    local chill = bossIn(W.view, "Chillhowl")
+    equal(#chill.swaps, 1)
+    equal(chill.swaps[1].to.piece.name, "Grove Charm")
+    equal(chill.swaps[1].slot, 14)
+    check(chill.number < chill.plain, "held by your pin, not by its number: " .. tostring(chill.number) .. " / " .. tostring(chill.plain))
+    equal(#bossIn(W.view, "Umbrinoth").swaps, 0)
+    equal(W.view.raid.bag[1].candidate.piece.name, "Grove Charm")
+    equal(rowOf(ns, "Trinket 2").changed, false, "the one set keeps the stronger charm")
+    -- the plain pin: everywhere, as before
+    L.SetPin(14, 1002)
+    equal(L.PinInPlace(14), false, "pinned again without the place: always")
+    Mock.frame()
+    equal(rowOf(ns, "Trinket 2").pick.piece.name, "Grove Charm")
+    equal(rowOf(ns, "Trinket 2").pinPlace, nil)
+    equal(#bossIn(W.view, "Chillhowl").swaps, 0, "it is in the one set")
+    -- the '+' menu: the place's choice stands under the piece that has one, and only there
+    L.SetPin(14, 1002, nil, true)
+    Mock.frame()
+    local pins
+    for _, entry in ipairs(Mock.menu(_G.LoadoutLabForeverAdd)) do
+        if entry.text == "Always wear (pins)" then
+            pins = entry
+        end
+    end
+    check(pins, "the pins' branch")
+    local trinket
+    for _, entry in ipairs(pins.items) do
+        if entry.text == "Trinket 2" then
+            trinket = entry
+        end
+    end
+    check(trinket, "Trinket 2")
+    local texts, chosen, ticked = {}, nil, 0
+    for _, entry in ipairs(trinket.items) do
+        texts[#texts + 1] = entry.text
+        chosen = entry.selected and entry.text or chosen
+        ticked = ticked + (entry.selected and 1 or 0)
+    end
+    equal(ticked, 1, "one choice is ticked: the place's, not the plain one too")
+    local said = table.concat(texts, " / ")
+    check(said:find("Grove Charm / Grove Charm - only where its place bonus counts", 1, true), said)
+    check(not said:find("Strong Charm - only", 1, true), said)
+    equal(chosen, "Grove Charm - only where its place bonus counts")
+    for _, entry in ipairs(trinket.items) do
+        if entry.text == "Grove Charm" then
+            entry.pick()
+        end
+    end
+    equal(L.PinInPlace(14), false)
+    equal(L.Pins()[14], 1002)
+    for _, entry in ipairs(trinket.items) do
+        if entry.text == "Grove Charm - only where its place bonus counts" then
+            entry.pick()
+        end
+    end
+    equal(L.PinInPlace(14), true, "the menu's choice for its place")
+    -- the pin off: its place goes with it
+    L.SetPin(14, 1002, nil, true)
+    L.SetPin(14, nil)
+    equal(L.Pins()[14], nil)
+    equal(L.PinInPlace(14), false)
+    -- Shift-right-click on a row of the slot's list: the same pin; a piece without a place bonus gets the plain one
+    click(ns, "Trinket 2")
+    local grove, strong
+    for _, candidate in ipairs(W.view.usable) do
+        grove = grove or (candidate.piece.name == "Grove Charm" and candidate.piece)
+        strong = strong or (candidate.piece.name == "Strong Charm" and candidate.piece)
+    end
+    check(grove and strong, "both charms are among what the set may use")
+    Mock.printed = {}
+    ns.UpgradeList.Pin({ piece = grove }, true)
+    equal(L.Pins()[14], 1002)
+    equal(L.PinInPlace(14), true)
+    check(printed("Pinned to Trinket 2: Grove Charm - in the set wherever its place bonus counts"), table.concat(Mock.printed, " | "))
+    ns.UpgradeList.Pin({ piece = strong }, true)
+    equal(L.Pins()[14], 1001)
+    equal(L.PinInPlace(14), false, "no bonus of a place: the plain pin")
+    ns.UpgradeList.Pin({ piece = grove })
+    equal(L.Pins()[14], 1002)
+    equal(L.PinInPlace(14), false, "a plain right click: always")
+    L.SetPin(14, nil)
+    -- '/ll pin place <slot> <piece>'
+    Mock.printed = {}
+    Mock.slash("pin place trinket 2 grove")
+    equal(L.Pins()[14], 1002)
+    equal(L.PinInPlace(14), true)
+    check(printed("Pinned to Trinket 2: Grove Charm - in the set wherever its place bonus counts"), table.concat(Mock.printed, " | "))
+    Mock.printed = {}
+    Mock.slash("pin")
+    check(printed("Trinket 2: Grove Charm (where its place bonus counts)"), table.concat(Mock.printed, " | "))
+    Mock.printed = {}
+    Mock.slash("pin place trinket 1 strong")
+    check(printed("Strong Charm has no bonus of a place"), table.concat(Mock.printed, " | "))
+    equal(L.Pins()[13], nil, "nothing pinned")
+    Mock.slash("pin off")
+    equal(L.PinInPlace(14), false)
+    equal(#Mock.errors, 0)
+    equal(next(ns.errors), nil)
+end)
+
+------------------------------------------------------------------------
+-- SMOOTHER (the user, 2026-12-31: "now can we do a deep pass on lag/choppiness and see what we can get faster
+-- and more smooth"). His saved file: every redraw took 65 to 155 ms in one piece, and every sum - four of
+-- them a refresh, one a tab - asked the game for the sheet and the bags again.
+------------------------------------------------------------------------
+scenario("a redraw does not make every drop-down's list anew - the game makes a menu when it opens; only an open one is made again", function()
+    local ns = reporter()
+    local W = ns.Window
+    for _ = 1, 40 do
+        Mock.frame()
+    end
+    local function made()
+        local sum, menus = 0, 0
+        for name, frame in pairs(_G) do
+            if type(name) == "string" and name:find("^LoadoutLabForever") and type(frame) == "table" and frame.menuGenerator and frame.words then
+                sum, menus = sum + (frame.generated or 0), menus + 1
+            end
+        end
+        return sum, menus
+    end
+    local before, menus = made()
+    check(menus >= 3, "the target's row and the chips with a menu: " .. menus)
+    local kept = W.stats.menusKept or 0
+    W.Refresh()
+    Mock.frame()
+    Mock.slash("fight 120")
+    for _ = 1, 40 do
+        Mock.frame()
+    end
+    equal((made()), before, "closed menus: none made again by a redraw")
+    check((W.stats.menusKept or 0) > kept, "counted")
+    -- one that stands open is made again, so its ticks follow
+    local target = _G.LoadoutLabForeverTarget
+    local had = target.generated or 0
+    target.menuOpen = true
+    W.Refresh()
+    Mock.frame()
+    check((target.generated or 0) > had, "the open one is made again")
+    equal((made()) - before, (target.generated or 0) - had, "... and only that one")
+    equal(next(ns.errors), nil)
+end)
+
+scenario("one refresh asks the game for the character sheet and the bags once - not once for every tab's sum and every boss of a raid", function()
+    local ns, state = reporter()
+    local L, W = ns.Loadout, ns.Window
+    local function settle()
+        for _ = 1, 80 do
+            Mock.frame()
+        end
+    end
+    settle()
+    local sums = 0
+    local ready = ns.Rates.Ready
+    ns.Rates.Ready = function(...)
+        sums = sums + 1
+        return ready(...)
+    end
+    local function counts()
+        return ns.Rates.stats.asked, ns.Pool.stats.lines or 0
+    end
+    -- (the buffs on you and what you carry: how often the game is asked for the first of each)
+    local auraReads, carryReads = 0, 0
+    local realAura, realInfo = _G.C_UnitAuras.GetAuraDataByIndex, _G.C_Container.GetContainerItemInfo
+    _G.C_UnitAuras.GetAuraDataByIndex = function(unit, index, ...)
+        auraReads = auraReads + (index == 1 and 1 or 0)
+        return realAura(unit, index, ...)
+    end
+    _G.C_Container.GetContainerItemInfo = function(bag, slot, ...)
+        carryReads = carryReads + ((bag == 0 and slot == 1) and 1 or 0)
+        return realInfo(bag, slot, ...)
+    end
+    -- a choice: the set's sum and every other tab's
+    local asked, lines = counts()
+    sums = 0
+    W.Refresh()
+    settle()
+    check(sums >= 2, "the set's sum and at least one tab's: " .. sums)
+    local nowAsked, nowLines = counts()
+    equal(nowAsked - asked, 1, "the sheet: once for all " .. sums .. " sums")
+    equal(nowLines - lines, 1, "the bags: once")
+    equal(auraReads, 1, "the buffs on you: once for the sums and the redraw")
+    check(carryReads <= 1, "what you carry: once at most: " .. carryReads)
+    -- outside a refresh nothing is handed out again: whoever asks has the game asked
+    ns.Consumes.Buffs()
+    ns.Consumes.Buffs()
+    equal(auraReads, 3)
+    -- a choice of yours redraws the row at once (2026-12-31): what that asks the game is asked once - not once
+    -- for every chip - and once more for the sums that follow
+    auraReads = 0
+    L.SetAgainst("undead")
+    check(auraReads <= 1, "the row's own redraw asks once at most: " .. auraReads)
+    settle()
+    check(auraReads <= 2, "... and the sums once: " .. auraReads)
+    L.SetAgainst("any")
+    settle()
+    _G.C_UnitAuras.GetAuraDataByIndex, _G.C_Container.GetContainerItemInfo = realAura, realInfo
+    -- a whole raid: a sum for every kind of boss, and the tabs' again
+    asked, lines = counts()
+    sums = 0
+    L.SetTargetKey("raid:16597")
+    settle()
+    check(sums >= 2, "several sums: " .. sums)
+    nowAsked, nowLines = counts()
+    equal(nowAsked - asked, 1)
+    equal(nowLines - lines, 1)
+    -- news: the game is asked again - once
+    asked, lines = counts()
+    Mock.fire("PLAYER_EQUIPMENT_CHANGED")
+    settle()
+    nowAsked, nowLines = counts()
+    equal(nowAsked - asked, 1, "news: asked again")
+    equal(nowLines - lines, 1)
+    -- and what changed is seen: nothing of an older refresh is handed out
+    Mock.slash("target boss")
+    settle()
+    equal(rowOf(ns, "Head").current.piece.name, "Old Helm")
+    Mock.wear(1, 1002, 77)
+    Mock.carry(0, 1, 1001)
+    Mock.fire("PLAYER_EQUIPMENT_CHANGED")
+    Mock.fire("BAG_UPDATE_DELAYED")
+    settle()
+    equal(rowOf(ns, "Head").current.piece.name, "New Helm", "the helm put on is the one worn")
+    state.stats.str = (state.stats.str or 0) + 50
+    local strong = ns.Rates.known.str
+    Mock.fire("PLAYER_EQUIPMENT_CHANGED")
+    settle()
+    check(ns.Rates.known.str ~= strong, "the sheet's new number is read: " .. tostring(ns.Rates.known.str))
+    -- a tab's number asked for straight after news, with no sum of the set before it: the game is asked
+    asked = counts()
+    Mock.fire("PLAYER_EQUIPMENT_CHANGED")
+    L.NumberFor("healer")
+    equal((counts()) - asked, 1)
+    ns.Rates.Ready = ready
+    equal(#Mock.errors, 0)
+    equal(next(ns.errors), nil)
+end)
+
+scenario("a sheet that did not tell its numbers is asked again by the next sum - also one of the same refresh", function()
+    local ns, state = start(nil, function(state)
+        item(state, 1001, "Old Helm", "INVTYPE_HEAD", { [STR] = 10 })
+        Mock.wear(1, 1001)
+        state.secretSheet = true
+    end)
+    local L = ns.Loadout
+    open()
+    equal(ns.Window.view.ready, false)
+    -- it tells now, and no message says so: the next sum must ask
+    state.secretSheet = false
+    local asked = ns.Rates.stats.asked
+    L.NumberFor(L.RoleKey())
+    equal(ns.Rates.stats.asked - asked, 1, "asked again")
+    equal(ns.Rates.Ready(), true)
+    -- it told: the sum after that is handed the same
+    asked = ns.Rates.stats.asked
+    L.NumberFor(L.RoleKey())
+    equal(ns.Rates.stats.asked - asked, 0, "told: not asked again in this refresh")
+    equal(next(ns.errors), nil)
+end)
+
+scenario("a floor's price is found finely enough: of two hit pieces a hair apart in cost only the cheaper goes on - two halvings would put both on", function()
+    local ns = start(nil, function(state)
+        item(state, 1001, "War Helm", "INVTYPE_HEAD", { [AP] = 60 })
+        item(state, 1002, "Keen Helm", "INVTYPE_HEAD", { [AP] = 39 }, { lines = { HIT_LINE } })
+        item(state, 1011, "War Gloves", "INVTYPE_HAND", { [AP] = 60 })
+        item(state, 1012, "Keen Gloves", "INVTYPE_HAND", { [AP] = 40 }, { lines = { HIT_LINE } })
+        Mock.wear(1, 1001)
+        Mock.wear(10, 1011)
+        Mock.carry(0, 1, 1002)
+        Mock.carry(0, 2, 1012)
+    end)
+    local L = ns.Loadout
+    open()
+    equal(#ns.Window.view.changes, 0)
+    Mock.slash("hit 1")
+    Mock.frame()
+    -- the gloves cost 11.6 for their per cent, the helm 12.6: the price that holds lies between the two
+    equal(#ns.Window.view.changes, 1, "one per cent is wanted: only the cheaper piece")
+    local _, hands = rowOf(ns, "Hands")
+    equal(hands, "Keen Gloves")
+    equal(rowOf(ns, "Head").changed, false)
+    -- (what too few halvings do: the price stays above both, and worth is given up for hit nobody asked for)
+    local steps = L.PRICE_STEPS
+    L.PRICE_STEPS = 2
+    ns.Window.Refresh()
+    Mock.frame()
+    equal(#ns.Window.view.changes, 2, "two halvings: both pieces go on")
+    L.PRICE_STEPS = steps
+    ns.Window.Refresh()
+    Mock.frame()
+    equal(#ns.Window.view.changes, 1)
+    equal(next(ns.errors), nil)
+end)
+
+------------------------------------------------------------------------
+-- ENEMIES IN REACH (the weekly logs round of 2026-12-31: on four raid bosses 10 to 46% of a spec's logged
+-- damage lands on other enemies than the one most hit; the user, that day: "Add Enemies in reach").
+------------------------------------------------------------------------
+local CHAIN_BOLT = "Hurls a lightning bolt at the enemy, dealing 493 to 551 Nature damage and then jumping to additional nearby enemies.  Each jump reduces the damage by 30%.  Affects 3 total targets."
+local EXPLOSION = "Causes an explosion of arcane magic around the caster, causing 243 to 264 Arcane damage to all targets within 10 yards."
+local BOLT_WORDS = "Casts a bolt of lightning at the target for 419 to 467 Nature damage."
+
+scenario("a spell that lands on several enemies says so in its words; with more than one enemy in reach it counts once for each it reaches", function()
+    local ns = start()
+    local S, M = ns.Spells, ns.Model
+    local chain = S.Several(CHAIN_BOLT)
+    equal(chain.targets, 3, "Chain Lightning: three enemies")
+    equal(chain.falloff, 30, "each jump 30% less than the one before")
+    equal(chain.counted, true, "its words count them")
+    local multi = S.Several("Fires several missiles, hitting up to 3 targets for an additional 150 damage.")
+    equal(multi.targets, 3, "'up to' so many")
+    equal(multi.falloff, 0)
+    equal(S.Several("A sweeping attack that does your weapon damage plus 50 to the target and his nearest ally.").targets, 2, "Cleave: the target and one more")
+    equal(S.Several("In a whirlwind of steel you attack up to 4 enemies within 8 yards, causing weapon damage to each enemy.").targets, 4, "Whirlwind: up to four")
+    equal(S.Several("In a whirlwind of steel you attack up to 4 enemies within 8 yards, causing weapon damage to each enemy.").counted, true)
+    equal(S.Several("Swipe 3 nearby enemies, inflicting 83 damage.").targets, 3, "a number before 'nearby enemies'")
+    -- no count in the words: everything in reach
+    local blast = S.Several(EXPLOSION)
+    equal(blast.counted, nil, "no count: everything in reach")
+    check(blast.targets >= 4, "as many as there are")
+    equal(blast.falloff, 0)
+    equal(S.Several("Ignites the area surrounding the caster, causing 87 Fire damage to himself and 87 Fire damage to all nearby enemies every 1 sec.  Lasts 15 sec.").counted, nil)
+    check(S.Several("Summons a Magma Totem with 5 health at the feet of the caster for 20 sec that causes 73 Fire damage to creatures within 8 yards every 2 seconds."), "a totem's pulse reaches all around it")
+    check(S.Several("Instantly inflicts 232 to 259 fire damage to enemies within 10 yd of your active Fire totem."), "Fire Nova")
+    -- one enemy, a heal, no words: nothing
+    equal(S.Several(BOLT_WORDS), nil, "one enemy")
+    equal(S.Several("Fires a shot at the target.  Hits 1 total targets for 100 damage."), nil, "one is not several")
+    equal(S.Several("Heals up to 5 friendly party or raid members within 15 yards of the target for 300."), nil, "a heal is no damage")
+    equal(S.Several("Increases the armor of nearby party members by 100."), nil, "nothing that hurts")
+    -- (the planted-bug check of 2026-12-31)
+    equal(S.Several("Hurls a bolt that deals 300 damage, then jumps up to 2 times to other foes.").targets, 3, "the first and two jumps")
+    equal(S.Several("Restores 300 health to up to 4 nearby targets."), nil, "a count of players healed is no count of enemies")
+    equal(S.Several("Reduces the armor of all enemies within 10 yards by 300."), nil, "what hurts nobody lands on nobody")
+    equal(S.Several(nil), nil)
+
+    local jump = { several = { targets = 3, falloff = 30, counted = true } }
+    near(M.Several({ enemies = 2 }, jump), 1.7, "two in reach: 100% + 70%")
+    near(M.Several({ enemies = 3 }, jump), 2.19, "three: 100% + 70% + 49%")
+    near(M.Several({ enemies = 4 }, jump), 2.19, "never more than its words allow")
+    near(M.Several({ enemies = 4 }, { several = { targets = 99, falloff = 0 } }), 4, "everything in reach: all four")
+    near(M.Several({}, jump), 1, "one enemy: one")
+    near(M.Several({ enemies = 1 }, jump), 1)
+    near(M.Several({ enemies = 3 }, {}), 1, "a spell on one enemy stays one")
+    near(M.Several({ hurt = 3 }, jump), 1, "players hurt are no enemies")
+
+    -- the spellbook: what counts its targets hits its own target, so it is pressed on one enemy too; what hits
+    -- everything around is pressed only where there is more than one enemy in reach
+    local function known(name, text, more)
+        local spell = { id = #name, name = name, text = text, parsed = S.Parse(text), cast = 1.5, cost = 100 }
+        for key, value in pairs(more or {}) do
+            spell[key] = value
+        end
+        return spell
+    end
+    local book = { known("Chain Lightning", CHAIN_BOLT, { cast = 2.5, cooldown = 6 }), known("Arcane Explosion", EXPLOSION, { cast = 0 }),
+        known("Lightning Bolt", BOLT_WORDS, { cast = 3 }) }
+    local function split(enemies)
+        local used, skipped = S.For("caster", book, {}, {}, enemies)
+        local by, why = {}, {}
+        for _, ability in ipairs(used) do
+            by[ability.name] = ability
+        end
+        for _, row in ipairs(skipped) do
+            why[row.name] = row.why
+        end
+        return by, why
+    end
+    local by, why = split(nil)
+    check(by["Chain Lightning"], "what counts its targets is pressed on one enemy: " .. tostring(why["Chain Lightning"]))
+    equal(by["Chain Lightning"].several.targets, 3)
+    equal(by["Chain Lightning"].area, nil, "its spell power is whole")
+    equal(why["Arcane Explosion"], "it hits everything around", "one enemy: not pressed")
+    equal(by["Lightning Bolt"].several, nil)
+    by, why = split(1)
+    equal(why["Arcane Explosion"], "it hits everything around")
+    by, why = split(2)
+    check(by["Arcane Explosion"], "two in reach: pressed - " .. tostring(why["Arcane Explosion"]))
+    equal(by["Arcane Explosion"].area, true, "what hits an area takes a third of the spell power")
+    equal(by["Arcane Explosion"].several.counted, nil)
+    check(by["Chain Lightning"] and by["Lightning Bolt"], "the others as they were")
+    -- a switched-off spell stays off, several or not
+    local used, skipped = S.For("caster", book, { ["Arcane Explosion"] = true }, {}, 3)
+    equal(#used, 2)
+    equal(skipped[1].why, "you switched it off")
+    -- a healer's list is untouched
+    equal(#S.For("healer", book, {}, {}, 3), 0)
+    local _, healSkipped = S.For("healer", { known("Holy Burst", "Heals a friendly target for 300 and deals 50 Holy damage to all enemies within 10 yards.") }, {}, {}, 3)
+    equal(healSkipped[1] and healSkipped[1].why, "it hits everything around", "a healer's heal is no spell for a crowd")
+    -- a trap is a trap and a totem a totem, however many are in reach: only what is left out for hitting
+    -- everything around, and for nothing else, is pressed in a crowd
+    local trap = known("Explosive Trap", "Place a fire trap that explodes when an enemy approaches, causing 300 Fire damage to all enemies within 10 yards.", { cast = 0, cooldown = 15 })
+    local boom = known("Fire Nova Totem", "Summons a Fire Nova Totem that explodes after 5 sec, causing 400 Fire damage to enemies within 10 yards.", { cast = 0, cooldown = 15 })
+    local none, left = S.For("caster", { trap, boom }, {}, {}, 3)
+    equal(#none, 0, "neither is pressed")
+    equal(#left, 2)
+    equal(S.OnlyAround(EXPLOSION), true)
+    equal(S.OnlyAround(trap.text), false, "a trap too")
+    equal(S.OnlyAround(BOLT_WORDS), false, "nothing to leave it out for")
+
+    -- the model: the same cast lands so much more, and what is cast follows it
+    M.PACED_SHARE = 1
+    local chainBolt = { name = "Chain Lightning", kind = "damage", school = "nature", flat = 522, over = 0, cast = 2.5, cooldown = 0, cost = 0,
+        several = { targets = 3, falloff = 30, counted = true } }
+    local bolt = { name = "Lightning Bolt", kind = "damage", school = "nature", flat = 700, over = 0, cast = 2.5, cooldown = 0, cost = 0 }
+    local one = M.Dps("caster", modelState({ manaFree = true }), { chainBolt }).total
+    near(M.Dps("caster", modelState({ manaFree = true, enemies = 2 }), { chainBolt }).total, one * 1.7, "two in reach: 1.7 of it")
+    near(M.Dps("caster", modelState({ manaFree = true, enemies = 3 }), { chainBolt }).total, one * 2.19)
+    near(M.Dps("caster", modelState({ manaFree = true, enemies = 3 }), { bolt }).total, M.Dps("caster", modelState({ manaFree = true }), { bolt }).total,
+        "a spell on one enemy lands on one enemy")
+    equal(M.Dps("caster", modelState({ manaFree = true }), { chainBolt, bolt }).parts[1].name, "Lightning Bolt", "one enemy: the bigger bolt")
+    equal(M.Dps("caster", modelState({ manaFree = true, enemies = 3 }), { chainBolt, bolt }).parts[1].name, "Chain Lightning", "three in reach: the one that jumps")
+    -- a strike that lands on several (Cleave, Whirlwind) does too
+    local whirl = { name = "Whirlwind", kind = "damage", school = "physical", weapon = 1, flat = 0, over = 0, cast = 0, cooldown = 10, cost = 0,
+        several = { targets = 4, falloff = 0, counted = true } }
+    local tables = { yellow = 1, yellowLands = 1 }
+    local state = modelState({})
+    local alone = M.Value(state, whirl, tables)
+    check(alone > 0, "a strike lands")
+    state.enemies = 3
+    near(M.Value(state, whirl, tables), alone * 3, "three in reach: three times")
+end)
+
+scenario("Enemies in reach: under '+' on a damage tab, every choice listed - as the logs show, 1, 2, 3, 4 - then a chip; the number, '/ll model' and the saved report follow", function()
+    local ns = start(nil, function(state)
+        enhancement(state, { spellPower = 300, manaMax = 6000, regenCasting = 20 })
+        state.spells[#state.spells + 1] = { id = 421, name = "Chain Lightning", text = CHAIN_BOLT, cast = 2.5, cost = 300, cooldown = 6 }
+        state.spells[#state.spells + 1] = { id = 1449, name = "Thunderburst", text = "Causes a burst of thunder around the caster, causing 240 Nature damage to all enemies within 10 yards.", cast = 0, cost = 200, cooldown = 8 }
+    end)
+    local L, W, G = ns.Loadout, ns.Window, ns.Logs
+    L.SetRole("caster")
+    open()
+    local chip = _G.LoadoutLabForeverEnemies
+    check(chip, "the drop-down")
+    equal(chip:IsShown(), false, "nothing set: no chip")
+    equal(L.Enemies(), 1, "one enemy to begin with")
+    equal(select(2, L.Enemies()), nil)
+    equal(L.EnemiesPick(), nil)
+    equal(W.view.model.state.enemies, nil)
+    equal(W.view.enemies, 1)
+    local one = W.view.model.now
+    local function names(view)
+        local by = {}
+        for _, ability in ipairs(view.model.abilities) do
+            by[ability.name] = ability
+        end
+        return by
+    end
+    check(names(W.view)["Chain Lightning"], "what counts its targets is cast on one enemy")
+    equal(names(W.view)["Thunderburst"], nil, "what hits everything around is not")
+
+    -- '+' lists every choice at once
+    local menu = pick(Mock.menu(_G.LoadoutLabForeverAdd), "Enemies in reach").items
+    equal(#menu, 5)
+    equal(menu[1].text, "As the logs show for the boss (else 1)")
+    equal(menu[2].text, "1 enemy")
+    equal(menu[3].text, "2 enemies in reach")
+    equal(menu[5].text, "4 enemies in reach")
+    equal(menu[1].selected, true, "the logs' count is the one chosen to begin with")
+    equal(menu[2].selected, false)
+    menu[3].pick()
+    Mock.frame()
+    equal(L.Enemies(), 2)
+    equal(select(2, L.Enemies()), "set")
+    equal(ns.cdb.enemies, 2, "kept with the character")
+    equal(chip:IsShown(), true, "something is set: its chip")
+    equal(chip.said, "Enemies: 2")
+    equal(chip.tinted, "lit", "more than one: lit")
+    equal(W.view.model.state.enemies, 2, "the model counts two")
+    equal(W.view.enemies, 2)
+    check(W.view.model.now > one, "Chain Lightning jumps: " .. tostring(W.view.model.now) .. " over " .. tostring(one))
+    check(names(W.view)["Thunderburst"], "what hits everything around is cast now")
+    local two = W.view.model.now
+    menu = Mock.menu(chip) -- the chip's own drop-down lists the same
+    equal(#menu, 5)
+    equal(menu[3].selected, true)
+    equal(menu[1].selected, false)
+    Mock.printed = {}
+    Mock.slash("model")
+    check(printed("2 enemies in reach (your pick): Chain Lightning on 2 (x" .. W.Number(1.7) .. "), Thunderburst on 2 (x2)"),
+        "'/ll model' says what reaches them: " .. table.concat(Mock.printed, " | "))
+    check(string.find(Mock.plain(W.Footer(W.view)), "2 enemies in reach", 1, true), Mock.plain(W.Footer(W.view)))
+
+    -- by command
+    Mock.printed = {}
+    Mock.slash("enemies 4")
+    Mock.frame()
+    equal(L.Enemies(), 4)
+    check(printed("4 enemies in reach"), table.concat(Mock.printed, " | "))
+    check(W.view.model.now > two, "four in reach: more still")
+    Mock.printed = {}
+    Mock.slash("enemies 9")
+    equal(L.Enemies(), 4, "1 to 4")
+    check(printed("1 to 4"), table.concat(Mock.printed, " | "))
+    Mock.printed = {}
+    Mock.slash("enemies many")
+    equal(L.Enemies(), 4, "a word that is no number changes nothing")
+    check(printed("1 to 4"), table.concat(Mock.printed, " | "))
+    equal(L.SetEnemies(0), false)
+    equal(L.SetEnemies(2.5), false)
+    equal(L.SetEnemies("many"), false)
+    equal(L.Enemies(), 4)
+    -- the saved report holds it
+    Mock.slash("diag")
+    local saved = ns.cdb.report or ns.db.report
+    check(type(saved.enemies) == "table" and saved.enemies.count == 4 and saved.enemies.from == "set" and saved.enemies.pick == 4, "in the saved report")
+    check(type(saved.enemies.reach) == "table" and saved.enemies.reach["Chain Lightning"] ~= nil, "... with what reaches them")
+    -- a healer heals: no enemies to count, and no drop-down
+    L.SetRole("healer")
+    Mock.frame()
+    equal(chip:IsShown(), false, "not on a healer's tab")
+    equal(L.Enemies(), 1, "a healer's number counts no enemies")
+    equal(W.view.enemies, 1)
+    -- nor on a tab whose number is no damage
+    L.SetRole("regen")
+    Mock.frame()
+    equal(chip:IsShown(), false, "not on the mana tab, your own count or not")
+    L.SetRole("caster")
+    Mock.frame()
+    equal(W.view.model.state.enemies, 4)
+    -- the drop-down's first line is the logs' count again
+    Mock.menu(chip)[1].pick()
+    Mock.frame()
+    equal(L.EnemiesPick(), nil, "no count of your own any more")
+    equal(L.SetEnemies(4), true)
+    Mock.frame()
+    -- back to the logs' count: one, where the logs say nothing
+    Mock.printed = {}
+    Mock.slash("enemies logs")
+    Mock.frame()
+    equal(L.EnemiesPick(), nil)
+    equal(ns.cdb.enemies, nil)
+    equal(L.Enemies(), 1)
+    near(W.view.model.now, one, "as it was")
+    equal(chip:IsShown(), false, "nothing set again: no chip")
+    check(printed("as the logs show"), table.concat(Mock.printed, " | "))
+
+    -- a boss the logs show with more than one enemy: its count is the one in use, until you pick your own
+    ns.LogData = { read = "2026-12-31", bosses = { [3349] = "The Wild King" }, specs = {
+        ["SHAMAN/Elemental"] = { kills = 6, ranks = 100, parses = { [3349] = { 1400, 1300, 1200, 1100, 200, 16, 2 } }, casts = {} } } }
+    Mock.slash("target wild king")
+    Mock.frame()
+    equal(L.Enemies(), 2, "the logs' count for the boss")
+    equal(select(2, L.Enemies()), "logs")
+    equal(chip.said, "Enemies: 2 (logs)")
+    equal(W.view.model.state.enemies, 2)
+    local parse = G.Of(W.view)
+    equal(parse.others, 16)
+    equal(parse.enemies, 2)
+    equal(G.Lines(parse, W.view.enemies)[2],
+        "In the kills read of it 16% of the damage landed on other enemies than the one most hit; your number counts 2 enemies in reach.")
+    equal(G.Lines(parse, 1)[2],
+        "In the kills read of it 16% of the damage landed on other enemies than the one most hit; your number is against one enemy ('/ll enemies').")
+    equal(G.Lines(parse)[2], G.Lines(parse, 1)[2])
+    Mock.printed = {}
+    Mock.slash("model")
+    check(printed("2 enemies in reach (as the logs show for this boss): Chain Lightning on 2"), table.concat(Mock.printed, " | "))
+    check(printed("your number counts 2 enemies in reach."), "the logs' line says what the number counts")
+    L.SetEnemies(1)
+    Mock.frame()
+    equal(L.Enemies(), 1)
+    equal(select(2, L.Enemies()), "set")
+    equal(chip:IsShown(), true, "your own count is something set")
+    equal(chip.said, "Enemies: 1")
+    equal(chip.tinted, nil)
+    equal(W.view.model.state.enemies, nil, "your pick stands over the logs'")
+    L.SetEnemies(nil)
+    -- the logs' count is kept between 2 and 4, and a boss they show alone is one
+    ns.LogData.specs["SHAMAN/Elemental"].parses[3349][7] = 9
+    equal(L.Enemies(), 4)
+    ns.LogData.specs["SHAMAN/Elemental"].parses[3349][7] = 1
+    equal(L.Enemies(), 1)
+    equal(select(2, L.Enemies()), nil, "one enemy is no count of the logs'")
+    equal(G.Parse("SHAMAN", "caster", 3349).enemies, nil)
+    ns.LogData.specs["SHAMAN/Elemental"].parses[3349][7] = nil
+    equal(L.Enemies(), 1)
+    equal(G.Parse("SHAMAN", "caster", 3349).enemies, nil)
+    -- another target: the logs say nothing of it
+    ns.LogData.specs["SHAMAN/Elemental"].parses[3349][7] = 3
+    Mock.slash("target sonya")
+    Mock.frame()
+    equal(L.Enemies(), 1)
+    ns.LogData = nil
+    equal(next(ns.errors), nil)
+end)
+
+scenario("a whole raid: a boss the logs show with more than one enemy is a sum of its own, and its line says how many are counted", function()
+    local ns = start(nil, resistWorld)
+    local L, W = ns.Loadout, ns.Window
+    open()
+    L.SetTargetKey(DEEPS)
+    Mock.frame()
+    local groups = W.view.raid.groups
+    equal(bossIn(W.view, "Umbrinoth").enemies, nil, "one enemy: nothing said")
+    ns.LogData = { read = "2026-12-31", bosses = { [3488] = "Umbrinoth" }, specs = {
+        ["SHAMAN/Enhancement"] = { kills = 4, ranks = 100, parses = { [3488] = { 1249, 1100, 1000, 900, 150, 38, 3 } }, casts = {} } } }
+    ns:Fire("CHOICE_CHANGED")
+    Mock.frame()
+    equal(W.view.raid.groups, groups + 1, "Umbrinoth with its three enemies is a sum of its own")
+    equal(bossIn(W.view, "Umbrinoth").enemies, 3)
+    equal(bossIn(W.view, "Chillhowl").enemies, nil)
+    W.PickBoss(bossIn(W.view, "Umbrinoth").id)
+    check(string.find(Mock.plain(W.bossLine:GetText()), "3 enemies in reach (logs)", 1, true), Mock.plain(W.bossLine:GetText()))
+    W.PickBoss(nil)
+    -- your own pick is every boss's: one sum fewer again
+    L.SetEnemies(2)
+    Mock.frame()
+    equal(W.view.raid.groups, groups, "every boss counts two: alike again")
+    equal(bossIn(W.view, "Umbrinoth").enemies, 2)
+    equal(bossIn(W.view, "Chillhowl").enemies, 2)
+    L.SetEnemies(nil)
+    ns.LogData = nil
+    equal(next(ns.errors), nil)
+end)
+
+------------------------------------------------------------------------
+-- THE LAG ROUND OF 2026-12-31 (evening). His saved file: 941 readings of the whole spellbook in one session,
+-- 40 ms each, one or two to every sum - a spell that never tells its words kept the list from being kept.
+------------------------------------------------------------------------
+scenario("a spell that never tells its words is waited for a few times, then the list stands: the spellbook is not read again for every sum", function()
+    local ns, state = start(nil, function(state)
+        enhancement(state)
+        state.spells[#state.spells + 1] = { id = 6603, name = "Attack", text = "", unloaded = true }
+    end)
+    local S = ns.Spells
+    open()
+    check(partOf(ns.Window.view.model, "Stormstrike") ~= nil, "the spells that told their words are in")
+    check(S.pending, "one is waited for")
+    Mock.fire("SPELLS_CHANGED") -- (the first word of the game about the spellbook is always read)
+    Mock.frame()
+    -- the sums that follow one another - the other tabs', a piece put on - read nothing again
+    local reads, asked = S.stats.reads, state.spellReads
+    S.Known()
+    S.Known()
+    Mock.fire("BAG_UPDATE_DELAYED")
+    Mock.frame()
+    equal(S.stats.reads, reads, "kept between two sums, waiting or not")
+    equal(state.spellReads, asked, "the game is not asked for a spell's words again")
+    Mock.fire("SPELLS_CHANGED") -- (the game says so far more often than it is so: the same spellbook - Spells.Line)
+    Mock.frame()
+    equal(S.stats.reads, reads, "the same spellbook: the list stands")
+    -- it is asked again a while later, a few times ...
+    for _ = 1, S.WAIT_MOST + 2 do
+        state.now = state.now + S.WAIT_RETRY + 1
+        S.Known()
+    end
+    check(S.stats.reads > reads, "asked again after a while")
+    check(S.stats.reads <= reads + S.WAIT_MOST, "... so many times at most: " .. (S.stats.reads - reads))
+    -- ... then never again: a spell with no words has none
+    equal(S.pending, false, "no longer waited for")
+    reads = S.stats.reads
+    state.now = state.now + 100 * S.WAIT_RETRY
+    S.Known()
+    Mock.fire("BAG_UPDATE_DELAYED")
+    Mock.frame()
+    equal(S.stats.reads, reads, "the list stands")
+    check(partOf(ns.Window.view.model, "Stormstrike") ~= nil)
+    -- a spellbook that did change starts the waiting anew
+    state.spells[#state.spells + 1] = { id = 8050, name = "Flame Shock", text = "Instantly sears the target with fire, causing 200 Fire damage.", cooldown = 6, cost = 100 }
+    Mock.fire("SPELLS_CHANGED")
+    Mock.frame()
+    check(S.stats.reads > reads, "a changed spellbook is read")
+    check(S.pending, "and the spell without words is waited for again")
+    equal(next(ns.errors), nil)
+end)
+
+------------------------------------------------------------------------
+-- OPENING WAITS FOR YOU (the user, 2026-12-31: "when i open ll it is seemingly doing a lot of work from something
+-- i was doing before. typically when i start LL i'm doing something new and it should be ready, suspended when
+-- open and give it something" - his pick: "Wait for me"), and A CHOICE SHOWS AT ONCE ("when switching targets
+-- or removing/adding options while it loads it shows that old name/option until it finishes loading").
+------------------------------------------------------------------------
+scenario("opening waits for you: what changed while the window was closed is not worked out until you ask - by the tag off its top edge, or by picking something", function()
+    local ns, state = reporter()
+    local W, L = ns.Window, ns.Loadout
+    local function frames(count)
+        for _ = 1, count or 80 do
+            Mock.frame()
+        end
+    end
+    frames()
+    local tag = _G.LoadoutLabForeverWait
+    check(tag, "the tag")
+    equal(tag:IsShown(), false, "up to date: no tag")
+    equal(W.waiting, false)
+    local sums, was = L.stats.computes, W.view
+    local function close()
+        Mock.slash("")
+        equal(W.IsShown(), false)
+    end
+    local function reopen()
+        Mock.slash("")
+        equal(W.IsShown(), true)
+    end
+    -- your sheet changed while it was closed: it opens on what it last showed, and works nothing out
+    close()
+    state.model.ap = state.model.ap + 100
+    reopen()
+    frames(10)
+    equal(L.stats.computes, sums, "not one sum")
+    equal(W.view, was, "what it last showed")
+    equal(W.waiting, true)
+    equal(tag:IsShown(), true, "a tag says so")
+    check(string.find(Mock.plain(tag.words:GetText()), "click to work it out", 1, true), tag.words:GetText())
+    equal(tag.anchor[1], "BOTTOMLEFT")
+    equal(tag.anchor[2], _G.LoadoutLabForeverWindow)
+    equal(tag.anchor[3], "TOPLEFT", "it hangs off the window's top edge")
+    equal(W.stats.waited, 1)
+    equal(W.TopWords().number, W.Number(was.model.set) .. " DPS", "the number it last showed stands")
+    -- news while it waits starts nothing
+    ns:Fire("GEAR_CHANGED")
+    ns:Fire("CONSUMES_CHANGED")
+    frames(10)
+    equal(L.stats.computes, sums, "news while it waits: still nothing")
+    equal(W.waiting, true)
+    -- the tag: worked out, once
+    tag.scripts.OnClick(tag)
+    equal(tag:IsShown(), false, "asked: the tag goes at once")
+    equal(W.waiting, false)
+    Mock.frame()
+    equal(L.stats.computes, sums + 1)
+    check(W.view ~= was, "a new view")
+    frames()
+    sums, was = L.stats.computes, W.view
+    equal(tag:IsShown(), false)
+
+    -- picking something while it waits works out what you picked - one sum, not two
+    close()
+    state.model.ap = state.model.ap + 100
+    reopen()
+    frames(10)
+    equal(W.waiting, true)
+    equal(L.stats.computes, sums)
+    L.SetAgainst("undead")
+    equal(W.waiting, false, "you gave it something")
+    equal(tag:IsShown(), false)
+    Mock.frame()
+    equal(L.stats.computes, sums + 1, "what you asked for: one sum")
+    frames()
+    sums, was = L.stats.computes, W.view
+
+    -- closed before the sum you asked for was made: it is made when the window opens
+    L.SetAgainst("any")
+    close()
+    reopen()
+    equal(W.waiting, false, "what you asked for is still owed")
+    Mock.frame()
+    equal(L.stats.computes, sums + 1)
+    frames()
+    sums, was = L.stats.computes, W.view
+
+    -- nothing changed: opens as it stood, no tag
+    close()
+    reopen()
+    frames(10)
+    equal(L.stats.computes, sums)
+    equal(W.waiting, false)
+    equal(tag:IsShown(), false)
+
+    -- while it waits, Equip and the other things you press still work from what is shown; a sum started by
+    -- anything takes the tag away
+    close()
+    state.model.ap = state.model.ap + 100
+    reopen()
+    equal(W.waiting, true)
+    W.Draw()
+    equal(W.waiting, false, "a sum under way: nothing is waited for")
+    frames()
+    -- the saved report says how often it waited
+    Mock.slash("diag")
+    local saved = ns.cdb.report or ns.db.report
+    equal(saved.window.waited, 3, "in the saved report")
+    -- out of date, then as it stood again (what changed changed back): opened as it is - the tag is gone
+    -- (the planted-bug check of 2027-01-01)
+    frames()
+    close()
+    state.model.ap = state.model.ap + 100
+    reopen()
+    equal(W.waiting, true)
+    close()
+    state.model.ap = state.model.ap - 100
+    reopen()
+    equal(W.waiting, false, "as it stood again: nothing to wait for")
+    equal(tag:IsShown(), false)
+    equal(next(ns.errors), nil)
+end)
+
+scenario("a choice shows at once: the row names the new target and the chips the new option before the sum is made - the number says 'working...' until it is", function()
+    local ns = reporter()
+    local W, L = ns.Window, ns.Loadout
+    ns.LogData = { read = "2026-12-31", bosses = { [3349] = "The Wild King" }, specs = {
+        ["SHAMAN/Enhancement"] = { kills = 50, ranks = 500, parses = { [3349] = { 1171, 1098, 1047, 1019, 209 } }, casts = {} } } }
+    for _ = 1, 80 do
+        Mock.frame()
+    end
+    local before = W.TopWords()
+    check(not string.find(Mock.plain(before.number), "working", 1, true), before.number)
+    local sums = L.stats.computes
+    -- another target: named at once, with no number of the old one beside it
+    equal(L.SetTargetKey("enc:3349"), true)
+    equal(L.stats.computes, sums, "(the sum is made on the next frame)")
+    local now = W.TopWords()
+    check(string.find(now.target, "Wild King", 1, true), "the new target's name at once: " .. tostring(now.target))
+    check(now.target ~= before.target)
+    equal(Mock.plain(now.number), "working...", "not the old target's number")
+    equal(now.logged, nil)
+    Mock.frame()
+    equal(L.stats.computes, sums + 1)
+    local done = W.TopWords()
+    check(string.find(done.target, "Wild King", 1, true))
+    check(string.find(done.number, "DPS", 1, true) and not string.find(done.number, "working", 1, true), done.number)
+    check(done.logged ~= nil, "its own number, against its own best logged kill")
+    -- an option added: its chip at once
+    local function chip(words)
+        for _, said in ipairs(W.TopWords().chips) do
+            if said == words then
+                return true
+            end
+        end
+        return false
+    end
+    equal(chip("Enemies: 2"), false)
+    L.SetEnemies(2)
+    equal(chip("Enemies: 2"), true, "the chip of what you set is there before its sum")
+    equal(Mock.plain(W.TopWords().number), "working...")
+    Mock.frame()
+    check(string.find(W.TopWords().number, "DPS", 1, true), W.TopWords().number)
+    -- ... and taken away: gone at once
+    L.SetEnemies(nil)
+    equal(chip("Enemies: 2"), false, "taken away: gone at once")
+    Mock.frame()
+    -- a tab: the row is the new tab's at once
+    L.SetRole("healer")
+    equal(Mock.plain(W.TopWords().number), "working...")
+    equal(W.TopWords().prefix, "Fight: ", "the row is the healer's at once: a fight, not a target")
+    Mock.frame()
+    -- news is no choice: what is shown stays while the same set is worked out again
+    L.SetRole("melee")
+    Mock.frame()
+    local shown = W.TopWords().number
+    ns:Fire("GEAR_CHANGED")
+    equal(W.TopWords().number, shown, "news: the number stands until the new one is there")
+    Mock.frame()
+    ns.LogData = nil
+    equal(next(ns.errors), nil)
+end)
+
+scenario("a choice shows at once with a whole raid's boss picked too: another target is named at once - not the boss that was picked", function()
+    local ns = start(nil, resistWorld)
+    local L, W = ns.Loadout, ns.Window
+    open()
+    L.SetTargetKey(DEEPS)
+    Mock.frame()
+    W.PickBoss(bossIn(W.view, "Chillhowl").id)
+    check(string.find(W.TopWords().target, "Chillhowl", 1, true), W.TopWords().target)
+    equal(L.SetTargetKey(L.TARGETS[1].key), true)
+    check(not string.find(W.TopWords().target, "Chillhowl", 1, true), "the new target at once: " .. tostring(W.TopWords().target))
+    equal(Mock.plain(W.TopWords().number), "working...")
+    Mock.frame()
+    check(not string.find(W.TopWords().number, "working", 1, true), W.TopWords().number)
+    equal(W.BossPick(), nil)
     equal(next(ns.errors), nil)
 end)
 

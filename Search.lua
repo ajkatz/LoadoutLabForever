@@ -16,7 +16,10 @@
 --
 -- candidates: { { piece, source, invSlot, key, ... }, ... }      (Pool.lua)
 -- scoreOf(candidate, hand): its worth; hand = "main" | "off" | "ranged" | nil
--- options: { dualWield = bool }
+-- options: { dualWield = bool, held = { [candidate] = an inventory slot | true } }
+--   held: a piece that is in the set whatever its worth - pinned to a slot by you, or (true: either slot of
+--   its pair) a break-out trinket against a player. It goes before every piece that is not held; a held
+--   weapon decides whether the hands hold a two-hander or a pair.
 -- Returns { slots = { [invSlot] = { candidate, score } }, current = { [invSlot] = { candidate, score } },
 --           changes = { { slot, from, to, gain }, ... }, total, currentTotal }
 local _, ns = ...
@@ -64,8 +67,12 @@ function Search.Clash(a, b)
     return (a.id ~= nil and a.id == b.id) or (type(a.name) == "string" and a.name ~= "" and a.name == b.name)
 end
 
--- better: a higher score; equal: the one already worn; then a steady order
+-- better: what is held (options.held) before what is not; then a higher score; equal: the one already
+-- worn; then a steady order
 local function better(a, b)
+    if (a.held and true or false) ~= (b.held and true or false) then
+        return a.held and true or false
+    end
     if math.abs(a.score - b.score) > EPSILON then
         return a.score > b.score
     end
@@ -85,6 +92,12 @@ function Search.Best(candidates, scoreOf, options)
     options = options or {}
     local result = { slots = {}, current = {}, changes = {}, total = 0, currentTotal = 0 }
     local singles, pairsOf, hands = {}, {}, { two = {}, main = {}, off = {} }
+    local heldAt = type(options.held) == "table" and options.held or {}
+    -- held for this slot (a pair's: either of its two; true: anywhere it goes)
+    local function held(candidate, slot, other)
+        local at = heldAt[candidate]
+        return (at == true or (at ~= nil and (at == slot or at == other))) and at or nil
+    end
 
     for _, candidate in ipairs(candidates) do
         local loc = candidate.piece.equipLoc
@@ -96,20 +109,20 @@ function Search.Best(candidates, scoreOf, options)
         if SINGLE[loc] then
             local slot = SINGLE[loc]
             singles[slot] = singles[slot] or {}
-            table.insert(singles[slot], { candidate = candidate, score = scoreOf(candidate, slot == 18 and "ranged" or nil) })
+            table.insert(singles[slot], { candidate = candidate, score = scoreOf(candidate, slot == 18 and "ranged" or nil), held = held(candidate, slot) })
         elseif PAIRS[loc] then
             pairsOf[loc] = pairsOf[loc] or {}
-            table.insert(pairsOf[loc], { candidate = candidate, score = scoreOf(candidate, nil) })
+            table.insert(pairsOf[loc], { candidate = candidate, score = scoreOf(candidate, nil), held = held(candidate, PAIRS[loc][1], PAIRS[loc][2]) })
         elseif HANDS[loc] then
             local kind = HANDS[loc]
             if kind == "two" then
-                table.insert(hands.two, { candidate = candidate, score = scoreOf(candidate, "main") })
+                table.insert(hands.two, { candidate = candidate, score = scoreOf(candidate, "main"), held = held(candidate, MAIN) })
             end
             if kind == "main" or kind == "either" then
-                table.insert(hands.main, { candidate = candidate, score = scoreOf(candidate, "main") })
+                table.insert(hands.main, { candidate = candidate, score = scoreOf(candidate, "main"), held = held(candidate, MAIN) })
             end
             if kind == "off" or (kind == "either" and options.dualWield) then
-                table.insert(hands.off, { candidate = candidate, score = scoreOf(candidate, "off") })
+                table.insert(hands.off, { candidate = candidate, score = scoreOf(candidate, "off"), held = held(candidate, OFF) })
             end
         end
     end
@@ -141,11 +154,14 @@ function Search.Best(candidates, scoreOf, options)
         result.slots[AMMO], result.slots[QUIVER] = nil, nil
         local knowsAmmo = (singles[AMMO] or {})[1] ~= nil
         local best, bestSum
+        local rangedHeld = singles[RANGED] and singles[RANGED][1] and singles[RANGED][1].held -- (sorted: held first)
         for _, entry in ipairs(singles[RANGED] or {}) do
             local kind = entry.candidate.piece.shoots
             local ammo, quiver = with(AMMO, kind), with(QUIVER, kind)
             local sum = entry.score + (ammo and ammo.score or 0) + (quiver and quiver.score or 0)
-            if not (kind and knowsAmmo and not ammo) and (not best or sum > bestSum + EPSILON) then
+            if rangedHeld and not entry.held then
+                -- (a ranged weapon is held: no other is weighed against it)
+            elseif not (kind and knowsAmmo and not ammo) and (not best or sum > bestSum + EPSILON) then
                 best, bestSum = entry, sum
             end
         end
@@ -171,10 +187,19 @@ function Search.Best(candidates, scoreOf, options)
         end
         local slots = PAIRS[loc]
         local chosen, placed = { first, second }, {}
+        -- a piece held for one of the two slots goes there
+        for index = 1, 2 do
+            local entry = chosen[index]
+            if entry and (entry.held == slots[1] or entry.held == slots[2]) and not result.slots[entry.held] then
+                result.slots[entry.held] = entry
+                placed[index] = true
+            end
+        end
         -- a chosen piece that is already on keeps its slot
         for index = 1, 2 do
             local entry = chosen[index]
-            if entry and entry.candidate.source == "worn" and (entry.candidate.invSlot == slots[1] or entry.candidate.invSlot == slots[2]) then
+            if entry and not placed[index] and not result.slots[entry.candidate.invSlot or -1]
+                and entry.candidate.source == "worn" and (entry.candidate.invSlot == slots[1] or entry.candidate.invSlot == slots[2]) then
                 result.slots[entry.candidate.invSlot] = entry
                 placed[index] = true
             end
@@ -195,7 +220,11 @@ function Search.Best(candidates, scoreOf, options)
         table.sort(hands.off, better)
         local two = hands.two[1]
         local bestMain, bestOff, bestPair
+        local mainHeld = hands.main[1] and hands.main[1].held -- (sorted: held first)
         for _, main in ipairs(hands.main) do
+            if mainHeld and not main.held then
+                break -- a main hand is held: no other is weighed against it
+            end
             local off
             for _, entry in ipairs(hands.off) do
                 if entry.candidate ~= main.candidate and not Search.Clash(entry.candidate.piece, main.candidate.piece) then
@@ -214,7 +243,11 @@ function Search.Best(candidates, scoreOf, options)
         local currentMain, currentOff = result.current[MAIN], result.current[OFF]
         local wearsTwo = currentMain and HANDS[currentMain.candidate.piece.equipLoc] == "two"
         local pickTwo = false
-        if two and not bestPair then
+        if two and two.held then
+            pickTwo = true -- a two-hander is held
+        elseif (bestMain and bestMain.held) or (bestOff and bestOff.held) then
+            pickTwo = false -- one of a pair is held
+        elseif two and not bestPair then
             pickTwo = true
         elseif two and bestPair then
             if math.abs(two.score - bestPair) <= EPSILON then

@@ -239,6 +239,23 @@ function Spells.Skip(text)
     return nil
 end
 
+-- Is "it hits everything around" the ONLY reason its words give to leave a spell out? A trap that explodes on
+-- all enemies is still a trap, a totem that does is a totem's: neither is a spell to press in a crowd
+-- (the planted-bug check of 2026-12-31 found the trap).
+function Spells.OnlyAround(text)
+    local lower = string.lower(text or "")
+    local around = false
+    for _, rule in ipairs(SKIP) do
+        if string.find(lower, rule[1], 1, true) then
+            if rule[2] ~= "it hits everything around" then
+                return false
+            end
+            around = true
+        end
+    end
+    return around
+end
+
 -- A SHAMAN'S FIRE ON ONE ENEMY (field report 2026-12-26: the best set's DPS read far under what
 -- enhancement shamans do; in the open-source WoWSims Forever sim a ninth of a raid shaman's damage is
 -- Magma Totem and Fire Nova). Two spells whose words Spells.Skip would leave out are pressed all the same:
@@ -314,6 +331,97 @@ function Spells.Flurry(text)
         return nil
     end
     return { haste = tonumber(haste), swings = tonumber(swings) }
+end
+
+-- A HEAL THAT LANDS ON SEVERAL PLAYERS (the user, 2026-12-30: "Add Raid healing"; the logs of that day:
+-- Chain Heal is 68% of a restoration shaman's healing, Prayer of Healing a tenth of a priest's, Wild Growth
+-- a sixth of a druid's). Its words say how many: -> { targets, falloff (per cent less a jump) }
+--   "... Each jump reduces the effectiveness of the heal by 50%. Heals 3 total targets."   3, 50
+--   "Heals up to 5 friendly party or raid members within 15 yards ..."                     5, 0
+--   "... jumps to a raid member within 20 yards. Jumps up to 5 times ..."                  6, 0
+--   "A powerful prayer heals party members within 30 yards for 997 to 1054."               a party (5), 0
+-- Nil for a heal on one player and for any other words: never a guess. (Classic's wordings, and later
+-- expansions' for the Forever-only spells: what Forever's own say is read as it comes.)
+Spells.PARTY = 5
+function Spells.Many(text)
+    local lower = string.lower(type(text) == "string" and text or "")
+    if not string.find(lower, "heal", 1, true) then
+        return nil
+    end
+    local targets = tonumber((string.match(lower, "(%d+) total targets")))
+        or tonumber((string.match(lower, "up to (%d+) [%a ]-members"))) or tonumber((string.match(lower, "up to (%d+) [%a ]-targets")))
+        or tonumber((string.match(lower, "up to (%d+) [%a ]-allies"))) or tonumber((string.match(lower, "up to (%d+) [%a ]-players")))
+    if not targets then
+        local jumps = tonumber((string.match(lower, "jumps? up to (%d+) times")))
+        targets = jumps and jumps + 1 or nil
+    end
+    if not targets and (string.match(lower, "heals? [%a ]-party members") or string.match(lower, "heals? [%a ]-group members")
+        or string.match(lower, "heals? [%a ]-raid members")) then
+        targets = Spells.PARTY
+    end
+    if not targets or targets < 2 then
+        return nil
+    end
+    return { targets = targets, falloff = tonumber((string.match(lower, "each jump reduces the effectiveness of the heal by (%d+)%%"))) or 0 }
+end
+
+-- A SPELL OR STRIKE THAT LANDS ON SEVERAL ENEMIES (the weekly logs round of 2026-12-31: on four raid bosses 10
+-- to 46% of a spec's logged damage lands on other enemies than the one most hit; the user, that day: "Add
+-- Enemies in reach"). Its words say how many: -> { targets, falloff (per cent less a jump), counted }
+--   "... Each jump reduces the damage by 30%. Affects 3 total targets."       3, 30, counted
+--   "... hitting up to 3 targets ..." / "attack up to 4 enemies within 8 yards"  3 / 4, 0, counted
+--   "... to the target and his nearest ally."                                  2, 0, counted
+--   "... to all targets within 10 yards." / "all nearby enemies" / "the target area"   everything in reach
+--     (Spells.ALL_IN_REACH), 0, not counted
+-- Counted words hit the enemy you fight: such a spell is pressed on one enemy too. What hits everything
+-- around, with no count, is pressed only where more than one enemy is in reach (Spells.For). Nil for a spell
+-- on one enemy, for what does no damage, and for any other words: never a guess. (Classic's wordings; what
+-- Forever's own say is read as it comes.) A damage over time cast on each enemy in turn is NOT this.
+Spells.ALL_IN_REACH = 99
+Spells.AROUND = { "all enemies", "enemies within", "nearby enemies", "all targets", "targets within", "creatures within",
+    "target area", "area of effect", "enter the area" }
+function Spells.Several(text)
+    local lower = string.lower(type(text) == "string" and text or "")
+    if not (string.find(lower, "damage", 1, true) or string.find(lower, "attack", 1, true)) then
+        return nil
+    end
+    local targets = tonumber((string.match(lower, "(%d+) total targets")))
+        or tonumber((string.match(lower, "up to (%d+) [%a ]-targets"))) or tonumber((string.match(lower, "up to (%d+) [%a ]-enemies")))
+        or tonumber((string.match(lower, "(%d+) nearby enemies"))) or tonumber((string.match(lower, "(%d+) nearby targets")))
+        or tonumber((string.match(lower, "hitting (%d+) targets")))
+    if not targets then
+        local jumps = tonumber((string.match(lower, "jumps? up to (%d+) times")))
+        targets = jumps and jumps + 1 or nil
+    end
+    if not targets and (string.find(lower, "nearest ally", 1, true) or string.find(lower, "an additional nearby", 1, true)) then
+        targets = 2
+    end
+    if targets then
+        if targets < 2 then
+            return nil
+        end
+        return { targets = targets, counted = true, falloff = tonumber((string.match(lower, "each jump reduces the damage by (%d+)%%"))) or 0 }
+    end
+    for _, words in ipairs(Spells.AROUND) do
+        if string.find(lower, words, 1, true) then
+            return { targets = Spells.ALL_IN_REACH, falloff = 0 }
+        end
+    end
+    return nil
+end
+
+-- ELEMENTAL DEVASTATION's words (Classic's; the logs of 2026-12-30 show its buff on every top enhancement
+-- shaman, up 44% of the fight): "Your offensive spell crits will increase your chance to get a critical
+-- strike with melee attacks by 9% for 10 sec." -> { crit, lasts }. Nil for a crit that is always on (the
+-- sheet has that one) and for any other words: never a guess.
+function Spells.Devastation(text)
+    local lower = string.lower(type(text) == "string" and text or "")
+    local spell = string.find(lower, "spell", 1, true)
+    local crit, lasts = string.match(lower, "critical strike with melee attacks by ([%d%.]+)%% for (%d+) sec")
+    if not spell or not crit or not string.find(lower, "crit", 1, true) or spell > string.find(lower, "critical strike with melee attacks", 1, true) then
+        return nil
+    end
+    return { crit = tonumber(crit), lasts = tonumber(lasts) }
 end
 
 -- the names in "a, b, or c" / "a, b and c", lower case: { [name] = true }
@@ -499,6 +607,7 @@ function Spells.Combo(talentTexts)
 end
 
 -- The effects that are no abilities: { windfury = { chance, attacks, ap }, flurry = { haste, swings },
+-- devastation = { crit, lasts } (Spells.Devastation),
 -- maelstrom = Spells.Maelstrom's (only with its rate a minute), next = Spells.Next's with `by`, the
 -- ability that gives the charge, totemFury = { chance, attacks, ap } - your own Windfury Totem's,
 -- combo = Spells.Combo's - the talents that feed the combo points }.
@@ -535,6 +644,7 @@ function Spells.Procs(spells, talentTexts, mainSpeed)
     end
     for _, text in ipairs(type(talentTexts) == "table" and talentTexts or {}) do
         procs.flurry = procs.flurry or Spells.Flurry(text)
+        procs.devastation = procs.devastation or Spells.Devastation(text)
         -- "increases ... your Windfury Weapon effect by 40%"
         local more = procs.windfury and tonumber(string.match(string.lower(text), "windfury weapon effect by (%d+)%%"))
         if more and not procs.windfury.raised then
@@ -578,8 +688,10 @@ function Spells.RankShare(class, level, trained, nextLevel)
     end
     return 1
 end
-function Spells.For(roleKey, spells, off, talentTexts)
+-- enemies = how many enemies are in reach (2 or more: what hits everything around is pressed too)
+function Spells.For(roleKey, spells, off, talentTexts, enemies)
     local used, skipped = {}, {}
+    local crowd = type(enemies) == "number" and enemies >= 2
     -- Maelstrom Weapon: the spell its stacks make instant (only where all of them leave no cast)
     local maelstrom
     for _, text in ipairs(type(talentTexts) == "table" and talentTexts or {}) do
@@ -614,6 +726,13 @@ function Spells.For(roleKey, spells, off, talentTexts)
             if fire then
                 why = nil
             end
+            -- what lands on several enemies (Spells.Several): words that count their targets hit the enemy you
+            -- fight, so the spell is pressed on one enemy too; what hits everything around, only in a crowd
+            local several = roleKey ~= "healer" and Spells.Several(spell.text) or nil
+            local around = false
+            if why and several and (several.counted or crowd) and Spells.OnlyAround(spell.text) then
+                why, around = nil, not several.counted
+            end
             local ability = { id = spell.id, name = spell.name, cast = cast, cooldown = cooldown, cost = cost, power = spell.power,
                 baseCast = spell.baseCast, spell = spell.spell, rank = spell.rank }
             -- a lower rank: less of your healing goes into it (Spells.RankShare)
@@ -634,9 +753,16 @@ function Spells.For(roleKey, spells, off, talentTexts)
             end
             if roleKey == "healer" then
                 ability.kind, ability.flat, ability.over, ability.duration = "heal", parsed.heal.flat, parsed.heal.over, parsed.heal.duration
+                ability.many = Spells.Many(spell.text) -- (the players it lands on: counted in raid healing - Model.Many)
             else
                 local damage = parsed.damage or { flat = 0, over = 0 }
                 ability.kind, ability.flat, ability.over, ability.duration = "damage", damage.flat, damage.over, damage.duration
+                -- the enemies it lands on (counted where more than one is in reach - Model.Several); what hits
+                -- an area takes a third of the spell power (Model.AREA_SHARE)
+                ability.several = several
+                if around then
+                    ability.area = true
+                end
                 -- health drained from the target (Drain Life, Siphon Life) is a spell, and a shadow one:
                 -- it was left out as "a strike, not a spell" (his warlock's saved file, 2026-12-19)
                 ability.school = damage.school or (damage.drained and "shadow") or "physical"
@@ -734,7 +860,8 @@ function Spells.For(roleKey, spells, off, talentTexts)
             elseif roleKey == "caster" then
                 if ability.school == "physical" then
                     why = "a strike, not a spell"
-                elseif cast <= 0 and cooldown <= 0 and (ability.over or 0) <= 0 then
+                elseif cast <= 0 and cooldown <= 0 and (ability.over or 0) <= 0 and not (several and crowd) then
+                    -- (in a crowd an instant that lands on several is pressed as fast as the global cooldown lets it)
                     why = "nothing paces it: an instant without a cooldown"
                 end
             end
@@ -837,6 +964,15 @@ local POWER_NAMES = { [0] = "mana", [1] = "rage", [2] = "focus", [3] = "energy" 
 local RETRIES_MOST = 5
 local cache
 local retries = 0
+-- A SPELL THAT NEVER TELLS ITS WORDS (the user, 2026-12-31: "when i open ll it is seemingly doing a lot of
+-- work"; his saved file: the whole spellbook read 941 times in one session, 40 ms each, once or twice for
+-- every sum). One spell of his answers "" for its words, always. The list was kept only once nothing was
+-- waited for, and that spell was waited for for ever: so it was never kept, and every sum read every spell
+-- again. Now the list is kept, waiting or not; while something is waited for it is read again after
+-- WAIT_RETRY seconds, WAIT_MOST times - then a spell with no words has none, and the list stands until the
+-- spellbook changes (the client's own word that the words came - SPELL_TEXT_UPDATE - still reads at once).
+Spells.WAIT_RETRY, Spells.WAIT_MOST = 5, 3
+local waits = 0
 
 local function textsOf(shown)
     local lines = type(shown) == "table" and shown.lines or nil
@@ -1078,12 +1214,18 @@ function Spells.Known()
     Spells.why = #list == 0 and "the spellbook told no spell" or nil
     -- a spell whose words were not loaded yet: read again when the client says they are (SPELL_TEXT_UPDATE),
     -- a few times at most - then the list stands as it is
-    Spells.pending = pending and retries < RETRIES_MOST
+    -- (a built character's spells have their own few seconds of waiting - Built.lua - and are read each time within it)
+    local own = not ns.as
+    Spells.pending = pending and retries < RETRIES_MOST and (not own or waits < Spells.WAIT_MOST)
     -- costs: how many stand on the last one told, and whether none was ever told
     Spells.stats.costs = { kept = untold.kept, told = untold.told, none = #list > 0 and untold.kept == 0 and untold.told == 0 }
     local again = Spells.stats.costs.kept > 0 or Spells.stats.costs.none
     cacheUntil = again and ((ns.Number(_G.GetTime) or 0) + Spells.COST_RETRY) or nil
-    if #list > 0 and not Spells.pending then
+    if Spells.pending and own then -- (waited for: read again in a while, so many times at most)
+        waits = waits + 1
+        cacheUntil = math.min(cacheUntil or math.huge, (ns.Number(_G.GetTime) or 0) + Spells.WAIT_RETRY)
+    end
+    if #list > 0 and (own or not Spells.pending) then
         cache = list
     end
     return list
@@ -1107,12 +1249,59 @@ function Spells.CostLines()
 end
 
 function Spells.Forget()
-    cache, retries = nil, 0
+    cache, retries, waits = nil, 0, 0
     ns:Fire("SPELLS_CHANGED")
 end
 
+-- THE GAME SAYS "THE SPELLBOOK CHANGED" FAR MORE OFTEN THAN IT CHANGES (the user, 2026-12-30: "it's still using
+-- up a lot of brainpower and sending the game into a slow loop" - 15 times in the session his saved file
+-- held, each one the whole spellbook read again and every set and tab worked out again). The spellbook as
+-- one line - of every spell you can press its id, its cast time and its own words: while that line is what
+-- it was when the spells were read, nothing is forgotten and nothing is said. Nil where the client does not
+-- tell (then it is forgotten, as ever).
+function Spells.Line()
+    if type(C_SpellBook) ~= "table" or type(C_Spell) ~= "table" or type(C_Spell.GetSpellDescription) ~= "function" then
+        return nil
+    end
+    local bank = type(Enum) == "table" and type(Enum.SpellBookSpellBank) == "table" and Enum.SpellBookSpellBank.Player or 0
+    local parts = {}
+    for index = 1, ns.Number(C_SpellBook.GetNumSpellBookSkillLines) or 0 do
+        local line = ns.First(C_SpellBook.GetSpellBookSkillLineInfo, index)
+        local first, count = type(line) == "table" and line.itemIndexOffset, type(line) == "table" and line.numSpellBookItems
+        if ns.AnySecret(first, count) then
+            return nil
+        end
+        if type(first) == "number" and type(count) == "number" then
+            for slot = first + 1, first + count do
+                local item = ns.First(C_SpellBook.GetSpellBookItemInfo, slot, bank)
+                if type(item) == "table" then
+                    if ns.AnySecret(item.spellID, item.isPassive) then
+                        return nil
+                    end
+                    if type(item.spellID) == "number" and not item.isPassive then
+                        local info = ns.First(C_Spell.GetSpellInfo, item.spellID)
+                        local cast = type(info) == "table" and ns.ReadableNumber(info.castTime) or nil
+                        local text = ns.ReadableString(ns.First(C_Spell.GetSpellDescription, item.spellID))
+                        parts[#parts + 1] = item.spellID .. ":" .. tostring(cast) .. ":" .. tostring(text)
+                    end
+                end
+            end
+        end
+    end
+    return table.concat(parts, "\n")
+end
+
+local lineRead -- the spellbook's line when the spells were last forgotten for the game's word
 for _, event in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE", "PLAYER_LEVEL_UP" }) do
-    ns:On(event, Spells.Forget)
+    ns:On(event, function()
+        local line = not ns.as and Spells.Line() or nil -- (a built character's spells are not your spellbook's)
+        if cache and line ~= nil and line == lineRead then
+            Spells.stats.quiet = (Spells.stats.quiet or 0) + 1
+            return
+        end
+        lineRead = line
+        Spells.Forget()
+    end)
 end
 ns:On("SPELL_TEXT_UPDATE", function()
     if Spells.pending then

@@ -4,6 +4,10 @@
    18262,
    "Elemental Sharpening Stone"
   ],
+  "Distilled Wisdom": [
+   13511,
+   "Flask of Distilled Wisdom"
+  ],
   "Dragonbreath Chili": [
    12217,
    "Dragonbreath Chili"
@@ -48,9 +52,17 @@
    12451,
    "Juju Power"
   ],
+  "Kreeg's Stout Beatdown": [
+   18284,
+   "Kreeg's Stout Beatdown"
+  ],
   "Lesser Mana Oil": [
    20747,
    "Lesser Mana Oil"
+  ],
+  "Major Frenzy Potion": [
+   250943,
+   "Major Frenzy Potion"
   ],
   "Major Spellblasting Potion": [
    250937,
@@ -59,6 +71,10 @@
   "Mighty Rage": [
    13442,
    "Mighty Rage Potion"
+  ],
+  "Rage of Ages": [
+   8410,
+   "R.O.I.D.S."
   ],
   "Rumsey Rum Black Label": [
    21151,
@@ -75,6 +91,10 @@
   "Sharpened +8": [
    12404,
    "Dense Sharpening Stone"
+  ],
+  "Strike of the Scorpok": [
+   8412,
+   "Ground Scorpok Assay"
   ],
   "Supreme Power": [
    13512,
@@ -105,27 +125,31 @@
   "DRUID/Balance": {
    "buffs": {
     "Analyzing Weaknesses": [
-     0.58,
+     0.57,
      0.03
     ],
     "Ancestral Fortitude": [
-     0.33,
-     0.12
+     0.28,
+     0.16
     ],
     "Arcane Brilliance": [
-     0.68,
+     0.8,
      1.0
     ],
     "Battle Shout": [
-     0.45,
-     0.95
+     0.48,
+     1.0
+    ],
+    "Blessing of Wisdom": [
+     0.28,
+     1.0
     ],
     "Clearcasting": [
      1.0,
      0.15
     ],
     "Dreamstate": [
-     0.93,
+     0.88,
      1.0
     ],
     "Eclipse": [
@@ -137,56 +161,64 @@
      1.0
     ],
     "Elixir of Nature Power": [
-     0.87,
+     0.85,
      1.0
     ],
     "Elixir of the Mongoose": [
-     0.75,
+     0.87,
      1.0
     ],
-    "Eye of the Beast": [
+    "Elixir of the Phalanx": [
      0.3,
-     0.11
+     1.0
+    ],
+    "Elune's Light": [
+     0.25,
+     0.09
+    ],
+    "Eye of the Beast": [
+     0.27,
+     0.15
     ],
     "Genesis": [
      1.0,
      1.0
     ],
     "Gift of the Wild": [
-     0.85,
+     0.95,
      1.0
     ],
     "Greater Arcane Elixir": [
-     0.97,
+     1.0,
      1.0
     ],
     "Greater Blessing of Kings": [
-     0.58,
+     0.75,
      1.0
     ],
     "Greater Blessing of Might": [
-     0.25,
+     0.3,
      1.0
     ],
     "Greater Blessing of Wisdom": [
-     0.65,
+     0.55,
+     1.0
+    ],
+    "Headmaster's Charge": [
+     0.27,
      1.0
     ],
     "Hurricane": [
-     0.57,
-     0.1
+     0.55,
+     0.09
     ],
     "Innervate": [
-     0.53,
-     0.1
-    ],
-    "Inspiration": [
-     0.25,
+     0.47,
      0.1
     ],
     "Major Spellblasting Potion": [
-     0.72,
-     0.25
+     0.75,
+     0.26
     ],
     "Nature's Grace": [
      1.0,
@@ -201,70 +233,74 @@
      1.0
     ],
     "Power Word: Shield": [
-     0.37,
-     0.19
+     0.47,
+     0.25
     ],
     "Prayer of Fortitude": [
-     0.87,
+     0.93,
      1.0
     ],
     "Prayer of Mending": [
-     0.68,
+     0.62,
      0.02
     ],
     "Prayer of Shadow Protection": [
-     0.73,
+     0.83,
      1.0
     ],
     "Prayer of Spirit": [
-     0.88,
+     0.93,
      1.0
     ],
     "Rejuvenation": [
-     0.6,
-     0.17
+     0.47,
+     0.16
     ],
     "Renew": [
-     0.5,
-     0.1
+     0.38,
+     0.12
     ],
     "Revelation": [
      0.3,
-     0.05
+     0.06
     ],
     "Supreme Power": [
      1.0,
      1.0
     ],
+    "Thorns": [
+     0.3,
+     1.0
+    ],
     "Well Fed": [
-     1.0,
+     0.98,
      1.0
     ],
     "Well Fed XP Boost": [
-     1.0,
+     0.98,
      1.0
     ],
     "Wild Growth": [
-     0.52,
-     0.06
+     0.5,
+     0.08
     ]
    },
    "debuffs": {
     "Bane of Agony": [
-     0.95,
+     1.0,
      0.96
     ],
     "Blackhand's Breadth": [
      0.98,
-     0.24
+     0.26
     ],
     "Consecration": [
      0.97,
-     0.9
+     0.88
     ],
     "Corruption": [
-     0.95,
-     0.95
+     1.0,
+     0.96
     ],
     "Curse of the Elements": [
      0.98,
@@ -275,63 +311,63 @@
      0.95
     ],
     "Death Mark": [
-     0.85,
+     0.87,
      0.51
     ],
     "Deep Wound": [
-     0.8,
-     0.98
-    ],
-    "Demoralizing Shout": [
-     0.77,
-     0.7
-    ],
-    "Devouring Plague": [
-     0.52,
-     0.89
-    ],
-    "Faerie Fire": [
-     0.88,
-     0.9
-    ],
-    "Flame Shock": [
-     0.97,
-     0.92
-    ],
-    "Garrote": [
-     0.9,
-     0.93
-    ],
-    "Gift of Arthas": [
-     0.73,
-     0.93
-    ],
-    "Hemorrhage": [
      0.85,
      0.98
     ],
+    "Demoralizing Shout": [
+     0.63,
+     0.76
+    ],
+    "Devouring Plague": [
+     0.62,
+     0.86
+    ],
+    "Faerie Fire": [
+     0.82,
+     0.92
+    ],
+    "Flame Shock": [
+     0.9,
+     0.91
+    ],
+    "Garrote": [
+     0.93,
+     0.95
+    ],
+    "Gift of Arthas": [
+     0.77,
+     0.88
+    ],
+    "Hemorrhage": [
+     0.87,
+     0.98
+    ],
     "Hunter's Mark": [
-     0.83,
+     0.82,
      1.0
     ],
     "Hurricane": [
-     0.57,
-     0.2
+     0.55,
+     0.15
     ],
     "Ignite": [
-     0.78,
-     0.23
+     0.83,
+     0.27
     ],
     "Insect Swarm": [
      0.98,
-     0.91
+     0.88
     ],
     "Judgement of Fury": [
-     0.53,
+     0.55,
      0.18
     ],
     "Judgement of Wisdom": [
-     0.98,
+     1.0,
      0.99
     ],
     "Judgement of the Crusader": [
@@ -339,85 +375,81 @@
      0.99
     ],
     "Mind Flay": [
-     0.5,
-     0.48
+     0.57,
+     0.49
     ],
     "Moonfire": [
      1.0,
-     0.89
+     0.87
     ],
     "Pyroblast": [
-     0.75,
-     0.54
-    ],
-    "Rake": [
-     0.53,
-     0.83
-    ],
-    "Rend": [
-     0.78,
+     0.8,
      0.62
     ],
-    "Rip": [
-     0.53,
-     0.78
+    "Rend": [
+     0.72,
+     0.66
     ],
     "Rupture": [
-     0.85,
-     0.88
+     0.87,
+     0.89
     ],
     "Serpent Sting": [
-     0.85,
+     0.82,
      0.92
     ],
     "Shadow Vulnerability": [
-     0.68,
-     0.09
+     0.8,
+     0.13
     ],
     "Shadow Weaving": [
-     0.52,
+     0.6,
      0.99
     ],
     "Shadow Word: Pain": [
-     0.58,
-     0.93
+     0.72,
+     0.94
     ],
     "Siphon Life": [
-     0.9,
+     0.97,
      0.93
     ],
     "Stormstrike": [
-     0.87,
-     0.43
+     0.85,
+     0.45
     ],
     "Sunder Armor": [
-     0.97,
-     0.97
+     0.95,
+     0.98
     ],
     "Taunt": [
-     0.5,
+     0.55,
      0.04
     ],
     "Thunder Clap": [
-     0.77,
-     0.74
+     0.65,
+     0.75
+    ],
+    "Vampiric Embrace": [
+     0.5,
+     0.72
     ],
     "Wrack": [
-     0.92,
-     0.6
+     0.98,
+     0.61
     ]
    },
    "enchants": {
     "Back": [
      [
       "+5 All Resistances",
-      0.28
+      0.3
      ]
     ],
     "Chest": [
      [
       "Spell Power +6 and Armor +40",
-      0.87
+      0.88
      ],
      [
       "Spell Power +5 and Armor +32",
@@ -431,17 +463,17 @@
      ],
      [
       "Speed Increase",
-      0.21
+      0.23
      ]
     ],
     "Hands": [
      [
       "Spell Power +6 and Armor +40",
-      0.37
+      0.36
      ],
      [
       "Arcane Damage +20",
-      0.31
+      0.34
      ],
      [
       "Haste +1%",
@@ -451,27 +483,31 @@
     "Head": [
      [
       "Healing and Spell Damage +8",
-      0.8
+      0.76
+     ],
+     [
+      "Attack Speed +1%",
+      0.11
      ]
     ],
     "Legs": [
      [
       "Healing and Spell Damage +8",
-      0.48
+      0.47
      ],
      [
       "Spell Power +6 and Armor +40",
-      0.39
+      0.38
      ]
     ],
     "Main hand": [
      [
       "+65 Spell Power",
-      0.59
+      0.63
      ],
      [
       "Revelation",
-      0.36
+      0.32
      ]
     ],
     "Neck": [
@@ -483,23 +519,29 @@
     "Off hand": [
      [
       "+6 Intellect and +5 Spirit",
-      0.51
+      0.54
+     ]
+    ],
+    "Shoulder": [
+     [
+      "+5 Nature Resistance",
+      0.1
      ]
     ],
     "Wrist": [
      [
       "+16 Spell Power",
-      0.96
+      0.97
      ]
     ]
    },
    "kills": 60,
-   "ranks": 2235,
+   "ranks": 2268,
    "temporary": {
     "Main hand": [
      [
       "Wizard Oil",
-      0.96
+      0.97
      ]
     ]
    }
@@ -507,51 +549,51 @@
   "DRUID/Feral": {
    "buffs": {
     "Ancestral Fortitude": [
-     0.5,
-     0.16
+     0.4,
+     0.19
     ],
     "Arcane Brilliance": [
-     0.68,
+     0.83,
      1.0
     ],
     "Barkskin": [
-     0.42,
-     0.1
+     0.35,
+     0.11
     ],
     "Battle Shout": [
-     0.32,
-     1.0
+     0.42,
+     0.99
     ],
     "Blessing of Might": [
-     0.37,
+     0.38,
      1.0
+    ],
+    "Cat Form": [
+     0.25,
+     0.99
     ],
     "Clearcasting": [
      1.0,
      0.04
     ],
     "Dash": [
-     0.53,
-     0.1
+     0.47,
+     0.12
     ],
     "Elixir of the Mongoose": [
      1.0,
      1.0
     ],
     "Elixir of the Phalanx": [
-     0.63,
+     0.67,
      1.0
     ],
     "Elune's Light": [
-     0.47,
-     0.12
-    ],
-    "Fire Power": [
-     0.27,
-     1.0
+     0.48,
+     0.13
     ],
     "Flask of Natural Aggression": [
-     0.83,
+     0.88,
      1.0
     ],
     "Genesis": [
@@ -559,47 +601,43 @@
      1.0
     ],
     "Gift of the Wild": [
-     0.95,
+     0.93,
      1.0
     ],
     "Greater Blessing of Kings": [
-     0.75,
+     0.8,
      1.0
     ],
     "Greater Blessing of Might": [
-     0.55,
+     0.53,
      1.0
     ],
     "Greater Blessing of Wisdom": [
-     0.5,
-     1.0
-    ],
-    "Greater Strength": [
-     0.3,
+     0.32,
      1.0
     ],
     "Haste": [
-     0.27,
-     0.2
+     0.33,
+     0.23
     ],
     "Juju Power": [
-     0.68,
+     0.82,
      1.0
     ],
     "Leader of the Pack": [
-     0.35,
+     0.33,
      0.99
     ],
     "Mighty Rage": [
      0.85,
-     0.19
+     0.18
     ],
     "Natural Instinct": [
      1.0,
      1.0
     ],
     "Nature's Bounty": [
-     0.58,
+     0.62,
      0.09
     ],
     "Nature's Majesty": [
@@ -611,11 +649,11 @@
      0.01
     ],
     "Power Word: Shield": [
-     0.63,
-     0.19
+     0.55,
+     0.3
     ],
     "Prayer of Fortitude": [
-     0.9,
+     0.95,
      1.0
     ],
     "Prayer of Mending": [
@@ -623,11 +661,11 @@
      0.02
     ],
     "Prayer of Shadow Protection": [
-     0.87,
+     0.78,
      1.0
     ],
     "Prayer of Spirit": [
-     0.88,
+     0.95,
      1.0
     ],
     "Predatory Discipline": [
@@ -635,23 +673,27 @@
      1.0
     ],
     "Prowl": [
-     0.32,
-     0.0
+     0.38,
+     0.01
     ],
     "Rejuvenation": [
-     0.6,
-     0.24
+     0.53,
+     0.23
     ],
     "Rend and Tear": [
      1.0,
      1.0
     ],
     "Renew": [
-     0.57,
-     0.17
+     0.55,
+     0.18
     ],
     "Rumsey Rum Black Label": [
-     0.4,
+     0.6,
+     1.0
+    ],
+    "Strike of the Scorpok": [
+     0.32,
      1.0
     ],
     "Thorns": [
@@ -667,225 +709,217 @@
      1.0
     ],
     "Wild Growth": [
-     0.57,
-     0.11
+     0.53,
+     0.13
     ],
     "Winterfall Firewater": [
-     0.85,
+     0.82,
      1.0
     ]
    },
    "debuffs": {
     "Bane of Agony": [
-     0.95,
+     0.88,
      0.96
     ],
     "Blackhand's Breadth": [
      1.0,
-     0.29
+     0.32
     ],
     "Consecration": [
-     1.0,
-     0.93
+     0.97,
+     0.92
     ],
     "Corruption": [
-     0.95,
-     0.95
+     0.88,
+     0.96
     ],
     "Curse of the Elements": [
-     0.95,
+     0.88,
      0.99
     ],
     "Deadly Poison IV": [
-     0.8,
-     0.94
+     0.77,
+     0.98
     ],
     "Death Mark": [
-     0.82,
-     0.54
+     0.7,
+     0.6
     ],
     "Deep Wound": [
-     0.9,
+     0.97,
      0.99
     ],
     "Demoralizing Shout": [
-     0.67,
-     0.69
+     0.58,
+     0.75
     ],
     "Devouring Plague": [
      0.78,
-     0.91
+     0.92
     ],
     "Faerie Fire": [
      0.98,
-     0.98
+     0.99
     ],
     "Flame Shock": [
-     0.95,
-     0.91
+     0.97,
+     0.92
     ],
     "Garrote": [
-     0.83,
+     0.73,
      0.96
     ],
     "Gift of Arthas": [
-     0.98,
-     0.96
+     0.97,
+     0.95
     ],
     "Hemorrhage": [
-     0.83,
+     0.72,
      0.98
     ],
     "Hunter's Mark": [
-     0.9,
-     0.99
+     0.85,
+     1.0
     ],
     "Ignite": [
-     0.77,
-     0.24
-    ],
-    "Insect Swarm": [
-     0.53,
-     0.82
+     0.85,
+     0.26
     ],
     "Judgement of Fury": [
-     0.68,
-     0.16
+     0.7,
+     0.17
     ],
     "Judgement of Wisdom": [
-     0.95,
+     0.97,
      0.99
     ],
     "Judgement of the Crusader": [
-     0.77,
+     0.85,
      0.99
     ],
     "Mind Flay": [
      0.73,
-     0.48
-    ],
-    "Moonfire": [
-     0.62,
-     0.81
+     0.5
     ],
     "Pyroblast": [
-     0.77,
-     0.53
+     0.85,
+     0.54
     ],
     "Rake": [
      1.0,
-     0.88
+     0.89
     ],
     "Rend": [
-     0.9,
-     0.67
+     0.92,
+     0.76
     ],
     "Rip": [
      1.0,
-     0.81
+     0.82
     ],
     "Rupture": [
-     0.83,
+     0.72,
      0.9
     ],
     "Serpent Sting": [
-     0.92,
-     0.91
+     0.87,
+     0.9
     ],
     "Shadow Vulnerability": [
-     0.65,
-     0.13
+     0.67,
+     0.14
     ],
     "Shadow Weaving": [
      0.75,
      0.99
     ],
     "Shadow Word: Pain": [
-     0.82,
-     0.95
+     0.83,
+     0.96
     ],
     "Siphon Life": [
-     0.95,
+     0.87,
      0.93
     ],
     "Stormstrike": [
-     0.8,
-     0.45
+     0.92,
+     0.47
     ],
     "Sunder Armor": [
-     0.95,
+     0.98,
      0.98
     ],
+    "Taunt": [
+     0.5,
+     0.04
+    ],
     "Thunder Clap": [
-     0.7,
-     0.71
+     0.65,
+     0.78
     ],
     "Vampiric Embrace": [
-     0.67,
-     0.66
+     0.62,
+     0.7
     ],
     "Wrack": [
-     0.95,
-     0.59
+     0.87,
+     0.62
     ]
    },
    "enchants": {
     "Back": [
      [
       "+5 Agility",
-      0.91
+      0.92
      ]
     ],
     "Chest": [
      [
       "All Stats +4",
-      0.54
+      0.58
      ],
      [
       "All Stats +3",
-      0.43
+      0.39
      ]
     ],
     "Feet": [
      [
       "Agility +7",
-      0.83
+      0.86
      ],
      [
       "Agility +5",
-      0.14
+      0.12
      ]
     ],
     "Hands": [
      [
       "Agility +10",
-      0.9
+      0.87
      ]
     ],
     "Head": [
      [
       "Agility +8",
-      0.73
+      0.77
      ]
     ],
     "Legs": [
      [
       "Agility +8",
-      0.63
+      0.68
      ],
      [
       "Attack Power +10 and Armor +40",
-      0.22
+      0.21
      ]
     ],
     "Main hand": [
      [
       "Weapon Damage +9",
-      0.84
-     ],
-     [
-      "Crusader",
-      0.12
+      0.9
      ]
     ],
     "Neck": [
@@ -903,21 +937,296 @@
     "Wrist": [
      [
       "+9 Agility",
-      0.9
+      0.92
      ]
     ]
    },
    "kills": 60,
-   "ranks": 2280,
+   "ranks": 2300,
    "temporary": {
     "Main hand": [
      [
       "Weighted +8",
-      0.67
+      0.7
      ],
      [
       "Sharpened +8",
+      0.24
+     ]
+    ]
+   }
+  },
+  "DRUID/Guardian": {
+   "buffs": {},
+   "debuffs": {},
+   "enchants": {},
+   "kills": 0,
+   "ranks": 584,
+   "temporary": {}
+  },
+  "DRUID/Restoration": {
+   "buffs": {
+    "Ancestral Fortitude": [
+     0.33,
+     0.09
+    ],
+    "Arcane Brilliance": [
+     0.52,
+     1.0
+    ],
+    "Aura of the Blue Dragon": [
+     0.78,
+     0.19
+    ],
+    "Barkskin": [
+     0.25,
+     0.09
+    ],
+    "Battle Shout": [
+     0.58,
+     1.0
+    ],
+    "Bloom": [
+     0.97,
+     1.0
+    ],
+    "Clearcasting": [
+     1.0,
+     0.09
+    ],
+    "Distilled Wisdom": [
+     0.95,
+     1.0
+    ],
+    "Elixir of Greater Fortitude": [
+     0.25,
+     1.0
+    ],
+    "Elixir of the Mongoose": [
+     0.68,
+     1.0
+    ],
+    "Elixir of the Phalanx": [
+     0.28,
+     1.0
+    ],
+    "Energized": [
+     0.27,
+     0.09
+    ],
+    "Genesis": [
+     0.97,
+     1.0
+    ],
+    "Gift of the Wild": [
+     0.65,
+     1.0
+    ],
+    "Greater Blessing of Kings": [
+     0.53,
+     1.0
+    ],
+    "Greater Blessing of Wisdom": [
+     0.48,
+     1.0
+    ],
+    "Innervate": [
+     0.97,
+     0.15
+    ],
+    "Insight": [
+     0.98,
+     0.21
+    ],
+    "Kreeg's Stout Beatdown": [
+     0.45,
+     1.0
+    ],
+    "Leader of the Pack": [
+     0.53,
+     0.99
+    ],
+    "Nature's Majesty": [
+     0.97,
+     1.0
+    ],
+    "Nature's Splendor": [
+     0.97,
+     1.0
+    ],
+    "Nature's Swiftness": [
+     0.92,
+     0.0
+    ],
+    "Power Word: Shield": [
+     0.28,
+     0.12
+    ],
+    "Prayer of Fortitude": [
+     0.62,
+     1.0
+    ],
+    "Prayer of Mending": [
+     0.45,
+     0.01
+    ],
+    "Prayer of Shadow Protection": [
+     0.45,
+     1.0
+    ],
+    "Prayer of Spirit": [
+     0.62,
+     1.0
+    ],
+    "Regrowth": [
+     0.53,
+     0.26
+    ],
+    "Rejuvenation": [
+     0.83,
+     0.19
+    ],
+    "Renew": [
+     0.27,
+     0.1
+    ],
+    "Serenity": [
+     0.6,
+     0.08
+    ],
+    "Trueshot Aura": [
+     0.38,
+     0.97
+    ],
+    "Well Fed": [
+     0.57,
+     1.0
+    ],
+    "Well Fed XP Boost": [
+     0.93,
+     1.0
+    ],
+    "Wild Growth": [
+     0.48,
+     0.06
+    ]
+   },
+   "debuffs": {},
+   "enchants": {
+    "Back": [
+     [
+      "+5 All Resistances",
+      0.46
+     ]
+    ],
+    "Chest": [
+     [
+      "All Stats +3",
+      0.32
+     ],
+     [
+      "All Stats +4",
       0.25
+     ],
+     [
+      "Spell Power +6 and Armor +40",
+      0.15
+     ]
+    ],
+    "Feet": [
+     [
+      "Speed Increase",
+      0.59
+     ],
+     [
+      "Spirit +5",
+      0.15
+     ]
+    ],
+    "Hands": [
+     [
+      "Spell Power +6 and Armor +40",
+      0.52
+     ],
+     [
+      "Haste +1%",
+      0.2
+     ],
+     [
+      "Spell Power +5 and Armor +32",
+      0.17
+     ]
+    ],
+    "Head": [
+     [
+      "Spirit +8",
+      0.36
+     ],
+     [
+      "Healing and Spell Damage +8",
+      0.23
+     ]
+    ],
+    "Legs": [
+     [
+      "Spell Power +6 and Armor +40",
+      0.32
+     ],
+     [
+      "Spirit +8",
+      0.22
+     ],
+     [
+      "Spell Power +5 and Armor +32",
+      0.18
+     ]
+    ],
+    "Main hand": [
+     [
+      "Insight",
+      0.94
+     ]
+    ],
+    "Neck": [
+     [
+      "Healing Spells +11, Damage Spells +4",
+      1.0
+     ]
+    ],
+    "Off hand": [
+     [
+      "+6 Intellect and +5 Spirit",
+      0.81
+     ]
+    ],
+    "Shoulder": [
+     [
+      "+5 Nature Resistance",
+      0.11
+     ]
+    ],
+    "Wrist": [
+     [
+      "Healing Spells +24",
+      0.57
+     ],
+     [
+      "Spirit +9",
+      0.2
+     ],
+     [
+      "Healing Spells +16, Damage Spells +6",
+      0.12
+     ]
+    ]
+   },
+   "kills": 60,
+   "ranks": 2300,
+   "temporary": {
+    "Main hand": [
+     [
+      "Lesser Mana Oil",
+      0.85
      ]
     ]
    }
@@ -925,23 +1234,23 @@
   "HUNTER/BeastMastery": {
    "buffs": {
     "1.60.0 - Item - Tier 1 - Hunter 2P Bonus - Haste": [
-     0.45,
+     0.5,
      1.0
     ],
     "Ancestral Fortitude": [
-     0.33,
-     0.11
+     0.3,
+     0.13
     ],
     "Arcane Brilliance": [
-     0.72,
+     0.8,
      1.0
     ],
     "Battle Shout": [
-     0.27,
-     0.83
+     0.32,
+     0.91
     ],
     "Blood Fury": [
-     0.52,
+     0.5,
      0.14
     ],
     "Careful Aim": [
@@ -949,23 +1258,23 @@
      1.0
     ],
     "Elixir of Greater Fortitude": [
-     0.38,
+     0.47,
      1.0
     ],
     "Elixir of the Mongoose": [
-     1.0,
+     0.98,
      1.0
     ],
     "Elixir of the Phalanx": [
-     0.38,
+     0.32,
      1.0
     ],
     "Elune's Light": [
-     0.32,
-     0.11
+     0.42,
+     0.12
     ],
     "Flask of Natural Aggression": [
-     0.65,
+     0.63,
      1.0
     ],
     "Focused Fire": [
@@ -973,157 +1282,153 @@
      1.0
     ],
     "Gift of the Wild": [
-     0.85,
+     0.95,
      1.0
     ],
     "Greater Blessing of Kings": [
-     0.77,
-     1.0
-    ],
-    "Greater Blessing of Might": [
-     0.27,
+     0.78,
      1.0
     ],
     "Greater Blessing of Wisdom": [
-     0.73,
+     0.72,
      1.0
     ],
     "Juju Might": [
-     0.63,
+     0.73,
      1.0
     ],
     "Leader of the Pack": [
-     0.35,
-     0.99
+     0.25,
+     1.0
     ],
     "Major Frenzy Potion": [
-     0.75,
-     0.23
+     0.73,
+     0.27
     ],
     "Power Word: Shield": [
-     0.43,
+     0.55,
      0.28
     ],
     "Prayer of Fortitude": [
-     0.83,
+     0.95,
      1.0
     ],
     "Prayer of Mending": [
-     0.6,
-     0.02
+     0.5,
+     0.03
     ],
     "Prayer of Shadow Protection": [
-     0.65,
+     0.75,
      1.0
     ],
     "Prayer of Spirit": [
-     0.85,
+     0.97,
      1.0
     ],
     "Quick Shots": [
      1.0,
-     0.35
+     0.4
     ],
     "Rapid Fire": [
      0.98,
      0.11
     ],
     "Rapid Killing": [
-     0.55,
+     0.6,
      1.0
     ],
-    "Regrowth": [
-     0.27,
-     0.19
-    ],
     "Rejuvenation": [
-     0.6,
-     0.2
+     0.55,
+     0.19
     ],
     "Renew": [
      0.47,
-     0.17
+     0.23
     ],
     "Strike of the Scorpok": [
-     0.37,
+     0.33,
      1.0
     ],
     "Volley": [
      0.58,
-     0.07
+     0.06
     ],
     "Well Fed": [
-     0.98,
+     1.0,
      1.0
     ],
     "Well Fed XP Boost": [
-     0.98,
+     1.0,
      1.0
     ],
     "Wild Growth": [
-     0.47,
-     0.07
+     0.43,
+     0.1
     ]
    },
    "debuffs": {
     "Bane of Agony": [
-     0.97,
+     0.93,
      0.94
     ],
     "Blackhand's Breadth": [
      1.0,
-     0.28
+     0.3
     ],
     "Consecration": [
-     0.98,
+     0.97,
      0.87
     ],
     "Corruption": [
-     0.98,
-     0.93
+     0.97,
+     0.94
     ],
     "Curse of the Elements": [
-     0.98,
+     0.95,
      0.99
     ],
     "Deadly Poison IV": [
-     0.82,
-     0.96
+     0.85,
+     0.97
     ],
     "Death Mark": [
      0.72,
-     0.51
+     0.56
     ],
     "Deep Wound": [
-     0.88,
+     0.92,
      0.98
     ],
     "Demoralizing Shout": [
-     0.8,
-     0.73
+     0.73,
+     0.74
     ],
     "Devouring Plague": [
-     0.5,
+     0.58,
      0.89
     ],
+    "Explosive Trap": [
+     0.5,
+     0.14
+    ],
     "Faerie Fire": [
-     0.97,
-     0.95
+     0.95,
+     0.96
     ],
     "Flame Shock": [
-     0.98,
-     0.91
+     0.97,
+     0.92
     ],
     "Garrote": [
-     0.77,
+     0.8,
      0.94
     ],
     "Gift of Arthas": [
-     0.97,
+     0.98,
      0.96
     ],
     "Hemorrhage": [
-     0.77,
+     0.73,
      0.98
     ],
     "Hunter's Mark": [
@@ -1131,75 +1436,91 @@
      1.0
     ],
     "Ignite": [
-     0.8,
-     0.32
+     0.83,
+     0.24
+    ],
+    "Insect Swarm": [
+     0.62,
+     0.86
     ],
     "Judgement of Fury": [
-     0.58,
-     0.17
+     0.57,
+     0.15
     ],
     "Judgement of Wisdom": [
-     0.95,
+     0.97,
      0.99
     ],
     "Judgement of the Crusader": [
-     0.75,
+     0.73,
      0.99
     ],
+    "Mind Flay": [
+     0.57,
+     0.5
+    ],
     "Moonfire": [
-     0.53,
-     0.81
+     0.65,
+     0.84
     ],
     "Pyroblast": [
-     0.8,
-     0.64
+     0.83,
+     0.59
     ],
     "Rake": [
-     0.75,
+     0.63,
      0.85
     ],
     "Rend": [
-     0.77,
-     0.7
+     0.82,
+     0.74
     ],
     "Rip": [
-     0.75,
-     0.77
+     0.63,
+     0.78
     ],
     "Rupture": [
-     0.77,
-     0.9
+     0.75,
+     0.89
     ],
     "Serpent Sting": [
      1.0,
-     0.94
+     0.93
     ],
     "Shadow Vulnerability": [
-     0.73,
+     0.7,
      0.11
     ],
+    "Shadow Weaving": [
+     0.58,
+     0.99
+    ],
     "Shadow Word: Pain": [
-     0.57,
-     0.94
+     0.65,
+     0.95
     ],
     "Siphon Life": [
-     0.92,
-     0.94
+     0.9,
+     0.92
     ],
     "Stormstrike": [
-     0.87,
-     0.47
+     0.85,
+     0.46
     ],
     "Sunder Armor": [
-     0.97,
+     0.95,
      0.98
     ],
     "Thunder Clap": [
-     0.67,
-     0.83
+     0.62,
+     0.73
+    ],
+    "Vampiric Embrace": [
+     0.5,
+     0.77
     ],
     "Wrack": [
-     0.93,
+     0.92,
      0.59
     ]
    },
@@ -1207,31 +1528,27 @@
     "Back": [
      [
       "+5 Agility",
-      0.9
+      0.92
      ]
     ],
     "Chest": [
      [
-      "All Stats +3",
-      0.5
+      "All Stats +4",
+      0.49
      ],
      [
-      "All Stats +4",
-      0.45
+      "All Stats +3",
+      0.48
      ]
     ],
     "Feet": [
      [
       "Agility +7",
-      0.5
+      0.55
      ],
      [
       "Speed Increase",
-      0.3
-     ],
-     [
-      "Agility +5",
-      0.1
+      0.28
      ]
     ],
     "Hands": [
@@ -1247,7 +1564,7 @@
      ],
      [
       "Attack Speed +1%",
-      0.24
+      0.27
      ]
     ],
     "Legs": [
@@ -1256,18 +1573,18 @@
       0.43
      ],
      [
-      "Attack Power +10 and Armor +40",
-      0.22
+      "Attack Speed +1%",
+      0.25
      ],
      [
-      "Attack Speed +1%",
+      "Attack Power +10 and Armor +40",
       0.21
      ]
     ],
     "Main hand": [
      [
       "Agility +25",
-      0.93
+      0.94
      ]
     ],
     "Neck": [
@@ -1279,33 +1596,33 @@
     "Ranged / relic": [
      [
       "+2% Crit",
-      0.62
+      0.74
      ],
      [
       "Scope (+7 Damage)",
-      0.38
+      0.26
      ]
     ],
     "Wrist": [
      [
       "+9 Agility",
-      0.89
+      0.91
      ]
     ]
    },
    "kills": 60,
-   "ranks": 2211,
+   "ranks": 2230,
    "temporary": {
     "Main hand": [
      [
       "Lesser Mana Oil",
-      0.82
+      0.83
      ]
     ],
     "Off hand": [
      [
       "Lesser Mana Oil",
-      0.88
+      0.76
      ]
     ]
    }
@@ -1313,99 +1630,103 @@
   "HUNTER/Marksmanship": {
    "buffs": {
     "1.60.0 - Item - Tier 1 - Hunter 2P Bonus - Haste": [
-     0.35,
+     0.53,
      1.0
     ],
     "Ancestral Fortitude": [
-     0.45,
+     0.37,
      0.12
     ],
     "Arcane Brilliance": [
-     0.73,
+     0.82,
      1.0
     ],
     "Battle Shout": [
-     0.28,
-     0.85
+     0.37,
+     0.81
     ],
     "Blood Fury": [
-     0.28,
-     0.12
+     0.32,
+     0.13
     ],
     "Careful Aim": [
      1.0,
      1.0
     ],
     "Distilled Wisdom": [
-     0.27,
+     0.25,
      1.0
     ],
     "Elixir of Greater Fortitude": [
-     0.42,
+     0.47,
      1.0
     ],
     "Elixir of the Mongoose": [
      1.0,
      1.0
     ],
+    "Elixir of the Phalanx": [
+     0.37,
+     1.0
+    ],
     "Elune's Light": [
-     0.42,
-     0.12
+     0.43,
+     0.13
     ],
     "Flask of Natural Aggression": [
-     0.63,
+     0.65,
+     1.0
+    ],
+    "Focused Fire": [
+     0.25,
      1.0
     ],
     "Gift of the Wild": [
-     0.93,
+     0.95,
      1.0
     ],
     "Greater Blessing of Kings": [
-     0.7,
+     0.73,
      1.0
     ],
     "Greater Blessing of Might": [
-     0.35,
+     0.32,
      1.0
     ],
     "Greater Blessing of Wisdom": [
-     0.65,
-     1.0
-    ],
-    "Headmaster's Charge": [
-     0.27,
+     0.67,
      1.0
     ],
     "Juju Might": [
-     0.7,
+     0.73,
      1.0
     ],
     "Leader of the Pack": [
-     0.32,
+     0.3,
      0.98
     ],
     "Lone Wolf": [
-     0.87,
+     0.77,
      1.0
     ],
     "Major Frenzy Potion": [
-     0.65,
+     0.63,
      0.26
     ],
     "Power Word: Shield": [
-     0.48,
-     0.25
+     0.55,
+     0.16
     ],
     "Prayer of Fortitude": [
-     0.93,
+     0.95,
      1.0
     ],
     "Prayer of Mending": [
-     0.65,
+     0.55,
      0.02
     ],
     "Prayer of Shadow Protection": [
-     0.78,
+     0.83,
      1.0
     ],
     "Prayer of Spirit": [
@@ -1413,7 +1734,7 @@
      1.0
     ],
     "Quick Shots": [
-     1.0,
+     0.98,
      0.46
     ],
     "Rapid Fire": [
@@ -1421,89 +1742,101 @@
      0.12
     ],
     "Rapid Killing": [
-     0.98,
+     1.0,
      1.0
     ],
     "Rapid Recuperation": [
-     0.98,
+     1.0,
      1.0
     ],
     "Rejuvenation": [
-     0.53,
-     0.21
+     0.58,
+     0.22
     ],
     "Renew": [
-     0.5,
+     0.37,
      0.15
     ],
+    "Rumsey Rum Black Label": [
+     0.3,
+     1.0
+    ],
     "Sniper Shot": [
-     0.95,
+     0.98,
      0.13
     ],
     "Strike of the Scorpok": [
-     0.33,
+     0.32,
+     1.0
+    ],
+    "Troll's Blood Elixir": [
+     0.3,
      1.0
     ],
     "Volley": [
-     0.58,
-     0.07
+     0.55,
+     0.06
     ],
     "Well Fed": [
-     0.98,
+     1.0,
      1.0
     ],
     "Well Fed XP Boost": [
-     0.98,
+     1.0,
      1.0
     ],
     "Wild Growth": [
-     0.43,
-     0.07
+     0.47,
+     0.09
     ]
    },
    "debuffs": {
     "Bane of Agony": [
-     0.97,
+     0.98,
      0.95
     ],
     "Blackhand's Breadth": [
      1.0,
-     0.26
+     0.33
     ],
     "Consecration": [
-     0.95,
-     0.84
+     0.92,
+     0.91
     ],
     "Corruption": [
-     0.97,
-     0.96
+     0.98,
+     0.95
     ],
     "Curse of the Elements": [
-     0.97,
+     0.98,
      0.99
     ],
     "Deadly Poison IV": [
-     0.8,
+     0.77,
      0.96
     ],
     "Death Mark": [
-     0.72,
-     0.54
+     0.73,
+     0.56
     ],
     "Deep Wound": [
-     0.77,
-     0.99
+     0.85,
+     0.98
     ],
     "Demoralizing Shout": [
-     0.8,
-     0.79
+     0.73,
+     0.75
     ],
     "Devouring Plague": [
-     0.73,
-     0.9
+     0.63,
+     0.92
+    ],
+    "Explosive Trap": [
+     0.5,
+     0.25
     ],
     "Faerie Fire": [
-     0.97,
+     0.95,
      0.95
     ],
     "Flame Shock": [
@@ -1512,11 +1845,11 @@
     ],
     "Garrote": [
      0.78,
-     0.95
+     0.96
     ],
     "Gift of Arthas": [
-     0.88,
-     0.96
+     0.97,
+     0.93
     ],
     "Hemorrhage": [
      0.73,
@@ -1524,118 +1857,122 @@
     ],
     "Hunter's Mark": [
      1.0,
-     1.0
+     0.99
     ],
     "Ignite": [
-     0.78,
-     0.25
+     0.85,
+     0.24
     ],
     "Insect Swarm": [
-     0.52,
-     0.87
+     0.62,
+     0.83
+    ],
+    "Judgement of Fury": [
+     0.55,
+     0.17
     ],
     "Judgement of Wisdom": [
-     1.0,
+     0.95,
      0.99
     ],
     "Judgement of the Crusader": [
-     0.73,
+     0.72,
      0.99
     ],
     "Mind Flay": [
-     0.72,
-     0.51
+     0.62,
+     0.52
     ],
     "Moonfire": [
-     0.58,
+     0.62,
      0.86
     ],
     "Pyroblast": [
-     0.77,
-     0.58
+     0.85,
+     0.57
     ],
     "Rake": [
-     0.73,
-     0.85
+     0.65,
+     0.84
     ],
     "Rend": [
-     0.78,
-     0.71
+     0.92,
+     0.61
     ],
     "Rip": [
-     0.73,
-     0.81
+     0.65,
+     0.8
     ],
     "Rupture": [
-     0.73,
+     0.75,
      0.89
     ],
     "Serpent Sting": [
      1.0,
-     0.94
+     0.92
     ],
     "Shadow Vulnerability": [
-     0.67,
-     0.1
+     0.68,
+     0.11
     ],
     "Shadow Weaving": [
-     0.72,
+     0.62,
      0.99
     ],
     "Shadow Word: Pain": [
-     0.75,
+     0.73,
      0.94
     ],
     "Siphon Life": [
-     0.93,
-     0.93
+     0.9,
+     0.91
     ],
     "Stormstrike": [
-     0.82,
+     0.85,
      0.42
     ],
     "Sunder Armor": [
-     0.97,
+     1.0,
      0.98
     ],
     "Taunt": [
-     0.65,
+     0.57,
      0.05
     ],
     "Thunder Clap": [
-     0.85,
-     0.85
+     0.8,
+     0.79
     ],
     "Vampiric Embrace": [
-     0.67,
-     0.7
+     0.5,
+     0.63
     ],
     "Wrack": [
-     0.95,
-     0.61
+     0.9,
+     0.62
     ]
    },
    "enchants": {
     "Back": [
      [
       "+5 Agility",
-      0.92
+      0.94
      ]
     ],
     "Chest": [
      [
       "All Stats +4",
-      0.57
+      0.56
      ],
      [
       "All Stats +3",
-      0.4
+      0.41
      ]
     ],
     "Feet": [
      [
       "Agility +7",
-      0.48
+      0.5
      ],
      [
       "Speed Increase",
@@ -1661,7 +1998,7 @@
     "Legs": [
      [
       "Agility +8",
-      0.65
+      0.67
      ],
      [
       "Attack Power +10 and Armor +40",
@@ -1669,13 +2006,13 @@
      ],
      [
       "Attack Speed +1%",
-      0.12
+      0.11
      ]
     ],
     "Main hand": [
      [
       "Agility +25",
-      0.94
+      0.95
      ]
     ],
     "Neck": [
@@ -1687,17 +2024,17 @@
     "Off hand": [
      [
       "Agility +15",
-      1.0
+      0.98
      ]
     ],
     "Ranged / relic": [
      [
       "+2% Crit",
-      0.82
+      0.87
      ],
      [
       "Scope (+7 Damage)",
-      0.18
+      0.13
      ]
     ],
     "Shoulder": [
@@ -1719,251 +2056,255 @@
     "Main hand": [
      [
       "Lesser Mana Oil",
-      0.9
+      0.91
      ]
     ],
     "Off hand": [
      [
       "Lesser Mana Oil",
-      0.82
+      0.92
      ]
     ]
    }
   },
   "HUNTER/Survival": {
    "buffs": {
+    "1.60.0 - Item - Tier 1 - Hunter 2P Bonus - Haste": [
+     0.35,
+     1.0
+    ],
     "Ancestral Fortitude": [
-     0.47,
+     0.45,
      0.14
     ],
     "Arcane Brilliance": [
-     0.72,
+     0.68,
      1.0
     ],
     "Battle Shout": [
-     0.38,
-     1.0
+     0.35,
+     0.96
     ],
     "Blood Fury": [
-     0.27,
+     0.3,
      0.14
     ],
     "Careful Aim": [
-     1.0,
-     1.0
-    ],
-    "Elixir of Greater Fortitude": [
-     0.33,
-     1.0
-    ],
-    "Elixir of the Mongoose": [
-     1.0,
-     1.0
-    ],
-    "Elixir of the Phalanx": [
-     0.37,
-     1.0
-    ],
-    "Elune's Light": [
-     0.53,
-     0.1
-    ],
-    "Expose Prey": [
-     1.0,
-     0.35
-    ],
-    "Flask of Natural Aggression": [
-     0.4,
-     1.0
-    ],
-    "Focused Fire": [
-     0.52,
-     1.0
-    ],
-    "Gift of the Wild": [
-     0.88,
-     1.0
-    ],
-    "Greater Blessing of Kings": [
-     0.7,
-     1.0
-    ],
-    "Greater Blessing of Might": [
-     0.52,
-     1.0
-    ],
-    "Greater Blessing of Wisdom": [
-     0.55,
-     1.0
-    ],
-    "Greater Strength": [
-     0.48,
-     1.0
-    ],
-    "Holy Strength": [
-     0.32,
-     0.46
-    ],
-    "Juju Might": [
-     0.4,
-     1.0
-    ],
-    "Juju Power": [
-     0.48,
-     1.0
-    ],
-    "Leader of the Pack": [
-     0.4,
-     0.99
-    ],
-    "Lone Wolf": [
-     0.48,
-     1.0
-    ],
-    "Major Frenzy Potion": [
-     0.7,
-     0.24
-    ],
-    "Power Word: Shield": [
-     0.53,
-     0.19
-    ],
-    "Prayer of Fortitude": [
-     0.88,
-     1.0
-    ],
-    "Prayer of Mending": [
-     0.73,
-     0.04
-    ],
-    "Prayer of Shadow Protection": [
-     0.75,
-     1.0
-    ],
-    "Prayer of Spirit": [
-     0.87,
-     1.0
-    ],
-    "Quick Strikes": [
-     0.53,
-     0.76
-    ],
-    "Rapid Fire": [
-     1.0,
-     0.1
-    ],
-    "Rejuvenation": [
-     0.62,
-     0.17
-    ],
-    "Renew": [
-     0.5,
-     0.17
-    ],
-    "Resourcefulness": [
-     0.83,
-     1.0
-    ],
-    "Strider Kick": [
-     0.53,
-     0.31
-    ],
-    "Strike of the Scorpok": [
-     0.32,
-     1.0
-    ],
-    "Survivalist's Discipline": [
      0.98,
      1.0
     ],
-    "Troll's Blood Elixir": [
-     0.27,
+    "Elixir of Greater Fortitude": [
+     0.47,
+     1.0
+    ],
+    "Elixir of the Mongoose": [
+     0.98,
+     1.0
+    ],
+    "Elixir of the Phalanx": [
+     0.42,
+     1.0
+    ],
+    "Elune's Light": [
+     0.47,
+     0.12
+    ],
+    "Expose Prey": [
+     1.0,
+     0.3
+    ],
+    "Flask of Natural Aggression": [
+     0.52,
+     1.0
+    ],
+    "Focused Fire": [
+     0.4,
+     1.0
+    ],
+    "Gift of the Wild": [
+     0.97,
+     1.0
+    ],
+    "Greater Blessing of Kings": [
+     0.77,
+     1.0
+    ],
+    "Greater Blessing of Might": [
+     0.53,
+     1.0
+    ],
+    "Greater Blessing of Wisdom": [
+     0.6,
+     1.0
+    ],
+    "Greater Strength": [
+     0.37,
+     1.0
+    ],
+    "Juju Might": [
+     0.63,
+     1.0
+    ],
+    "Juju Power": [
+     0.6,
+     1.0
+    ],
+    "Leader of the Pack": [
+     0.33,
+     0.99
+    ],
+    "Lone Wolf": [
+     0.58,
+     1.0
+    ],
+    "Major Frenzy Potion": [
+     0.72,
+     0.25
+    ],
+    "Power Word: Shield": [
+     0.48,
+     0.23
+    ],
+    "Prayer of Fortitude": [
+     0.93,
+     1.0
+    ],
+    "Prayer of Mending": [
+     0.67,
+     0.04
+    ],
+    "Prayer of Shadow Protection": [
+     0.8,
+     1.0
+    ],
+    "Prayer of Spirit": [
+     0.92,
+     1.0
+    ],
+    "Quick Strikes": [
+     0.42,
+     0.82
+    ],
+    "Rapid Fire": [
+     0.97,
+     0.11
+    ],
+    "Regrowth": [
+     0.25,
+     0.19
+    ],
+    "Rejuvenation": [
+     0.63,
+     0.15
+    ],
+    "Renew": [
+     0.35,
+     0.18
+    ],
+    "Resourcefulness": [
+     0.9,
+     0.96
+    ],
+    "Rumsey Rum Black Label": [
+     0.3,
+     1.0
+    ],
+    "Strider Kick": [
+     0.42,
+     0.31
+    ],
+    "Strike of the Scorpok": [
+     0.3,
+     1.0
+    ],
+    "Survivalist's Discipline": [
+     0.95,
      1.0
     ],
     "Volley": [
-     0.47,
-     0.06
+     0.48,
+     0.04
     ],
     "Well Fed": [
-     0.88,
+     0.9,
      1.0
     ],
     "Well Fed XP Boost": [
-     1.0,
+     0.98,
      1.0
     ],
     "Wild Growth": [
-     0.58,
+     0.52,
      0.08
     ],
     "Winterfall Firewater": [
-     0.55,
+     0.38,
      1.0
     ]
    },
    "debuffs": {
     "Bane of Agony": [
-     0.93,
-     0.96
+     0.95,
+     0.97
     ],
     "Blackhand's Breadth": [
      0.97,
-     0.3
+     0.33
     ],
     "Consecration": [
      0.97,
-     0.91
+     0.92
     ],
     "Corruption": [
-     0.93,
+     0.95,
      0.95
     ],
     "Curse of the Elements": [
-     0.92,
+     0.95,
      0.99
     ],
     "Deadly Poison IV": [
-     0.73,
+     0.77,
      0.96
     ],
     "Death Mark": [
-     0.72,
-     0.53
+     0.73,
+     0.54
     ],
     "Deep Wound": [
      0.95,
      0.98
     ],
     "Demoralizing Shout": [
-     0.78,
-     0.85
+     0.75,
+     0.71
     ],
     "Devouring Plague": [
-     0.72,
-     0.9
+     0.75,
+     0.88
     ],
     "Explosive Trap": [
-     0.72,
+     0.68,
      0.37
     ],
     "Faerie Fire": [
-     0.97,
-     0.95
+     1.0,
+     0.97
     ],
     "Flame Shock": [
-     0.92,
-     0.88
+     0.95,
+     0.9
     ],
     "Garrote": [
      0.77,
      0.95
     ],
     "Gift of Arthas": [
-     0.93,
-     0.92
+     0.97,
+     0.96
     ],
     "Hemorrhage": [
-     0.72,
+     0.73,
      0.98
     ],
     "Hunter's Mark": [
@@ -1971,175 +2312,171 @@
      1.0
     ],
     "Ignite": [
-     0.8,
-     0.29
-    ],
-    "Immolation Trap": [
-     0.77,
+     0.72,
      0.41
     ],
+    "Immolation Trap": [
+     0.75,
+     0.46
+    ],
     "Insect Swarm": [
-     0.6,
+     0.55,
      0.88
     ],
     "Judgement of Fury": [
-     0.62,
-     0.18
+     0.53,
+     0.14
     ],
     "Judgement of Wisdom": [
      0.95,
      0.99
     ],
     "Judgement of the Crusader": [
-     0.82,
+     0.77,
      0.99
     ],
     "Lacerating Strikes": [
-     0.53,
-     0.75
-    ],
-    "Mind Flay": [
-     0.72,
-     0.49
-    ],
-    "Moonfire": [
-     0.55,
-     0.88
-    ],
-    "Pyroblast": [
-     0.8,
-     0.64
-    ],
-    "Rake": [
-     0.65,
-     0.85
-    ],
-    "Rend": [
-     0.88,
-     0.63
-    ],
-    "Rip": [
-     0.65,
+     0.67,
      0.76
     ],
-    "Rupture": [
+    "Mind Flay": [
+     0.75,
+     0.48
+    ],
+    "Pyroblast": [
+     0.73,
+     0.71
+    ],
+    "Rake": [
      0.72,
-     0.9
+     0.87
+    ],
+    "Rend": [
+     0.82,
+     0.75
+    ],
+    "Rip": [
+     0.72,
+     0.81
+    ],
+    "Rupture": [
+     0.73,
+     0.88
     ],
     "Serpent Sting": [
      0.98,
-     0.87
+     0.88
     ],
     "Shadow Vulnerability": [
-     0.67,
-     0.09
+     0.72,
+     0.1
     ],
     "Shadow Weaving": [
-     0.7,
+     0.75,
      0.99
     ],
     "Shadow Word: Pain": [
-     0.72,
-     0.94
+     0.77,
+     0.95
     ],
     "Siphon Life": [
-     0.9,
+     0.93,
      0.93
     ],
     "Stormstrike": [
-     0.83,
-     0.43
+     0.87,
+     0.46
     ],
     "Sunder Armor": [
      1.0,
      0.98
     ],
+    "Taunt": [
+     0.53,
+     0.04
+    ],
     "Thunder Clap": [
-     0.72,
-     0.83
+     0.73,
+     0.85
     ],
     "Vampiric Embrace": [
-     0.67,
-     0.77
+     0.65,
+     0.79
     ],
     "Wrack": [
-     0.9,
-     0.61
+     0.93,
+     0.64
     ]
    },
    "enchants": {
     "Back": [
      [
       "+5 Agility",
-      0.92
+      0.94
      ]
     ],
     "Chest": [
      [
       "All Stats +4",
-      0.54
+      0.56
      ],
      [
       "All Stats +3",
-      0.4
+      0.38
      ]
     ],
     "Feet": [
      [
       "Speed Increase",
-      0.69
+      0.73
      ],
      [
       "Agility +7",
-      0.18
+      0.17
      ]
     ],
     "Hands": [
      [
       "Agility +10",
-      0.72
+      0.75
      ],
      [
       "Haste +1%",
-      0.26
+      0.23
      ]
     ],
     "Head": [
      [
       "Agility +8",
-      0.54
+      0.58
      ],
      [
       "Attack Speed +1%",
-      0.4
+      0.37
      ]
     ],
     "Legs": [
      [
       "Agility +8",
-      0.42
+      0.45
      ],
      [
       "Attack Speed +1%",
-      0.39
-     ],
-     [
-      "Attack Power +10 and Armor +40",
-      0.1
+      0.37
      ]
     ],
     "Main hand": [
      [
       "Agility +25",
-      0.42
+      0.47
      ],
      [
       "Crusader",
-      0.38
+      0.3
      ],
      [
       "Fiery Weapon",
-      0.18
+      0.22
      ]
     ],
     "Neck": [
@@ -2151,51 +2488,51 @@
     "Off hand": [
      [
       "Agility +15",
-      0.81
+      0.84
      ],
      [
       "Crusader",
-      0.13
+      0.1
      ]
     ],
     "Ranged / relic": [
      [
-      "Scope (+7 Damage)",
-      0.5
+      "+2% Crit",
+      0.58
      ],
      [
-      "+2% Crit",
-      0.5
+      "Scope (+7 Damage)",
+      0.42
      ]
     ],
     "Wrist": [
      [
       "+9 Agility",
-      0.92
+      0.93
      ]
     ]
    },
    "kills": 60,
-   "ranks": 2249,
+   "ranks": 2281,
    "temporary": {
     "Main hand": [
      [
       "Critical +2%",
-      0.54
+      0.61
      ],
      [
       "Sharpened +8",
-      0.31
+      0.25
      ]
     ],
     "Off hand": [
      [
       "Sharpened +8",
-      0.52
+      0.46
      ],
      [
       "Critical +2%",
-      0.35
+      0.43
      ]
     ]
    }
@@ -2203,31 +2540,39 @@
   "MAGE/Arcane": {
    "buffs": {
     "1.60.0 - Item - Tier 1 - Mage 2P Bonus - Hit": [
-     0.34,
+     0.45,
+     1.0
+    ],
+    "1.60.0 - Item - Tier 1 - Mage 3P Bonus - Counterspell": [
+     0.33,
+     1.0
+    ],
+    "1.60.0 - Item - Tier 1 - Mage 4P Bonus - SP vs. Elementals": [
+     0.28,
      1.0
     ],
     "Ancestral Fortitude": [
-     0.36,
-     0.17
+     0.3,
+     0.13
     ],
     "Arcane Blast": [
-     0.86,
-     0.77
+     0.95,
+     0.79
     ],
     "Arcane Brilliance": [
-     0.95,
+     0.97,
      1.0
     ],
     "Arcane Power": [
      1.0,
-     0.1
+     0.13
     ],
     "Battle Shout": [
-     0.37,
-     0.95
+     0.32,
+     0.98
     ],
     "Blink": [
-     0.54,
+     0.53,
      0.01
     ],
     "Clearcasting": [
@@ -2235,43 +2580,43 @@
      0.12
     ],
     "Draconic Infused Emblem": [
-     0.75,
+     0.7,
      0.54
     ],
     "Elixir of Greater Fortitude": [
-     0.46,
+     0.4,
      1.0
     ],
     "Elixir of the Mongoose": [
-     0.86,
+     0.95,
      1.0
     ],
     "Elixir of the Phalanx": [
-     0.42,
+     0.45,
      1.0
     ],
     "Eureka!": [
-     0.32,
+     0.45,
      0.07
     ],
     "Evocation": [
-     0.36,
+     0.38,
      0.02
     ],
     "Eye of the Beast": [
-     0.32,
-     0.14
+     0.35,
+     0.13
     ],
     "Fire Power": [
-     0.88,
+     0.9,
      1.0
     ],
     "Flamestrike": [
-     0.29,
-     0.05
+     0.33,
+     0.07
     ],
     "Gift of the Wild": [
-     0.88,
+     0.92,
      1.0
     ],
     "Greater Arcane Elixir": [
@@ -2279,15 +2624,15 @@
      1.0
     ],
     "Greater Blessing of Kings": [
-     0.76,
+     0.82,
      1.0
     ],
     "Greater Blessing of Wisdom": [
-     0.66,
+     0.75,
      1.0
     ],
     "Headmaster's Charge": [
-     0.31,
+     0.37,
      1.0
     ],
     "Heating Up": [
@@ -2295,63 +2640,67 @@
      1.0
     ],
     "Innervate": [
-     0.32,
-     0.15
+     0.4,
+     0.13
     ],
     "Leader of the Pack": [
-     0.36,
+     0.4,
      0.99
     ],
     "Mage Armor": [
-     0.93,
+     0.98,
      1.0
     ],
     "Major Spellblasting Potion": [
-     0.46,
-     0.29
+     0.45,
+     0.26
     ],
     "Missile Barrage": [
      1.0,
      1.0
     ],
     "Power Word: Shield": [
-     0.42,
-     0.24
+     0.6,
+     0.22
     ],
     "Prayer of Fortitude": [
-     0.92,
+     0.93,
      1.0
     ],
     "Prayer of Mending": [
-     0.59,
+     0.63,
      0.02
     ],
     "Prayer of Shadow Protection": [
-     0.71,
+     0.77,
      1.0
     ],
     "Prayer of Spirit": [
-     0.92,
+     0.9,
      1.0
     ],
     "Presence of Mind": [
      1.0,
      0.0
     ],
+    "Regrowth": [
+     0.27,
+     0.22
+    ],
     "Rejuvenation": [
-     0.56,
-     0.13
+     0.52,
+     0.17
     ],
     "Renew": [
-     0.37,
-     0.14
+     0.38,
+     0.18
     ],
     "Revelation": [
-     0.59,
+     0.52,
      0.06
     ],
     "Rumsey Rum Black Label": [
-     0.32,
+     0.38,
      1.0
     ],
     "Supreme Power": [
@@ -2359,26 +2708,26 @@
      1.0
     ],
     "Well Fed": [
-     0.97,
+     0.98,
      1.0
     ],
     "Well Fed XP Boost": [
-     0.97,
+     0.98,
      1.0
     ],
     "Wild Growth": [
-     0.46,
-     0.08
+     0.4,
+     0.07
     ]
    },
    "debuffs": {
     "Bane of Agony": [
      0.98,
-     0.95
+     0.96
     ],
     "Blackhand's Breadth": [
-     0.97,
-     0.29
+     0.98,
+     0.33
     ],
     "Consecration": [
      0.98,
@@ -2386,176 +2735,172 @@
     ],
     "Corruption": [
      1.0,
-     0.94
+     0.96
     ],
     "Curse of the Elements": [
      1.0,
      0.99
     ],
     "Deadly Poison IV": [
-     0.9,
-     0.96
+     0.85,
+     0.97
     ],
     "Death Mark": [
-     0.85,
-     0.55
+     0.78,
+     0.54
     ],
     "Deep Wound": [
      0.88,
      0.99
     ],
     "Demoralizing Shout": [
-     0.69,
-     0.74
+     0.68,
+     0.73
     ],
     "Devouring Plague": [
-     0.73,
-     0.9
+     0.77,
+     0.92
     ],
     "Faerie Fire": [
-     0.95,
-     0.91
+     0.93,
+     0.93
     ],
     "Flame Shock": [
-     0.93,
-     0.89
+     0.92,
+     0.85
     ],
     "Garrote": [
-     0.9,
+     0.85,
      0.95
     ],
     "Gift of Arthas": [
-     0.86,
-     0.96
+     0.97,
+     0.94
     ],
     "Hemorrhage": [
-     0.86,
+     0.78,
      0.98
     ],
     "Hunter's Mark": [
-     0.85,
-     0.99
+     0.83,
+     1.0
     ],
     "Ignite": [
      1.0,
-     0.28
+     0.31
     ],
     "Judgement of Fury": [
-     0.66,
-     0.21
+     0.63,
+     0.23
     ],
     "Judgement of Wisdom": [
-     0.98,
+     1.0,
      0.99
     ],
     "Judgement of the Crusader": [
-     0.76,
+     0.8,
      0.99
     ],
     "Mind Flay": [
-     0.71,
-     0.48
+     0.75,
+     0.5
     ],
     "Moonfire": [
-     0.54,
-     0.83
+     0.52,
+     0.84
     ],
     "Pyroblast": [
      1.0,
-     0.57
+     0.59
     ],
     "Rake": [
-     0.71,
+     0.73,
      0.85
     ],
     "Rend": [
-     0.86,
-     0.71
+     0.87,
+     0.7
     ],
     "Rip": [
-     0.71,
+     0.73,
      0.77
     ],
     "Rupture": [
-     0.86,
-     0.91
+     0.78,
+     0.9
     ],
     "Serpent Sting": [
-     0.85,
-     0.92
+     0.83,
+     0.94
     ],
     "Shadow Vulnerability": [
-     0.64,
+     0.75,
      0.12
     ],
     "Shadow Weaving": [
-     0.71,
+     0.75,
      0.99
     ],
     "Shadow Word: Pain": [
-     0.73,
-     0.95
+     0.78,
+     0.96
     ],
     "Siphon Life": [
-     0.93,
+     0.98,
      0.92
     ],
     "Stormstrike": [
-     0.81,
-     0.44
+     0.8,
+     0.39
     ],
     "Sunder Armor": [
-     0.97,
+     0.98,
      0.98
     ],
     "Thunder Clap": [
-     0.63,
-     0.8
+     0.62,
+     0.7
     ],
     "Vampiric Embrace": [
-     0.64,
-     0.5
+     0.62,
+     0.59
     ],
     "Wrack": [
-     0.95,
-     0.61
+     1.0,
+     0.6
     ]
    },
    "enchants": {
     "Back": [
      [
       "+5 All Resistances",
-      0.38
+      0.39
      ]
     ],
     "Chest": [
      [
       "Intellect +10",
-      0.44
+      0.49
      ],
      [
       "Spell Power +6 and Armor +40",
-      0.4
-     ],
-     [
-      "Intellect +8",
-      0.1
+      0.37
      ]
     ],
     "Feet": [
      [
       "Spell Power +6 and Armor +40",
-      0.52
+      0.53
      ],
      [
       "Speed Increase",
-      0.4
+      0.41
      ]
     ],
     "Hands": [
      [
       "Spell Power +6 and Armor +40",
-      0.55
+      0.51
      ],
      [
       "Haste +1%",
@@ -2563,33 +2908,33 @@
      ],
      [
       "Arcane Damage +20",
-      0.15
+      0.21
      ]
     ],
     "Head": [
      [
       "Healing and Spell Damage +8",
-      0.88
+      0.87
      ]
     ],
     "Legs": [
      [
       "Healing and Spell Damage +8",
-      0.57
+      0.61
      ],
      [
       "Spell Power +6 and Armor +40",
-      0.32
+      0.28
      ]
     ],
     "Main hand": [
      [
       "Revelation",
-      0.66
+      0.6
      ],
      [
       "+65 Spell Power",
-      0.32
+      0.38
      ]
     ],
     "Neck": [
@@ -2601,13 +2946,17 @@
     "Off hand": [
      [
       "+6 Intellect and +5 Spirit",
-      0.86
+      0.87
      ]
     ],
     "Shoulder": [
      [
       "+5 Nature Resistance",
-      0.12
+      0.14
+     ],
+     [
+      "+5 Fire Resistance",
+      0.11
      ]
     ],
     "Wrist": [
@@ -2617,13 +2966,13 @@
      ]
     ]
    },
-   "kills": 59,
+   "kills": 60,
    "ranks": 2300,
    "temporary": {
     "Main hand": [
      [
       "Wizard Oil",
-      0.97
+      0.98
      ]
     ]
    }
@@ -2631,79 +2980,75 @@
   "MAGE/Fire": {
    "buffs": {
     "1.60.0 - Item - Tier 1 - Mage 2P Bonus - Hit": [
-     0.47,
+     0.6,
      1.0
     ],
     "Analyzing Weaknesses": [
-     0.47,
+     0.5,
      0.02
     ],
     "Ancestral Fortitude": [
-     0.4,
-     0.11
+     0.3,
+     0.14
     ],
     "Arcane Blast": [
-     0.72,
-     0.76
+     0.8,
+     0.74
     ],
     "Arcane Brilliance": [
-     0.92,
+     0.95,
      1.0
     ],
     "Battle Shout": [
-     0.42,
-     0.85
+     0.38,
+     0.93
     ],
     "Blink": [
-     0.58,
+     0.45,
      0.01
     ],
     "Clearcasting": [
      1.0,
-     0.13
+     0.12
     ],
     "Combustion": [
      0.98,
-     0.06
+     0.07
     ],
     "Draconic Infused Emblem": [
      0.37,
-     0.5
+     0.52
     ],
     "Elixir of Greater Fortitude": [
      0.47,
      1.0
     ],
     "Elixir of the Mongoose": [
-     0.93,
+     0.98,
      1.0
     ],
     "Elixir of the Phalanx": [
-     0.33,
+     0.4,
      1.0
     ],
-    "Eureka!": [
-     0.28,
-     0.07
-    ],
     "Evocation": [
-     0.35,
+     0.3,
      0.02
     ],
     "Eye of the Beast": [
-     0.33,
-     0.16
+     0.38,
+     0.12
     ],
     "Fire Power": [
-     0.87,
+     0.9,
      1.0
     ],
     "Flamestrike": [
-     0.4,
-     0.13
+     0.42,
+     0.12
     ],
     "Gift of the Wild": [
-     0.9,
+     0.87,
      1.0
     ],
     "Greater Arcane Elixir": [
@@ -2711,15 +3056,11 @@
      1.0
     ],
     "Greater Blessing of Kings": [
-     0.62,
+     0.75,
      1.0
     ],
     "Greater Blessing of Wisdom": [
-     0.78,
-     1.0
-    ],
-    "Headmaster's Charge": [
-     0.28,
+     0.77,
      1.0
     ],
     "Heating Up": [
@@ -2727,141 +3068,149 @@
      1.0
     ],
     "Leader of the Pack": [
-     0.25,
-     0.96
+     0.45,
+     0.98
     ],
     "Mage Armor": [
-     0.92,
+     0.93,
      1.0
     ],
     "Major Spellblasting Potion": [
-     0.42,
-     0.24
+     0.5,
+     0.25
     ],
     "Missile Barrage": [
-     0.88,
+     0.85,
      1.0
     ],
+    "Moonkin Aura": [
+     0.25,
+     0.19
+    ],
     "Power Word: Shield": [
-     0.57,
-     0.23
+     0.5,
+     0.19
     ],
     "Prayer of Fortitude": [
      0.87,
      1.0
     ],
     "Prayer of Mending": [
-     0.7,
+     0.6,
      0.02
     ],
     "Prayer of Shadow Protection": [
-     0.8,
+     0.78,
      1.0
     ],
     "Prayer of Spirit": [
-     0.85,
+     0.87,
      1.0
     ],
     "Rejuvenation": [
-     0.5,
-     0.14
+     0.42,
+     0.13
     ],
     "Renew": [
-     0.6,
-     0.17
+     0.53,
+     0.12
     ],
     "Revelation": [
-     0.37,
-     0.08
+     0.38,
+     0.07
     ],
     "Rumsey Rum Black Label": [
-     0.28,
+     0.37,
      1.0
     ],
     "Supreme Power": [
      1.0,
      1.0
     ],
+    "Troll's Blood Elixir": [
+     0.28,
+     1.0
+    ],
     "Well Fed": [
-     1.0,
+     0.98,
      1.0
     ],
     "Well Fed XP Boost": [
-     1.0,
+     0.98,
      1.0
     ],
     "Wild Growth": [
-     0.47,
-     0.08
+     0.28,
+     0.07
     ]
    },
    "debuffs": {
     "Bane of Agony": [
-     0.98,
-     0.97
+     0.95,
+     0.95
     ],
     "Blackhand's Breadth": [
      0.98,
-     0.24
+     0.26
     ],
     "Consecration": [
      0.97,
-     0.89
+     0.87
     ],
     "Corruption": [
-     1.0,
-     0.95
+     0.98,
+     0.93
     ],
     "Curse of the Elements": [
      1.0,
      0.99
     ],
     "Deadly Poison IV": [
-     0.92,
-     0.92
+     0.85,
+     0.97
     ],
     "Death Mark": [
      0.82,
-     0.53
+     0.54
     ],
     "Deep Wound": [
-     0.85,
+     0.9,
      0.98
     ],
     "Demoralizing Shout": [
-     0.7,
+     0.65,
      0.71
     ],
     "Devouring Plague": [
-     0.65,
-     0.9
+     0.7,
+     0.89
     ],
     "Faerie Fire": [
-     0.92,
-     0.94
+     0.93,
+     0.93
     ],
     "Fire Vulnerability": [
      1.0,
      0.98
     ],
     "Flame Shock": [
-     0.97,
-     0.93
+     0.98,
+     0.91
     ],
     "Garrote": [
-     0.88,
-     0.95
+     0.85,
+     0.94
     ],
     "Gift of Arthas": [
-     0.8,
-     0.9
+     0.88,
+     0.92
     ],
     "Hemorrhage": [
-     0.85,
+     0.82,
      0.98
     ],
     "Hunter's Mark": [
-     0.82,
+     0.92,
      0.99
     ],
     "Ignite": [
@@ -2869,19 +3218,19 @@
      0.63
     ],
     "Insect Swarm": [
-     0.58,
+     0.57,
      0.8
     ],
     "Judgement of Fury": [
-     0.62,
-     0.18
+     0.67,
+     0.14
     ],
     "Judgement of Wisdom": [
      0.95,
      0.99
     ],
     "Judgement of the Crusader": [
-     0.75,
+     0.73,
      0.99
     ],
     "Mind Flay": [
@@ -2889,67 +3238,67 @@
      0.5
     ],
     "Moonfire": [
-     0.57,
-     0.85
+     0.53,
+     0.83
     ],
     "Pyroblast": [
      1.0,
      0.85
     ],
     "Rake": [
-     0.62,
-     0.85
+     0.65,
+     0.83
     ],
     "Rend": [
-     0.77,
-     0.7
+     0.78,
+     0.71
     ],
     "Rip": [
-     0.62,
-     0.8
+     0.65,
+     0.79
     ],
     "Rupture": [
-     0.85,
-     0.88
+     0.82,
+     0.87
     ],
     "Serpent Sting": [
-     0.8,
-     0.9
+     0.92,
+     0.89
     ],
     "Shadow Vulnerability": [
-     0.8,
-     0.13
+     0.73,
+     0.12
     ],
     "Shadow Weaving": [
      0.65,
      0.99
     ],
     "Shadow Word: Pain": [
-     0.67,
-     0.95
-    ],
-    "Siphon Life": [
-     0.98,
+     0.7,
      0.94
     ],
+    "Siphon Life": [
+     0.95,
+     0.93
+    ],
     "Stormstrike": [
-     0.82,
+     0.92,
      0.42
     ],
     "Sunder Armor": [
-     0.93,
+     0.95,
      0.98
     ],
     "Thunder Clap": [
-     0.65,
-     0.81
+     0.53,
+     0.72
     ],
     "Vampiric Embrace": [
      0.53,
-     0.68
+     0.74
     ],
     "Wrack": [
-     0.98,
+     0.95,
      0.61
     ]
    },
@@ -2957,67 +3306,59 @@
     "Back": [
      [
       "+5 All Resistances",
-      0.34
+      0.35
      ]
     ],
     "Chest": [
      [
       "Spell Power +6 and Armor +40",
-      0.79
+      0.81
      ]
     ],
     "Feet": [
      [
       "Spell Power +6 and Armor +40",
-      0.56
+      0.58
      ],
      [
       "Speed Increase",
-      0.36
+      0.35
      ]
     ],
     "Hands": [
      [
       "Spell Power +6 and Armor +40",
-      0.75
+      0.78
      ],
      [
       "Haste +1%",
-      0.14
-     ],
-     [
-      "Spell Power +5 and Armor +32",
-      0.1
+      0.13
      ]
     ],
     "Head": [
      [
       "Healing and Spell Damage +8",
-      0.85
+      0.86
      ]
     ],
     "Legs": [
      [
       "Healing and Spell Damage +8",
-      0.48
+      0.51
      ],
      [
       "Spell Power +6 and Armor +40",
-      0.38
-     ],
-     [
-      "Spell Power +5 and Armor +32",
-      0.1
+      0.36
      ]
     ],
     "Main hand": [
      [
       "+65 Spell Power",
-      0.63
+      0.65
      ],
      [
       "Revelation",
-      0.35
+      0.34
      ]
     ],
     "Neck": [
@@ -3029,13 +3370,13 @@
     "Off hand": [
      [
       "+6 Intellect and +5 Spirit",
-      0.72
+      0.73
      ]
     ],
     "Shoulder": [
      [
       "+5 Nature Resistance",
-      0.13
+      0.14
      ]
     ],
     "Wrist": [
@@ -3046,12 +3387,12 @@
     ]
    },
    "kills": 60,
-   "ranks": 2219,
+   "ranks": 2262,
    "temporary": {
     "Main hand": [
      [
       "Wizard Oil",
-      0.97
+      0.98
      ]
     ]
    }
@@ -3059,47 +3400,47 @@
   "MAGE/Frost": {
    "buffs": {
     "Analyzing Weaknesses": [
-     0.66,
-     0.03
+     0.6,
+     0.02
     ],
     "Ancestral Fortitude": [
-     0.38,
-     0.07
+     0.4,
+     0.08
     ],
     "Arcane Brilliance": [
-     0.7,
+     0.79,
      1.0
     ],
     "Battle Shout": [
      0.59,
-     0.95
-    ],
-    "Blessing of Wisdom": [
-     0.25,
-     1.0
+     0.96
     ],
     "Blink": [
-     0.75,
+     0.72,
      0.01
     ],
     "Blizzard": [
-     0.39,
-     0.16
+     0.38,
+     0.11
     ],
     "Clearcasting": [
-     0.96,
-     0.1
+     0.98,
+     0.09
     ],
     "Draconic Infused Emblem": [
      0.5,
-     0.36
+     0.41
     ],
     "Elixir of the Mongoose": [
-     0.86,
+     0.84,
+     1.0
+    ],
+    "Elixir of the Phalanx": [
+     0.29,
      1.0
     ],
     "Evocation": [
-     0.32,
+     0.34,
      0.02
     ],
     "Fingers of Frost": [
@@ -3111,79 +3452,79 @@
      0.99
     ],
     "Frost Power": [
-     0.34,
+     0.48,
      1.0
     ],
     "Gift of the Wild": [
-     0.66,
+     0.76,
      1.0
     ],
     "Greater Arcane Elixir": [
-     0.93,
+     0.97,
      1.0
     ],
     "Greater Blessing of Kings": [
-     0.5,
+     0.57,
      1.0
     ],
     "Greater Blessing of Wisdom": [
-     0.45,
+     0.59,
      1.0
     ],
     "Ice Barrier": [
-     0.98,
-     0.48
+     0.97,
+     0.5
     ],
     "Inspiration": [
-     0.29,
+     0.28,
      0.1
     ],
     "Leader of the Pack": [
-     0.43,
-     0.99
+     0.4,
+     0.98
     ],
     "Mage Armor": [
-     0.64,
+     0.78,
      1.0
     ],
     "Major Spellblasting Potion": [
      0.43,
-     0.17
+     0.18
     ],
     "Missile Barrage": [
-     0.34,
+     0.29,
      1.0
     ],
     "Power Word: Shield": [
-     0.3,
-     0.21
+     0.38,
+     0.2
     ],
     "Prayer of Fortitude": [
-     0.68,
+     0.71,
      1.0
     ],
     "Prayer of Mending": [
-     0.5,
+     0.52,
      0.03
     ],
     "Prayer of Shadow Protection": [
-     0.55,
+     0.57,
      1.0
     ],
     "Prayer of Spirit": [
-     0.68,
+     0.71,
      1.0
     ],
     "Rejuvenation": [
-     0.52,
-     0.13
+     0.57,
+     0.15
     ],
     "Renew": [
-     0.3,
-     0.12
+     0.36,
+     0.1
     ],
     "Revelation": [
-     0.36,
+     0.43,
      0.06
     ],
     "Supreme Power": [
@@ -3191,8 +3532,8 @@
      1.0
     ],
     "Trueshot Aura": [
-     0.3,
-     0.9
+     0.26,
+     0.96
     ],
     "Well Fed": [
      0.95,
@@ -3203,29 +3544,29 @@
      1.0
     ],
     "Wild Growth": [
-     0.46,
-     0.06
+     0.47,
+     0.05
     ]
    },
    "debuffs": {
     "Bane of Agony": [
-     0.96,
+     0.9,
      0.95
     ],
     "Blackhand's Breadth": [
      0.98,
-     0.22
+     0.24
     ],
     "Consecration": [
      0.98,
-     0.83
+     0.86
     ],
     "Corruption": [
-     0.96,
-     0.93
+     0.91,
+     0.94
     ],
     "Curse of the Elements": [
-     0.96,
+     0.91,
      0.99
     ],
     "Deadly Poison IV": [
@@ -3233,161 +3574,141 @@
      0.94
     ],
     "Death Mark": [
-     0.68,
-     0.49
+     0.71,
+     0.51
     ],
     "Deep Wound": [
-     0.84,
+     0.83,
      0.98
     ],
     "Demoralizing Shout": [
-     0.84,
-     0.71
+     0.76,
+     0.73
     ],
     "Devouring Plague": [
      0.64,
-     0.87
-    ],
-    "Faerie Fire": [
-     0.88,
      0.85
     ],
+    "Faerie Fire": [
+     0.86,
+     0.82
+    ],
     "Flame Shock": [
-     0.84,
+     0.88,
      0.93
     ],
     "Garrote": [
-     0.77,
-     0.94
+     0.79,
+     0.91
     ],
     "Gift of Arthas": [
-     0.61,
-     0.95
+     0.66,
+     0.92
     ],
     "Hemorrhage": [
-     0.68,
+     0.71,
      0.98
     ],
     "Hunter's Mark": [
-     0.88,
-     0.96
+     0.9,
+     0.98
     ],
     "Ignite": [
-     0.52,
+     0.5,
      0.22
     ],
-    "Insect Swarm": [
-     0.52,
-     0.61
-    ],
     "Judgement of Fury": [
-     0.59,
-     0.18
+     0.64,
+     0.16
     ],
     "Judgement of Wisdom": [
-     0.91,
+     0.93,
      0.99
     ],
     "Judgement of the Crusader": [
-     0.71,
+     0.79,
      0.99
-    ],
-    "Lacerate": [
-     0.54,
-     0.94
     ],
     "Mind Flay": [
      0.64,
-     0.43
+     0.45
     ],
     "Moonfire": [
      0.52,
-     0.7
-    ],
-    "Pyroblast": [
-     0.5,
-     0.48
-    ],
-    "Rake": [
-     0.5,
-     0.8
+     0.65
     ],
     "Rend": [
-     0.68,
-     0.49
-    ],
-    "Rip": [
-     0.5,
-     0.75
+     0.74,
+     0.51
     ],
     "Rupture": [
-     0.73,
+     0.76,
      0.89
     ],
     "Serpent Sting": [
-     0.88,
+     0.9,
      0.9
     ],
     "Shadow Vulnerability": [
-     0.68,
-     0.08
+     0.59,
+     0.07
     ],
     "Shadow Weaving": [
      0.64,
      0.99
     ],
     "Shadow Word: Pain": [
-     0.68,
-     0.94
+     0.69,
+     0.93
     ],
     "Siphon Life": [
-     0.93,
-     0.92
+     0.86,
+     0.93
     ],
     "Stormstrike": [
-     0.71,
-     0.45
+     0.74,
+     0.43
     ],
     "Sunder Armor": [
-     0.95,
+     0.93,
      0.98
     ],
     "Taunt": [
-     0.64,
+     0.62,
      0.05
     ],
     "Thunder Clap": [
-     0.82,
-     0.75
+     0.76,
+     0.76
     ],
     "Vampiric Embrace": [
-     0.62,
-     0.69
+     0.6,
+     0.7
     ],
     "Winter's Chill": [
      0.91,
-     0.77
+     0.79
     ],
     "Wrack": [
-     0.95,
-     0.54
+     0.88,
+     0.55
     ]
    },
    "enchants": {
     "Back": [
      [
       "+5 All Resistances",
-      0.31
+      0.34
      ]
     ],
     "Chest": [
      [
       "Spell Power +6 and Armor +40",
-      0.54
+      0.53
      ],
      [
       "Intellect +8",
-      0.14
+      0.13
      ],
      [
       "Spell Power +5 and Armor +32",
@@ -3397,7 +3718,7 @@
     "Feet": [
      [
       "Spell Power +6 and Armor +40",
-      0.44
+      0.45
      ],
      [
       "Speed Increase",
@@ -3411,45 +3732,45 @@
     "Hands": [
      [
       "Spell Power +6 and Armor +40",
-      0.43
+      0.42
      ],
      [
       "Haste +1%",
-      0.35
+      0.38
      ],
      [
       "Spell Power +5 and Armor +32",
-      0.16
+      0.14
      ]
     ],
     "Head": [
      [
       "Healing and Spell Damage +8",
-      0.68
+      0.67
      ]
     ],
     "Legs": [
      [
-      "Healing and Spell Damage +8",
-      0.35
+      "Spell Power +6 and Armor +40",
+      0.36
      ],
      [
-      "Spell Power +6 and Armor +40",
-      0.35
+      "Healing and Spell Damage +8",
+      0.34
      ],
      [
       "Spell Power +5 and Armor +32",
-      0.19
+      0.18
      ]
     ],
     "Main hand": [
      [
       "+65 Spell Power",
-      0.49
+      0.53
      ],
      [
       "Revelation",
-      0.47
+      0.43
      ]
     ],
     "Neck": [
@@ -3461,7 +3782,7 @@
     "Off hand": [
      [
       "+6 Intellect and +5 Spirit",
-      0.62
+      0.64
      ]
     ],
     "Wrist": [
@@ -3471,8 +3792,8 @@
      ]
     ]
    },
-   "kills": 56,
-   "ranks": 2206,
+   "kills": 58,
+   "ranks": 2208,
    "temporary": {
     "Main hand": [
      [
@@ -3482,138 +3803,387 @@
     ]
    }
   },
-  "PALADIN/Retribution": {
+  "PALADIN/Holy": {
    "buffs": {
-    "Ancestral Fortitude": [
-     0.62,
-     0.17
-    ],
     "Arcane Brilliance": [
-     0.58,
+     0.75,
      1.0
     ],
     "Battle Shout": [
-     0.45,
-     0.99
-    ],
-    "Consecration": [
-     1.0,
-     0.79
-    ],
-    "Crusader's Wrath": [
-     0.85,
-     0.22
-    ],
-    "Destiny": [
-     0.43,
-     0.55
-    ],
-    "Echo of Command": [
-     0.93,
-     0.73
-    ],
-    "Echo of Righteousness": [
-     0.95,
-     0.26
-    ],
-    "Elixir of the Mongoose": [
-     0.93,
+     0.42,
      1.0
     ],
-    "Elixir of the Phalanx": [
-     0.5,
-     1.0
-    ],
-    "Gift of the Wild": [
-     0.8,
-     1.0
-    ],
-    "Greater Arcane Elixir": [
-     1.0,
-     1.0
-    ],
-    "Greater Blessing of Kings": [
-     0.7,
-     1.0
-    ],
-    "Greater Blessing of Might": [
-     0.47,
-     1.0
-    ],
-    "Greater Blessing of Wisdom": [
-     0.4,
-     1.0
-    ],
-    "Greater Strength": [
-     0.5,
-     1.0
-    ],
-    "Holy Strength": [
-     0.98,
-     0.58
-    ],
-    "Inspiration": [
-     0.28,
-     0.08
-    ],
-    "Juju Power": [
-     0.43,
-     1.0
-    ],
-    "Leader of the Pack": [
+    "Blessing of Wisdom": [
      0.32,
      1.0
     ],
-    "Major Spellblasting Potion": [
-     0.68,
-     0.26
-    ],
-    "Power Word: Shield": [
-     0.43,
-     0.33
-    ],
-    "Prayer of Fortitude": [
-     0.72,
+    "Boundless Light": [
+     1.0,
      1.0
     ],
-    "Prayer of Mending": [
-     0.68,
-     0.02
+    "Burst of Knowledge": [
+     0.45,
+     0.05
     ],
-    "Prayer of Shadow Protection": [
+    "Distilled Wisdom": [
+     0.98,
+     1.0
+    ],
+    "Divine Favor": [
+     0.82,
+     0.01
+    ],
+    "Divine Shield": [
+     0.45,
+     0.08
+    ],
+    "Elixir of the Mongoose": [
+     0.78,
+     1.0
+    ],
+    "Elixir of the Phalanx": [
+     0.28,
+     1.0
+    ],
+    "Gift of the Wild": [
+     0.93,
+     1.0
+    ],
+    "Greater Blessing of Kings": [
+     0.78,
+     1.0
+    ],
+    "Greater Blessing of Might": [
+     0.38,
+     1.0
+    ],
+    "Greater Blessing of Wisdom": [
      0.63,
      1.0
     ],
+    "Infusion of Light": [
+     1.0,
+     1.0
+    ],
+    "Innervate": [
+     0.43,
+     0.09
+    ],
+    "Leader of the Pack": [
+     0.5,
+     0.99
+    ],
+    "Light's Vigil": [
+     0.33,
+     0.05
+    ],
+    "Moonkin Aura": [
+     0.27,
+     0.27
+    ],
+    "Power Word: Shield": [
+     0.35,
+     0.15
+    ],
+    "Prayer of Fortitude": [
+     0.88,
+     1.0
+    ],
+    "Prayer of Mending": [
+     0.47,
+     0.02
+    ],
+    "Prayer of Shadow Protection": [
+     0.75,
+     1.0
+    ],
     "Prayer of Spirit": [
+     0.87,
+     1.0
+    ],
+    "Rejuvenation": [
+     0.27,
+     0.1
+    ],
+    "Revelation": [
+     0.67,
+     0.05
+    ],
+    "Sacred Duty": [
+     0.33,
+     1.0
+    ],
+    "Seal of Wisdom": [
+     0.82,
+     0.24
+    ],
+    "Serenity": [
+     0.38,
+     0.08
+    ],
+    "Well Fed": [
+     0.87,
+     1.0
+    ],
+    "Well Fed XP Boost": [
+     0.97,
+     1.0
+    ]
+   },
+   "debuffs": {},
+   "enchants": {
+    "Back": [
+     [
+      "+5 All Resistances",
+      0.42
+     ]
+    ],
+    "Chest": [
+     [
+      "Intellect +10",
+      0.5
+     ],
+     [
+      "Intellect +8",
+      0.35
+     ]
+    ],
+    "Feet": [
+     [
+      "Spell Power +6 and Armor +40",
+      0.5
+     ],
+     [
+      "Spell Power +5 and Armor +32",
+      0.19
+     ]
+    ],
+    "Hands": [
+     [
+      "Spell Power +6 and Armor +40",
+      0.48
+     ],
+     [
+      "Haste +1%",
+      0.21
+     ],
+     [
+      "Spell Power +5 and Armor +32",
+      0.2
+     ]
+    ],
+    "Head": [
+     [
+      "Healing and Spell Damage +8",
+      0.3
+     ],
+     [
+      "Intellect +8",
+      0.18
+     ]
+    ],
+    "Legs": [
+     [
+      "Spell Power +6 and Armor +40",
+      0.31
+     ],
+     [
+      "Spell Power +5 and Armor +32",
+      0.21
+     ],
+     [
+      "Healing and Spell Damage +8",
+      0.15
+     ]
+    ],
+    "Main hand": [
+     [
+      "Revelation",
+      0.74
+     ],
+     [
+      "Insight",
+      0.13
+     ]
+    ],
+    "Neck": [
+     [
+      "Healing Spells +11, Damage Spells +4",
+      1.0
+     ]
+    ],
+    "Off hand": [
+     [
+      "+1% Critical Strike Chance",
+      0.59
+     ],
+     [
+      "+6 Intellect and +5 Spirit",
+      0.22
+     ]
+    ],
+    "Wrist": [
+     [
+      "Healing Spells +24",
+      0.64
+     ]
+    ]
+   },
+   "kills": 60,
+   "ranks": 2300,
+   "temporary": {
+    "Main hand": [
+     [
+      "Lesser Mana Oil",
+      0.85
+     ]
+    ]
+   }
+  },
+  "PALADIN/Protection": {
+   "buffs": {},
+   "debuffs": {},
+   "enchants": {},
+   "kills": 0,
+   "ranks": 600,
+   "temporary": {}
+  },
+  "PALADIN/Retribution": {
+   "buffs": {
+    "1.60.0 - Item - Tier 1 - Paladin - Retribution 2P Bonus - Haste": [
+     0.28,
+     1.0
+    ],
+    "Ancestral Fortitude": [
+     0.52,
+     0.18
+    ],
+    "Arcane Brilliance": [
+     0.68,
+     1.0
+    ],
+    "Battle Shout": [
+     0.33,
+     0.99
+    ],
+    "Blessing of Might": [
+     0.28,
+     1.0
+    ],
+    "Consecration": [
+     1.0,
+     0.8
+    ],
+    "Crusader's Wrath": [
+     0.75,
+     0.22
+    ],
+    "Destiny": [
+     0.32,
+     0.58
+    ],
+    "Echo of Command": [
+     0.95,
+     0.73
+    ],
+    "Echo of Righteousness": [
+     0.97,
+     0.25
+    ],
+    "Elixir of the Mongoose": [
+     0.95,
+     1.0
+    ],
+    "Elixir of the Phalanx": [
+     0.58,
+     1.0
+    ],
+    "Gift of the Wild": [
+     0.83,
+     1.0
+    ],
+    "Greater Arcane Elixir": [
+     0.98,
+     1.0
+    ],
+    "Greater Blessing of Kings": [
      0.72,
      1.0
     ],
-    "Regrowth": [
+    "Greater Blessing of Might": [
+     0.5,
+     1.0
+    ],
+    "Greater Blessing of Wisdom": [
+     0.45,
+     1.0
+    ],
+    "Greater Strength": [
+     0.43,
+     1.0
+    ],
+    "Holy Strength": [
+     0.97,
+     0.59
+    ],
+    "Inspiration": [
      0.28,
-     0.14
+     0.09
+    ],
+    "Juju Power": [
+     0.52,
+     1.0
+    ],
+    "Leader of the Pack": [
+     0.27,
+     1.0
+    ],
+    "Major Spellblasting Potion": [
+     0.65,
+     0.26
+    ],
+    "Power Word: Shield": [
+     0.5,
+     0.29
+    ],
+    "Prayer of Fortitude": [
+     0.83,
+     1.0
+    ],
+    "Prayer of Mending": [
+     0.73,
+     0.02
+    ],
+    "Prayer of Shadow Protection": [
+     0.68,
+     1.0
+    ],
+    "Prayer of Spirit": [
+     0.83,
+     1.0
     ],
     "Rejuvenation": [
-     0.67,
-     0.19
+     0.6,
+     0.21
     ],
     "Renew": [
-     0.48,
-     0.17
+     0.55,
+     0.18
     ],
     "Rumsey Rum Black Label": [
-     0.25,
+     0.33,
      1.0
     ],
     "Seal of Command": [
      0.95,
-     0.73
+     0.74
     ],
     "Seal of Righteousness": [
-     0.97,
-     0.26
+     1.0,
+     0.25
     ],
     "Seal of the Crusader": [
-     0.72,
+     0.7,
      0.01
     ],
     "Supreme Power": [
@@ -3629,11 +4199,11 @@
      1.0
     ],
     "Well Fed XP Boost": [
-     1.0,
+     0.98,
      1.0
     ],
     "Wild Growth": [
-     0.58,
+     0.65,
      0.08
     ],
     "Winterfall Firewater": [
@@ -3648,7 +4218,7 @@
     ],
     "Blackhand's Breadth": [
      0.98,
-     0.28
+     0.29
     ],
     "Consecration": [
      1.0,
@@ -3668,154 +4238,154 @@
     ],
     "Death Mark": [
      0.85,
-     0.51
+     0.53
     ],
     "Deep Wound": [
-     0.88,
+     0.9,
      0.98
     ],
     "Demoralizing Shout": [
-     0.7,
-     0.76
+     0.63,
+     0.69
     ],
     "Devouring Plague": [
-     0.63,
-     0.89
+     0.65,
+     0.91
     ],
     "Faerie Fire": [
-     0.95,
-     0.93
+     0.93,
+     0.97
     ],
     "Flame Shock": [
-     0.92,
-     0.9
+     0.93,
+     0.92
     ],
     "Garrote": [
      0.85,
      0.94
     ],
     "Gift of Arthas": [
-     0.87,
-     0.92
+     0.95,
+     0.96
     ],
     "Hemorrhage": [
      0.85,
      0.98
     ],
     "Hunter's Mark": [
-     0.83,
+     0.8,
      1.0
     ],
     "Ignite": [
-     0.77,
+     0.8,
      0.35
     ],
+    "Insect Swarm": [
+     0.6,
+     0.83
+    ],
     "Judgement of Fury": [
-     0.63,
-     0.16
+     0.73,
+     0.18
     ],
     "Judgement of Wisdom": [
      0.97,
      0.99
     ],
     "Judgement of the Crusader": [
-     0.92,
+     0.97,
      0.99
     ],
     "Mind Flay": [
-     0.62,
-     0.47
+     0.63,
+     0.48
     ],
     "Moonfire": [
-     0.53,
-     0.87
+     0.67,
+     0.85
     ],
     "Pyroblast": [
-     0.77,
-     0.64
+     0.82,
+     0.63
     ],
     "Rake": [
-     0.7,
-     0.83
+     0.67,
+     0.85
     ],
     "Rend": [
-     0.83,
-     0.55
+     0.75,
+     0.58
     ],
     "Rip": [
-     0.7,
-     0.78
+     0.67,
+     0.79
     ],
     "Rupture": [
      0.85,
-     0.88
+     0.89
     ],
     "Serpent Sting": [
-     0.85,
+     0.8,
      0.93
     ],
     "Shadow Vulnerability": [
-     0.72,
-     0.11
+     0.73,
+     0.1
     ],
     "Shadow Weaving": [
      0.63,
      0.99
     ],
     "Shadow Word: Pain": [
-     0.68,
+     0.75,
      0.94
     ],
     "Siphon Life": [
-     0.97,
-     0.94
+     0.98,
+     0.93
     ],
     "Stormstrike": [
-     0.87,
-     0.43
+     0.88,
+     0.47
     ],
     "Sunder Armor": [
-     0.98,
-     0.99
-    ],
-    "Taunt": [
-     0.52,
-     0.04
+     0.97,
+     0.98
     ],
     "Thunder Clap": [
-     0.67,
-     0.81
+     0.57,
+     0.74
     ],
     "Vampiric Embrace": [
-     0.55,
-     0.8
+     0.53,
+     0.76
     ],
     "Wrack": [
-     0.98,
-     0.61
+     1.0,
+     0.62
     ]
    },
    "enchants": {
     "Back": [
      [
       "+5 Agility",
-      0.86
+      0.87
      ]
     ],
     "Chest": [
      [
       "All Stats +4",
-      0.46
+      0.5
      ],
      [
       "All Stats +3",
-      0.42
+      0.39
      ]
     ],
     "Feet": [
      [
       "Agility +7",
-      0.59
+      0.61
      ],
      [
       "Spell Power +6 and Armor +40",
@@ -3825,55 +4395,55 @@
     "Hands": [
      [
       "Haste +1%",
-      0.39
+      0.38
      ],
      [
       "Strength +10",
-      0.31
+      0.29
      ],
      [
       "Holy Damage +20",
-      0.18
+      0.2
      ]
     ],
     "Head": [
      [
       "Attack Speed +1%",
-      0.79
+      0.83
      ]
     ],
     "Legs": [
      [
       "Attack Speed +1%",
-      0.76
+      0.78
      ]
     ],
     "Main hand": [
      [
       "Crusader",
-      0.94
+      0.95
      ]
     ],
     "Neck": [
      [
       "+6 Spell Power",
-      0.82
+      0.77
      ],
      [
       "Strength +5",
-      0.18
+      0.22
      ]
     ],
     "Shoulder": [
      [
       "+5 Nature Resistance",
-      0.13
+      0.12
      ]
     ],
     "Wrist": [
      [
       "+16 Spell Power",
-      0.91
+      0.9
      ]
     ]
    },
@@ -3882,16 +4452,504 @@
    "temporary": {
     "Main hand": [
      [
-      "Shadow Oil",
-      0.54
+      "Critical +2%",
+      0.41
      ],
      [
-      "Critical +2%",
-      0.25
+      "Shadow Oil",
+      0.33
      ],
      [
       "Wizard Oil",
+      0.19
+     ]
+    ]
+   }
+  },
+  "PRIEST/Discipline": {
+   "buffs": {
+    "Ancestral Fortitude": [
+     0.32,
+     0.1
+    ],
+    "Arcane Brilliance": [
+     0.79,
+     1.0
+    ],
+    "Aura of the Blue Dragon": [
+     0.28,
+     0.25
+    ],
+    "Battle Shout": [
+     0.47,
+     0.97
+    ],
+    "Distilled Wisdom": [
+     0.98,
+     1.0
+    ],
+    "Divine Aegis": [
+     1.0,
+     1.0
+    ],
+    "Elixir of the Mongoose": [
+     0.63,
+     1.0
+    ],
+    "Eureka!": [
+     0.26,
+     0.07
+    ],
+    "Gift of the Wild": [
+     0.84,
+     1.0
+    ],
+    "Greater Blessing of Kings": [
+     0.7,
+     1.0
+    ],
+    "Greater Blessing of Wisdom": [
+     0.61,
+     1.0
+    ],
+    "Inner Fire": [
+     0.82,
+     1.0
+    ],
+    "Inner Focus": [
+     0.81,
+     0.02
+    ],
+    "Innervate": [
+     0.42,
+     0.1
+    ],
+    "Insight": [
+     0.95,
+     0.22
+    ],
+    "Inspiration": [
+     0.28,
+     0.07
+    ],
+    "Leader of the Pack": [
+     0.44,
+     0.98
+    ],
+    "Power Infusion": [
+     1.0,
+     0.11
+    ],
+    "Power Word: Shield": [
+     0.89,
+     0.33
+    ],
+    "Prayer of Fortitude": [
+     0.86,
+     1.0
+    ],
+    "Prayer of Shadow Protection": [
+     0.74,
+     1.0
+    ],
+    "Prayer of Spirit": [
+     0.86,
+     1.0
+    ],
+    "Rejuvenation": [
+     0.49,
+     0.13
+    ],
+    "Renew": [
+     0.3,
+     0.11
+    ],
+    "Renewed Hope": [
+     0.96,
+     1.0
+    ],
+    "Serenity": [
+     0.53,
+     0.07
+    ],
+    "Soul Warding": [
+     1.0,
+     1.0
+    ],
+    "Trueshot Aura": [
+     0.25,
+     0.95
+    ],
+    "Well Fed": [
+     0.96,
+     1.0
+    ],
+    "Well Fed XP Boost": [
+     0.98,
+     1.0
+    ],
+    "Wild Growth": [
+     0.39,
+     0.05
+    ]
+   },
+   "debuffs": {},
+   "enchants": {
+    "Back": [
+     [
+      "+5 All Resistances",
+      0.38
+     ],
+     [
+      "+3 All Resistances",
+      0.12
+     ]
+    ],
+    "Chest": [
+     [
+      "Intellect +8",
+      0.23
+     ],
+     [
+      "All Stats +3",
+      0.22
+     ],
+     [
+      "Intellect +10",
+      0.16
+     ]
+    ],
+    "Feet": [
+     [
+      "Speed Increase",
+      0.46
+     ],
+     [
+      "Spirit +5",
+      0.15
+     ],
+     [
+      "Spell Power +6 and Armor +40",
+      0.1
+     ]
+    ],
+    "Hands": [
+     [
+      "Haste +1%",
+      0.4
+     ],
+     [
+      "Spell Power +6 and Armor +40",
+      0.31
+     ],
+     [
+      "Spell Power +5 and Armor +32",
+      0.16
+     ]
+    ],
+    "Head": [
+     [
+      "Healing and Spell Damage +8",
+      0.31
+     ]
+    ],
+    "Legs": [
+     [
+      "Spell Power +6 and Armor +40",
+      0.29
+     ],
+     [
+      "Spell Power +5 and Armor +32",
+      0.22
+     ],
+     [
+      "Healing and Spell Damage +8",
+      0.15
+     ]
+    ],
+    "Main hand": [
+     [
+      "Insight",
+      0.89
+     ]
+    ],
+    "Neck": [
+     [
+      "Healing Spells +11, Damage Spells +4",
+      1.0
+     ]
+    ],
+    "Off hand": [
+     [
+      "+6 Intellect and +5 Spirit",
+      0.75
+     ]
+    ],
+    "Wrist": [
+     [
+      "Healing Spells +24",
+      0.61
+     ],
+     [
+      "Spirit +9",
+      0.1
+     ]
+    ]
+   },
+   "kills": 57,
+   "ranks": 2208,
+   "temporary": {
+    "Main hand": [
+     [
+      "Lesser Mana Oil",
+      0.8
+     ],
+     [
+      "Wizard Oil",
+      0.1
+     ]
+    ]
+   }
+  },
+  "PRIEST/Holy": {
+   "buffs": {
+    "Ancestral Fortitude": [
+     0.42,
+     0.1
+    ],
+    "Arcane Brilliance": [
+     0.47,
+     1.0
+    ],
+    "Aura of the Blue Dragon": [
+     0.33,
+     0.27
+    ],
+    "Battle Shout": [
+     0.47,
+     0.99
+    ],
+    "Dark Sacrifice": [
+     0.33,
+     0.07
+    ],
+    "Distilled Wisdom": [
+     1.0,
+     1.0
+    ],
+    "Elixir of the Mongoose": [
+     0.78,
+     1.0
+    ],
+    "Gift of the Wild": [
+     0.65,
+     1.0
+    ],
+    "Greater Blessing of Kings": [
+     0.52,
+     1.0
+    ],
+    "Greater Blessing of Wisdom": [
+     0.45,
+     1.0
+    ],
+    "Inner Fire": [
+     0.7,
+     1.0
+    ],
+    "Inner Focus": [
+     0.6,
+     0.02
+    ],
+    "Innervate": [
+     0.8,
+     0.11
+    ],
+    "Insight": [
+     0.87,
+     0.23
+    ],
+    "Inspiration": [
+     0.4,
+     0.13
+    ],
+    "Kreeg's Stout Beatdown": [
+     0.42,
+     1.0
+    ],
+    "Leader of the Pack": [
+     0.68,
+     0.99
+    ],
+    "Power Word: Shield": [
+     0.62,
+     0.17
+    ],
+    "Prayer of Fortitude": [
+     0.67,
+     1.0
+    ],
+    "Prayer of Mending": [
+     0.75,
+     0.02
+    ],
+    "Prayer of Shadow Protection": [
+     0.55,
+     1.0
+    ],
+    "Prayer of Spirit": [
+     0.65,
+     1.0
+    ],
+    "Rejuvenation": [
+     0.27,
+     0.09
+    ],
+    "Renew": [
+     0.68,
+     0.17
+    ],
+    "Serenity": [
+     0.77,
+     0.08
+    ],
+    "Soul Warding": [
+     0.68,
+     1.0
+    ],
+    "Trueshot Aura": [
+     0.27,
+     0.88
+    ],
+    "Well Fed": [
+     0.98,
+     1.0
+    ],
+    "Well Fed XP Boost": [
+     1.0,
+     1.0
+    ],
+    "Wild Growth": [
+     0.25,
+     0.05
+    ]
+   },
+   "debuffs": {},
+   "enchants": {
+    "Back": [
+     [
+      "+5 All Resistances",
+      0.49
+     ]
+    ],
+    "Chest": [
+     [
+      "All Stats +4",
+      0.29
+     ],
+     [
+      "All Stats +3",
+      0.23
+     ],
+     [
+      "Intellect +10",
+      0.15
+     ]
+    ],
+    "Feet": [
+     [
+      "Speed Increase",
+      0.64
+     ],
+     [
+      "Spirit +5",
+      0.13
+     ],
+     [
+      "Spell Power +6 and Armor +40",
+      0.11
+     ]
+    ],
+    "Hands": [
+     [
+      "Spell Power +6 and Armor +40",
+      0.47
+     ],
+     [
+      "Haste +1%",
+      0.35
+     ],
+     [
+      "Spell Power +5 and Armor +32",
+      0.1
+     ]
+    ],
+    "Head": [
+     [
+      "Healing and Spell Damage +8",
+      0.49
+     ],
+     [
+      "Spirit +8",
       0.14
+     ]
+    ],
+    "Legs": [
+     [
+      "Spell Power +6 and Armor +40",
+      0.28
+     ],
+     [
+      "Healing and Spell Damage +8",
+      0.28
+     ],
+     [
+      "Spell Power +5 and Armor +32",
+      0.15
+     ]
+    ],
+    "Main hand": [
+     [
+      "Insight",
+      0.88
+     ],
+     [
+      "Healing Spells +100, Damage Spells +34",
+      0.1
+     ]
+    ],
+    "Neck": [
+     [
+      "Healing Spells +11, Damage Spells +4",
+      1.0
+     ]
+    ],
+    "Off hand": [
+     [
+      "+6 Intellect and +5 Spirit",
+      0.87
+     ]
+    ],
+    "Shoulder": [
+     [
+      "+5 Nature Resistance",
+      0.12
+     ]
+    ],
+    "Wrist": [
+     [
+      "Healing Spells +24",
+      0.8
+     ]
+    ]
+   },
+   "kills": 60,
+   "ranks": 2300,
+   "temporary": {
+    "Main hand": [
+     [
+      "Lesser Mana Oil",
+      0.84
      ]
     ]
    }
@@ -3899,67 +4957,67 @@
   "PRIEST/Shadow": {
    "buffs": {
     "Analyzing Weaknesses": [
-     0.85,
-     0.08
+     0.77,
+     0.1
     ],
     "Ancestral Fortitude": [
-     0.53,
+     0.42,
      0.11
     ],
     "Arcane Brilliance": [
-     0.72,
+     0.82,
      1.0
     ],
     "Battle Shout": [
-     0.47,
+     0.37,
      0.99
     ],
     "Dark Inspiration": [
-     0.98,
+     1.0,
      1.0
     ],
     "Elixir of Greater Fortitude": [
-     0.37,
+     0.35,
      1.0
     ],
     "Elixir of the Mongoose": [
-     0.93,
-     1.0
-    ],
-    "Elune's Light": [
-     0.25,
-     0.12
-    ],
-    "Eye of the Beast": [
-     0.33,
-     0.11
-    ],
-    "Fade": [
-     0.5,
-     0.05
-    ],
-    "Gift of the Wild": [
      0.88,
      1.0
     ],
-    "Greater Arcane Elixir": [
+    "Elixir of the Phalanx": [
+     0.37,
+     1.0
+    ],
+    "Eye of the Beast": [
+     0.3,
+     0.11
+    ],
+    "Fade": [
+     0.6,
+     0.06
+    ],
+    "Gift of the Wild": [
      0.98,
      1.0
     ],
+    "Greater Arcane Elixir": [
+     1.0,
+     1.0
+    ],
     "Greater Blessing of Kings": [
-     0.67,
+     0.7,
      1.0
     ],
     "Greater Blessing of Wisdom": [
-     0.63,
+     0.75,
      1.0
     ],
     "Headmaster's Charge": [
-     0.28,
+     0.3,
      1.0
     ],
     "Inner Fire": [
-     0.85,
+     0.82,
      1.0
     ],
     "Inner Focus": [
@@ -3967,255 +5025,251 @@
      0.02
     ],
     "Leader of the Pack": [
-     0.38,
+     0.42,
      0.99
     ],
     "Major Spellblasting Potion": [
      0.85,
-     0.26
+     0.27
     ],
     "Power Word: Shield": [
-     0.62,
-     0.11
+     0.65,
+     0.17
     ],
     "Prayer of Fortitude": [
-     0.92,
+     0.98,
      1.0
     ],
     "Prayer of Mending": [
-     0.52,
-     0.02
+     0.58,
+     0.01
     ],
     "Prayer of Shadow Protection": [
-     0.78,
+     0.82,
      1.0
     ],
     "Prayer of Spirit": [
-     0.92,
+     0.98,
      1.0
     ],
     "Rejuvenation": [
-     0.55,
-     0.2
+     0.52,
+     0.19
     ],
     "Renew": [
-     0.47,
-     0.15
+     0.38,
+     0.12
     ],
     "Shadow Power": [
-     0.98,
+     1.0,
      1.0
     ],
     "Supreme Power": [
-     0.98,
+     1.0,
      1.0
     ],
+    "Trueshot Aura": [
+     0.28,
+     0.94
+    ],
     "Well Fed": [
-     0.97,
+     1.0,
      1.0
     ],
     "Well Fed XP Boost": [
-     0.97,
+     1.0,
      1.0
     ],
     "Wild Growth": [
      0.37,
-     0.09
+     0.05
     ]
    },
    "debuffs": {
     "Bane of Agony": [
-     0.98,
+     1.0,
      0.96
     ],
     "Blackhand's Breadth": [
      0.97,
-     0.27
+     0.29
     ],
     "Consecration": [
      0.97,
-     0.85
+     0.89
     ],
     "Corruption": [
-     0.98,
+     1.0,
      0.94
     ],
     "Curse of the Elements": [
-     0.98,
+     1.0,
      0.99
     ],
     "Deadly Poison IV": [
-     0.83,
+     0.87,
      0.96
     ],
     "Death Mark": [
-     0.78,
+     0.85,
      0.53
     ],
     "Deep Wound": [
-     0.85,
-     0.98
+     0.87,
+     0.99
     ],
     "Demoralizing Shout": [
      0.58,
-     0.62
+     0.65
     ],
     "Devouring Plague": [
-     0.98,
-     0.93
+     1.0,
+     0.92
     ],
     "Faerie Fire": [
-     0.93,
-     0.87
+     1.0,
+     0.95
     ],
     "Flame Shock": [
-     0.93,
-     0.9
+     0.88,
+     0.91
     ],
     "Garrote": [
-     0.83,
+     0.88,
      0.95
     ],
     "Gift of Arthas": [
-     0.85,
+     0.9,
      0.94
     ],
     "Hemorrhage": [
-     0.78,
+     0.87,
      0.98
     ],
     "Hunter's Mark": [
-     0.82,
+     0.9,
      0.99
     ],
     "Ignite": [
-     0.83,
-     0.27
+     0.85,
+     0.28
     ],
     "Insect Swarm": [
      0.53,
-     0.8
+     0.88
     ],
     "Judgement of Fury": [
-     0.63,
-     0.18
+     0.62,
+     0.23
     ],
     "Judgement of Wisdom": [
-     0.92,
-     0.99
+     0.98,
+     0.98
     ],
     "Judgement of the Crusader": [
      0.72,
      0.99
     ],
     "Mind Flay": [
-     0.98,
-     0.53
+     1.0,
+     0.51
     ],
     "Moonfire": [
-     0.57,
-     0.87
+     0.53,
+     0.88
     ],
     "Pyroblast": [
-     0.83,
-     0.59
+     0.85,
+     0.58
     ],
     "Rake": [
-     0.62,
+     0.67,
      0.84
     ],
     "Rend": [
-     0.8,
-     0.57
+     0.87,
+     0.7
     ],
     "Rip": [
-     0.62,
-     0.79
+     0.67,
+     0.76
     ],
     "Rupture": [
-     0.78,
-     0.88
+     0.88,
+     0.89
     ],
     "Serpent Sting": [
-     0.82,
-     0.9
+     0.92,
+     0.91
     ],
     "Shadow Vulnerability": [
-     0.7,
-     0.09
+     0.67,
+     0.1
     ],
     "Shadow Weaving": [
-     0.98,
-     1.0
+     1.0,
+     0.99
     ],
     "Shadow Word: Pain": [
-     0.98,
-     0.96
+     1.0,
+     0.97
     ],
     "Siphon Life": [
-     0.98,
+     0.97,
      0.93
     ],
     "Stormstrike": [
      0.8,
-     0.43
+     0.42
     ],
     "Sunder Armor": [
      0.95,
      0.98
     ],
-    "Taunt": [
-     0.5,
-     0.04
-    ],
     "Thunder Clap": [
-     0.58,
-     0.81
+     0.53,
+     0.73
     ],
     "Vampiric Embrace": [
-     0.63,
-     0.46
+     0.65,
+     0.55
     ],
     "Wrack": [
-     0.98,
-     0.57
+     0.97,
+     0.59
     ]
    },
    "enchants": {
     "Back": [
      [
       "+5 All Resistances",
-      0.35
+      0.37
      ],
      [
       "+10 Shadow Resistance",
-      0.12
+      0.14
      ]
     ],
     "Chest": [
      [
       "Spell Power +6 and Armor +40",
-      0.89
+      0.9
      ]
     ],
     "Feet": [
      [
-      "Spell Power +6 and Armor +40",
-      0.46
+      "Speed Increase",
+      0.47
      ],
      [
-      "Speed Increase",
+      "Spell Power +6 and Armor +40",
       0.46
      ]
     ],
     "Hands": [
      [
       "Spell Power +6 and Armor +40",
-      0.87
-     ],
-     [
-      "Spell Power +5 and Armor +32",
-      0.11
+      0.9
      ]
     ],
     "Head": [
@@ -4227,25 +5281,17 @@
     "Legs": [
      [
       "Spell Power +6 and Armor +40",
-      0.48
+      0.47
      ],
      [
       "Healing and Spell Damage +8",
-      0.4
-     ],
-     [
-      "Spell Power +5 and Armor +32",
-      0.1
+      0.44
      ]
     ],
     "Main hand": [
      [
       "+65 Spell Power",
-      0.78
-     ],
-     [
-      "Revelation",
-      0.13
+      0.81
      ]
     ],
     "Neck": [
@@ -4257,13 +5303,17 @@
     "Off hand": [
      [
       "+6 Intellect and +5 Spirit",
-      0.61
+      0.58
      ]
     ],
     "Shoulder": [
      [
       "+5 Shadow Resistance",
-      0.17
+      0.2
+     ],
+     [
+      "+5 Nature Resistance",
+      0.1
      ]
     ],
     "Wrist": [
@@ -4279,7 +5329,7 @@
     "Main hand": [
      [
       "Wizard Oil",
-      0.98
+      0.99
      ]
     ]
    }
@@ -4287,35 +5337,35 @@
   "ROGUE/Assassination": {
    "buffs": {
     "Ancestral Fortitude": [
-     0.58,
+     0.5,
      0.16
     ],
     "Arcane Brilliance": [
-     0.67,
+     0.8,
      1.0
     ],
     "Battle Shout": [
-     0.47,
-     0.99
+     0.43,
+     0.98
     ],
     "Cold Blood": [
-     0.97,
+     0.98,
      0.0
-    ],
-    "Elixir of Greater Fortitude": [
-     0.33,
-     1.0
     ],
     "Elixir of the Mongoose": [
      1.0,
      1.0
     ],
     "Elixir of the Phalanx": [
-     0.35,
+     0.58,
      1.0
     ],
+    "Eureka!": [
+     0.28,
+     0.07
+    ],
     "Evasion": [
-     0.33,
+     0.3,
      0.07
     ],
     "Felstriker": [
@@ -4323,47 +5373,43 @@
      0.05
     ],
     "Fire Shield": [
-     0.32,
+     0.27,
      0.13
     ],
     "Flask of Natural Aggression": [
-     0.35,
+     0.4,
      1.0
     ],
     "Gift of the Wild": [
-     0.85,
+     0.98,
      1.0
     ],
     "Greater Blessing of Kings": [
-     0.63,
+     0.72,
      1.0
     ],
     "Greater Blessing of Might": [
-     0.7,
+     0.72,
      1.0
     ],
     "Greater Strength": [
-     0.67,
+     0.58,
      1.0
     ],
     "Holy Strength": [
      1.0,
-     0.45
-    ],
-    "Inspiration": [
-     0.25,
-     0.08
+     0.47
     ],
     "Juju Power": [
-     0.33,
+     0.4,
      1.0
     ],
     "Leader of the Pack": [
-     0.3,
-     0.99
+     0.38,
+     0.98
     ],
     "Major Frenzy Potion": [
-     0.78,
+     0.8,
      0.26
     ],
     "Poised": [
@@ -4371,11 +5417,11 @@
      0.01
     ],
     "Power Word: Shield": [
-     0.38,
-     0.19
+     0.47,
+     0.34
     ],
     "Prayer of Fortitude": [
-     0.8,
+     0.88,
      1.0
     ],
     "Prayer of Mending": [
@@ -4383,43 +5429,55 @@
      0.02
     ],
     "Prayer of Shadow Protection": [
-     0.72,
+     0.75,
      1.0
     ],
     "Prayer of Spirit": [
-     0.8,
+     0.87,
      1.0
     ],
-    "Rejuvenation": [
-     0.55,
-     0.19
+    "Regrowth": [
+     0.3,
+     0.17
     ],
-    "Renew": [
-     0.38,
+    "Rejuvenation": [
+     0.67,
      0.23
     ],
+    "Renew": [
+     0.37,
+     0.15
+    ],
     "Rumsey Rum Black Label": [
-     0.42,
+     0.28,
      1.0
     ],
     "Slice and Dice": [
      1.0,
-     0.91
+     0.92
     ],
     "Sprint": [
-     0.63,
-     0.09
+     0.65,
+     0.1
     ],
     "Stealth": [
-     0.92,
+     0.68,
      0.01
+    ],
+    "Strike of the Scorpok": [
+     0.25,
+     1.0
+    ],
+    "Troll's Blood Elixir": [
+     0.27,
+     1.0
     ],
     "Venom": [
      1.0,
-     0.54
+     0.55
     ],
     "Well Fed": [
-     0.88,
+     0.87,
      1.0
     ],
     "Well Fed XP Boost": [
@@ -4427,158 +5485,158 @@
      1.0
     ],
     "Wild Growth": [
-     0.58,
-     0.11
+     0.62,
+     0.09
     ],
     "Winterfall Firewater": [
-     0.9,
+     0.85,
      1.0
     ]
    },
    "debuffs": {
     "Bane of Agony": [
-     0.95,
-     0.97
-    ],
-    "Blackhand's Breadth": [
-     0.97,
-     0.31
-    ],
-    "Consecration": [
-     0.97,
-     0.85
-    ],
-    "Corruption": [
-     0.95,
+     0.88,
      0.95
     ],
+    "Blackhand's Breadth": [
+     0.98,
+     0.3
+    ],
+    "Consecration": [
+     1.0,
+     0.87
+    ],
+    "Corruption": [
+     0.88,
+     0.94
+    ],
     "Curse of the Elements": [
-     0.92,
-     0.99
+     0.87,
+     0.98
     ],
     "Deadly Poison IV": [
      1.0,
      0.98
     ],
+    "Death Mark": [
+     0.53,
+     0.52
+    ],
     "Deep Wound": [
-     0.92,
-     0.99
+     0.95,
+     0.98
     ],
     "Demoralizing Shout": [
-     0.77,
-     0.74
+     0.73,
+     0.71
     ],
     "Devouring Plague": [
      0.68,
-     0.88
+     0.89
     ],
     "Faerie Fire": [
-     0.98,
-     0.95
+     0.95,
+     0.97
     ],
     "Flame Shock": [
      0.97,
-     0.91
+     0.94
     ],
     "Garrote": [
-     0.9,
-     0.84
+     0.85,
+     0.88
     ],
     "Gift of Arthas": [
-     0.92,
-     0.93
+     0.95,
+     0.96
     ],
     "Hemorrhage": [
-     0.52,
+     0.57,
      0.98
     ],
     "Hunter's Mark": [
-     0.85,
-     0.99
+     0.88,
+     1.0
     ],
     "Ignite": [
-     0.78,
-     0.26
-    ],
-    "Insect Swarm": [
-     0.5,
-     0.8
+     0.82,
+     0.27
     ],
     "Judgement of Fury": [
-     0.63,
-     0.17
+     0.62,
+     0.15
     ],
     "Judgement of Wisdom": [
-     0.97,
-     0.98
+     0.93,
+     0.99
     ],
     "Judgement of the Crusader": [
-     0.77,
+     0.8,
      0.99
     ],
     "Mind Flay": [
-     0.73,
-     0.46
+     0.68,
+     0.45
     ],
     "Pyroblast": [
-     0.78,
-     0.55
+     0.82,
+     0.59
     ],
     "Rake": [
-     0.62,
-     0.8
+     0.68,
+     0.82
     ],
     "Rend": [
-     0.82,
-     0.63
+     0.83,
+     0.64
     ],
     "Rip": [
-     0.62,
-     0.73
+     0.68,
+     0.76
     ],
     "Rupture": [
-     0.57,
-     0.84
+     0.58,
+     0.87
     ],
     "Serpent Sting": [
-     0.85,
-     0.9
+     0.88,
+     0.88
     ],
     "Shadow Vulnerability": [
-     0.73,
+     0.62,
      0.13
     ],
     "Shadow Weaving": [
-     0.73,
+     0.68,
      0.99
     ],
     "Shadow Word: Pain": [
-     0.75,
+     0.72,
      0.95
     ],
     "Siphon Life": [
-     0.93,
-     0.92
+     0.87,
+     0.91
     ],
     "Stormstrike": [
-     0.75,
-     0.47
+     0.82,
+     0.48
     ],
     "Sunder Armor": [
-     0.97,
-     0.98
+     0.98,
+     0.99
     ],
     "Thunder Clap": [
-     0.7,
-     0.76
+     0.58,
+     0.72
     ],
     "Vampiric Embrace": [
-     0.62,
+     0.55,
      0.57
     ],
     "Wrack": [
-     0.93,
-     0.58
+     0.87,
+     0.6
     ]
    },
    "enchants": {
@@ -4599,17 +5657,17 @@
      ],
      [
       "Attack Power +10 and Armor +40",
-      0.1
+      0.11
      ]
     ],
     "Feet": [
      [
       "Speed Increase",
-      0.73
+      0.75
      ],
      [
       "Agility +7",
-      0.17
+      0.15
      ]
     ],
     "Hands": [
@@ -4621,25 +5679,25 @@
     "Head": [
      [
       "Agility +8",
-      0.55
+      0.57
      ],
      [
       "Attack Speed +1%",
-      0.3
+      0.29
      ]
     ],
     "Legs": [
      [
       "Agility +8",
-      0.4
+      0.41
      ],
      [
       "Attack Speed +1%",
-      0.26
+      0.27
      ],
      [
       "Attack Power +10 and Armor +40",
-      0.21
+      0.22
      ]
     ],
     "Main hand": [
@@ -4662,84 +5720,80 @@
     ],
     "Ranged / relic": [
      [
+      "Scope (+7 Damage)",
+      0.53
+     ],
+     [
       "Scope (+2 Damage)",
-      0.22
-     ],
-     [
-      "+2% Crit",
-      0.12
-     ],
-     [
-      "Scope (+1 Damage)",
-      0.1
+      0.27
      ]
     ],
     "Shoulder": [
      [
       "+5 Nature Resistance",
-      0.11
+      0.12
      ]
     ],
     "Wrist": [
      [
       "+9 Agility",
-      0.92
+      0.93
      ]
     ]
    },
    "kills": 60,
-   "ranks": 2214,
+   "ranks": 2228,
    "temporary": {
     "Main hand": [
      [
       "Critical +2%",
-      0.5
+      0.58
      ],
      [
       "Sharpened +8",
-      0.48
+      0.4
      ]
     ],
     "Off hand": [
      [
       "Critical +2%",
-      0.53
+      0.63
      ],
      [
       "Sharpened +8",
-      0.45
+      0.35
      ]
     ]
    }
   },
   "ROGUE/Combat": {
    "buffs": {
-    "Adrenaline Rush": [
-     0.28,
-     0.1
-    ],
     "Ancestral Fortitude": [
-     0.58,
-     0.19
+     0.5,
+     0.15
     ],
     "Arcane Brilliance": [
-     0.68,
+     0.71,
      1.0
     ],
     "Battle Shout": [
-     0.44,
-     1.0
+     0.5,
+     0.99
     ],
     "Blade Flurry": [
      1.0,
-     0.15
+     0.14
+    ],
+    "Blessing of Might": [
+     0.27,
+     1.0
     ],
     "Cold Blood": [
-     0.95,
+     0.93,
      0.0
     ],
     "Elixir of Greater Fortitude": [
-     0.46,
+     0.52,
      1.0
     ],
     "Elixir of the Mongoose": [
@@ -4747,47 +5801,47 @@
      1.0
     ],
     "Elixir of the Phalanx": [
-     0.25,
+     0.34,
      1.0
     ],
     "Evasion": [
-     0.32,
+     0.3,
      0.1
     ],
     "Flask of Natural Aggression": [
-     0.32,
+     0.27,
      1.0
     ],
     "Gift of the Wild": [
-     0.88,
+     0.93,
      1.0
     ],
     "Greater Blessing of Kings": [
-     0.74,
+     0.71,
      1.0
     ],
     "Greater Blessing of Might": [
-     0.7,
+     0.66,
      1.0
     ],
     "Greater Strength": [
-     0.68,
+     0.66,
      1.0
     ],
     "Holy Strength": [
      1.0,
-     0.48
+     0.47
     ],
     "Juju Power": [
-     0.32,
+     0.34,
      1.0
     ],
     "Leader of the Pack": [
-     0.39,
+     0.46,
      0.99
     ],
     "Major Frenzy Potion": [
-     0.88,
+     0.86,
      0.27
     ],
     "Poised": [
@@ -4795,19 +5849,19 @@
      0.01
     ],
     "Power Word: Shield": [
-     0.44,
-     0.26
+     0.46,
+     0.21
     ],
     "Prayer of Fortitude": [
-     0.96,
+     0.93,
      1.0
     ],
     "Prayer of Mending": [
-     0.63,
-     0.02
+     0.7,
+     0.01
     ],
     "Prayer of Shadow Protection": [
-     0.79,
+     0.77,
      1.0
     ],
     "Prayer of Spirit": [
@@ -4815,39 +5869,43 @@
      1.0
     ],
     "Regrowth": [
-     0.33,
+     0.27,
      0.16
     ],
     "Rejuvenation": [
-     0.47,
-     0.24
+     0.55,
+     0.14
     ],
     "Renew": [
-     0.37,
-     0.11
+     0.34,
+     0.17
+    ],
+    "Rumsey Rum Black Label": [
+     0.32,
+     1.0
     ],
     "Slice and Dice": [
      1.0,
-     0.91
+     0.92
     ],
     "Sprint": [
-     0.65,
-     0.1
+     0.62,
+     0.11
     ],
     "Stealth": [
-     0.7,
+     0.66,
      0.01
     ],
     "Venom": [
-     0.72,
-     0.67
+     0.8,
+     0.68
     ],
     "Well Fed": [
-     0.74,
+     0.61,
      1.0
     ],
     "Well Fed XP Boost": [
-     0.98,
+     0.96,
      1.0
     ],
     "Wild Growth": [
@@ -4855,177 +5913,169 @@
      0.09
     ],
     "Winterfall Firewater": [
-     0.96,
+     0.95,
      1.0
     ]
    },
    "debuffs": {
     "Bane of Agony": [
-     0.96,
+     0.93,
      0.97
     ],
     "Blackhand's Breadth": [
      0.98,
-     0.29
+     0.3
     ],
     "Consecration": [
      1.0,
-     0.91
+     0.92
     ],
     "Corruption": [
      0.95,
-     0.94
+     0.95
     ],
     "Curse of the Elements": [
      0.95,
-     0.99
+     0.98
     ],
     "Deadly Poison IV": [
      1.0,
-     0.96
+     0.97
     ],
     "Deep Wound": [
-     0.98,
+     0.96,
      0.98
     ],
     "Demoralizing Shout": [
-     0.75,
-     0.76
+     0.7,
+     0.71
     ],
     "Devouring Plague": [
-     0.72,
-     0.89
+     0.71,
+     0.92
     ],
     "Faerie Fire": [
-     0.89,
+     0.95,
      0.95
     ],
     "Flame Shock": [
-     0.96,
-     0.88
+     0.93,
+     0.94
     ],
     "Garrote": [
-     0.77,
-     0.83
+     0.75,
+     0.35
     ],
     "Gift of Arthas": [
-     0.93,
+     0.86,
      0.93
     ],
     "Hunter's Mark": [
-     0.89,
-     0.99
+     0.86,
+     1.0
     ],
     "Ignite": [
-     0.74,
+     0.79,
      0.28
     ],
-    "Insect Swarm": [
-     0.54,
-     0.8
-    ],
     "Judgement of Fury": [
-     0.77,
-     0.18
+     0.68,
+     0.19
     ],
     "Judgement of Wisdom": [
-     0.93,
+     0.95,
      0.99
     ],
     "Judgement of the Crusader": [
-     0.77,
+     0.84,
      0.99
     ],
     "Mind Flay": [
-     0.75,
-     0.47
+     0.73,
+     0.49
     ],
     "Pyroblast": [
-     0.74,
-     0.62
+     0.79,
+     0.61
     ],
     "Rake": [
-     0.58,
-     0.81
+     0.61,
+     0.79
     ],
     "Rend": [
-     0.84,
-     0.78
+     0.8,
+     0.8
     ],
     "Rip": [
-     0.56,
-     0.77
+     0.61,
+     0.76
     ],
     "Serpent Sting": [
-     0.91,
+     0.86,
      0.9
     ],
     "Shadow Vulnerability": [
-     0.63,
-     0.1
+     0.59,
+     0.11
     ],
     "Shadow Weaving": [
-     0.75,
+     0.73,
      0.99
     ],
     "Shadow Word: Pain": [
-     0.74,
+     0.77,
      0.95
     ],
     "Siphon Life": [
-     0.93,
+     0.86,
      0.92
     ],
     "Stormstrike": [
      0.77,
-     0.45
+     0.49
     ],
     "Sunder Armor": [
      0.98,
      0.98
     ],
     "Thunder Clap": [
-     0.68,
-     0.74
+     0.59,
+     0.71
     ],
     "Vampiric Embrace": [
-     0.61,
-     0.74
+     0.62,
+     0.75
     ],
     "Wrack": [
-     0.95,
-     0.61
+     0.86,
+     0.58
     ]
    },
    "enchants": {
     "Back": [
      [
       "+5 Agility",
-      0.86
-     ],
-     [
-      "Agility +3",
-      0.1
+      0.88
      ]
     ],
     "Chest": [
      [
-      "All Stats +3",
-      0.42
+      "All Stats +4",
+      0.45
      ],
      [
-      "All Stats +4",
-      0.41
+      "All Stats +3",
+      0.39
      ],
      [
       "Attack Power +10 and Armor +40",
-      0.1
+      0.11
      ]
     ],
     "Feet": [
      [
       "Speed Increase",
-      0.65
+      0.67
      ],
      [
       "Agility +7",
@@ -5035,31 +6085,31 @@
     "Hands": [
      [
       "Agility +10",
-      0.93
+      0.94
      ]
     ],
     "Head": [
      [
       "Agility +8",
-      0.52
+      0.54
      ],
      [
       "Attack Speed +1%",
-      0.24
+      0.26
      ]
     ],
     "Legs": [
      [
       "Agility +8",
-      0.36
+      0.37
      ],
      [
       "Attack Power +10 and Armor +40",
-      0.28
+      0.27
      ],
      [
       "Attack Speed +1%",
-      0.18
+      0.2
      ]
     ],
     "Main hand": [
@@ -5083,69 +6133,81 @@
     "Ranged / relic": [
      [
       "Scope (+7 Damage)",
-      0.68
+      0.69
      ]
     ],
     "Wrist": [
      [
       "+9 Agility",
-      0.89
+      0.91
      ]
     ]
    },
-   "kills": 57,
-   "ranks": 2207,
+   "kills": 56,
+   "ranks": 2208,
    "temporary": {
     "Main hand": [
      [
       "Critical +2%",
-      0.42
+      0.51
      ],
      [
       "Sharpened +8",
-      0.4
+      0.33
      ],
      [
       "Weighted +8",
-      0.14
+      0.13
      ]
     ],
     "Off hand": [
      [
-      "Sharpened +8",
-      0.48
+      "Critical +2%",
+      0.53
      ],
      [
-      "Critical +2%",
-      0.44
+      "Sharpened +8",
+      0.39
      ]
     ]
    }
   },
   "ROGUE/Subtlety": {
    "buffs": {
+    "1.60.0 - Item - Tier 1 - Rogue 2P Bonus - Hit": [
+     0.52,
+     1.0
+    ],
+    "1.60.0 - Item - Tier 1 - Rogue 3P Bonus - Kidney Shot": [
+     0.4,
+     1.0
+    ],
+    "1.60.0 - Item - Tier 1 - Rogue 4P Bonus - AP vs. Humanoids": [
+     0.4,
+     1.0
+    ],
     "Ancestral Fortitude": [
-     0.47,
-     0.18
+     0.33,
+     0.16
     ],
     "Arcane Brilliance": [
-     0.65,
+     0.72,
      1.0
     ],
     "Battle Shout": [
-     0.35,
+     0.38,
      1.0
     ],
     "Boot Knife": [
      1.0,
-     0.32
+     0.31
     ],
     "Dirty Tricks": [
-     0.88,
+     0.85,
      1.0
     ],
     "Elixir of Greater Fortitude": [
-     0.32,
+     0.33,
      1.0
     ],
     "Elixir of the Mongoose": [
@@ -5157,75 +6219,75 @@
      1.0
     ],
     "Eureka!": [
-     0.32,
-     0.09
-    ],
-    "Evasion": [
-     0.35,
+     0.38,
      0.08
     ],
+    "Evasion": [
+     0.27,
+     0.07
+    ],
     "Flask of Natural Aggression": [
-     0.42,
+     0.53,
      1.0
     ],
     "Ghostly Strike": [
-     1.0,
-     0.17
+     0.97,
+     0.16
     ],
     "Gift of the Wild": [
-     0.93,
+     0.98,
      1.0
     ],
     "Greater Blessing of Kings": [
-     0.67,
+     0.78,
      1.0
     ],
     "Greater Blessing of Might": [
-     0.77,
+     0.9,
      1.0
     ],
     "Greater Strength": [
-     0.43,
+     0.38,
      1.0
     ],
     "Holy Strength": [
      1.0,
-     0.47
+     0.49
     ],
     "Juju Power": [
-     0.55,
+     0.62,
      1.0
     ],
     "Leader of the Pack": [
-     0.38,
-     0.99
+     0.33,
+     0.98
     ],
     "Major Frenzy Potion": [
-     0.93,
+     0.97,
      0.29
     ],
     "Poised": [
-     0.97,
+     0.98,
      0.01
     ],
     "Power Word: Shield": [
-     0.47,
+     0.53,
      0.24
     ],
     "Prayer of Fortitude": [
-     0.9,
+     0.95,
      1.0
     ],
     "Prayer of Mending": [
-     0.62,
-     0.02
+     0.67,
+     0.01
     ],
     "Prayer of Shadow Protection": [
-     0.78,
+     0.8,
      1.0
     ],
     "Prayer of Spirit": [
-     0.9,
+     0.93,
      1.0
     ],
     "Premeditation": [
@@ -5233,43 +6295,43 @@
      0.01
     ],
     "Quick Getaway": [
-     0.88,
+     0.85,
      1.0
     ],
     "Rejuvenation": [
-     0.53,
-     0.15
+     0.52,
+     0.12
     ],
     "Renew": [
-     0.45,
+     0.5,
      0.16
     ],
     "Rumsey Rum Black Label": [
-     0.5,
+     0.45,
      1.0
     ],
     "Slice and Dice": [
-     0.38,
-     0.16
+     0.53,
+     0.26
     ],
     "Sprint": [
-     0.75,
-     0.11
+     0.78,
+     0.12
     ],
     "Stealth": [
-     0.97,
+     1.0,
      0.01
     ],
     "Strike of the Scorpok": [
-     0.35,
+     0.45,
      1.0
     ],
     "Troll's Blood Elixir": [
-     0.28,
+     0.25,
      1.0
     ],
     "Well Fed": [
-     0.55,
+     0.72,
      1.0
     ],
     "Well Fed XP Boost": [
@@ -5277,166 +6339,166 @@
      1.0
     ],
     "Wild Growth": [
-     0.65,
+     0.62,
      0.11
     ],
     "Winterfall Firewater": [
-     0.83,
+     0.78,
      1.0
     ]
    },
    "debuffs": {
     "Bane of Agony": [
-     0.95,
+     0.88,
      0.95
     ],
     "Blackhand's Breadth": [
-     0.98,
-     0.31
+     0.95,
+     0.33
     ],
     "Consecration": [
      0.98,
-     0.89
+     0.91
     ],
     "Corruption": [
-     0.95,
-     0.96
+     0.9,
+     0.95
     ],
     "Curse of the Elements": [
-     0.95,
+     0.9,
      0.99
     ],
     "Deadly Poison IV": [
      1.0,
-     0.98
+     0.97
     ],
     "Death Mark": [
      1.0,
-     0.65
+     0.55
     ],
     "Deep Wound": [
-     0.9,
+     0.92,
      0.99
     ],
     "Demoralizing Shout": [
-     0.58,
-     0.77
+     0.65,
+     0.84
     ],
     "Devouring Plague": [
-     0.75,
+     0.68,
      0.89
     ],
     "Faerie Fire": [
-     0.98,
+     0.95,
      0.94
     ],
     "Flame Shock": [
-     0.93,
-     0.89
+     0.97,
+     0.9
     ],
     "Garrote": [
      1.0,
      0.97
     ],
     "Gift of Arthas": [
-     0.95,
-     0.93
+     1.0,
+     0.94
     ],
     "Hemorrhage": [
      1.0,
      0.98
     ],
     "Hunter's Mark": [
-     0.83,
+     0.82,
      0.99
     ],
     "Ignite": [
-     0.73,
-     0.37
+     0.77,
+     0.32
     ],
     "Insect Swarm": [
-     0.58,
+     0.52,
      0.9
     ],
     "Judgement of Fury": [
-     0.68,
-     0.18
+     0.62,
+     0.17
     ],
     "Judgement of Wisdom": [
-     0.93,
+     0.95,
      0.99
     ],
     "Judgement of the Crusader": [
-     0.77,
+     0.78,
      0.99
     ],
     "Mind Flay": [
-     0.68,
-     0.49
+     0.63,
+     0.5
     ],
     "Moonfire": [
-     0.58,
-     0.87
+     0.62,
+     0.85
     ],
     "Pyroblast": [
-     0.73,
-     0.69
+     0.75,
+     0.66
     ],
     "Rake": [
-     0.7,
-     0.86
+     0.63,
+     0.85
     ],
     "Rend": [
-     0.85,
-     0.68
+     0.88,
+     0.66
     ],
     "Rip": [
-     0.7,
-     0.76
+     0.63,
+     0.78
     ],
     "Rupture": [
      1.0,
-     0.92
+     0.9
     ],
     "Serpent Sting": [
-     0.88,
-     0.86
+     0.83,
+     0.91
     ],
     "Shadow Vulnerability": [
-     0.67,
-     0.11
+     0.62,
+     0.14
     ],
     "Shadow Weaving": [
-     0.7,
+     0.65,
      0.99
     ],
     "Shadow Word: Pain": [
-     0.77,
+     0.73,
      0.93
     ],
     "Siphon Life": [
-     0.93,
-     0.91
+     0.88,
+     0.89
     ],
     "Stormstrike": [
-     0.88,
-     0.42
+     0.95,
+     0.47
     ],
     "Sunder Armor": [
      1.0,
-     0.99
+     0.98
     ],
     "Thunder Clap": [
-     0.58,
-     0.75
+     0.57,
+     0.82
     ],
     "Vampiric Embrace": [
-     0.57,
+     0.55,
      0.57
     ],
     "Wrack": [
-     0.93,
-     0.62
+     0.88,
+     0.58
     ]
    },
    "enchants": {
@@ -5449,25 +6511,21 @@
     "Chest": [
      [
       "All Stats +4",
-      0.55
+      0.6
      ],
      [
       "All Stats +3",
-      0.34
-     ],
-     [
-      "Attack Power +10 and Armor +40",
-      0.1
+      0.3
      ]
     ],
     "Feet": [
      [
       "Speed Increase",
-      0.82
+      0.8
      ],
      [
       "Agility +7",
-      0.13
+      0.15
      ]
     ],
     "Hands": [
@@ -5479,17 +6537,17 @@
     "Head": [
      [
       "Agility +8",
-      0.77
+      0.78
      ],
      [
       "Attack Speed +1%",
-      0.17
+      0.16
      ]
     ],
     "Legs": [
      [
       "Agility +8",
-      0.59
+      0.62
      ],
      [
       "Attack Power +10 and Armor +40",
@@ -5497,7 +6555,7 @@
      ],
      [
       "Attack Speed +1%",
-      0.15
+      0.14
      ]
     ],
     "Main hand": [
@@ -5515,23 +6573,27 @@
     "Off hand": [
      [
       "Crusader",
-      0.85
+      0.8
      ],
      [
       "Agility +15",
-      0.15
+      0.2
      ]
     ],
     "Ranged / relic": [
      [
       "Scope (+7 Damage)",
-      0.83
+      0.81
      ]
     ],
     "Shoulder": [
      [
       "+5 Nature Resistance",
-      0.13
+      0.14
+     ],
+     [
+      "+5 Fire Resistance",
+      0.11
      ]
     ],
     "Wrist": [
@@ -5547,25 +6609,21 @@
     "Main hand": [
      [
       "Critical +2%",
-      0.66
+      0.75
      ],
      [
       "Sharpened +8",
-      0.19
-     ],
-     [
-      "Weighted +8",
-      0.14
+      0.15
      ]
     ],
     "Off hand": [
      [
       "Critical +2%",
-      0.69
+      0.8
      ],
      [
       "Sharpened +8",
-      0.27
+      0.17
      ]
     ]
    }
@@ -5573,127 +6631,123 @@
   "SHAMAN/Elemental": {
    "buffs": {
     "Analyzing Weaknesses": [
-     0.62,
+     0.57,
      0.03
     ],
     "Ancestral Fortitude": [
-     0.38,
-     0.2
+     0.33,
+     0.23
     ],
     "Arcane Brilliance": [
-     0.77,
+     0.75,
      1.0
     ],
     "Battle Shout": [
-     0.53,
-     0.97
+     0.57,
+     0.99
     ],
     "Clearcasting": [
      1.0,
-     0.13
-    ],
-    "Earthbound": [
-     0.3,
-     1.0
+     0.12
     ],
     "Elixir of Greater Fortitude": [
-     0.35,
+     0.43,
      1.0
     ],
     "Elixir of Nature Power": [
-     0.93,
+     0.97,
      1.0
     ],
     "Elixir of the Mongoose": [
-     0.77,
+     0.83,
      1.0
     ],
     "Fire Power": [
-     0.7,
+     0.72,
      1.0
     ],
     "Flametongue Weapon": [
-     0.7,
+     0.58,
      1.0
     ],
     "Gift of the Wild": [
-     0.95,
+     0.97,
      1.0
     ],
     "Greater Arcane Elixir": [
-     1.0,
+     0.98,
      1.0
     ],
     "Greater Blessing of Kings": [
-     0.8,
+     0.75,
      1.0
     ],
     "Greater Blessing of Might": [
-     0.42,
+     0.37,
      1.0
     ],
     "Greater Blessing of Wisdom": [
-     0.65,
+     0.73,
      1.0
     ],
-    "Inspiration": [
-     0.27,
-     0.06
+    "Leader of the Pack": [
+     0.28,
+     0.99
     ],
     "Lightning Mastery": [
      1.0,
-     0.14
+     0.15
     ],
     "Lightning Overload": [
      1.0,
      1.0
     ],
     "Lightning Shield": [
-     0.53,
-     0.83
+     0.6,
+     0.91
     ],
     "Major Spellblasting Potion": [
-     0.78,
-     0.27
+     0.8,
+     0.3
     ],
     "Power Word: Shield": [
-     0.45,
-     0.11
+     0.47,
+     0.22
     ],
     "Prayer of Fortitude": [
      0.92,
      1.0
     ],
     "Prayer of Mending": [
-     0.67,
-     0.04
+     0.7,
+     0.02
     ],
     "Prayer of Shadow Protection": [
      0.73,
      1.0
     ],
     "Prayer of Spirit": [
-     0.92,
+     0.93,
      1.0
     ],
     "Regrowth": [
-     0.32,
+     0.27,
      0.16
     ],
     "Rejuvenation": [
-     0.7,
-     0.2
+     0.58,
+     0.19
     ],
     "Renew": [
-     0.47,
+     0.43,
      0.15
     ],
     "Revelation": [
-     0.88,
+     0.87,
      0.06
     ],
     "Shamanistic Focus": [
-     0.75,
+     0.88,
      1.0
     ],
     "Supreme Power": [
@@ -5701,11 +6755,11 @@
      1.0
     ],
     "The Furious Storm": [
-     0.63,
-     0.15
+     0.55,
+     0.19
     ],
     "Well Fed": [
-     0.98,
+     1.0,
      1.0
     ],
     "Well Fed XP Boost": [
@@ -5713,62 +6767,66 @@
      1.0
     ],
     "Wild Growth": [
-     0.5,
+     0.43,
      0.08
     ]
    },
    "debuffs": {
     "Bane of Agony": [
-     1.0,
+     0.98,
      0.97
     ],
     "Blackhand's Breadth": [
-     1.0,
-     0.22
+     0.98,
+     0.29
     ],
     "Consecration": [
      0.98,
-     0.88
+     0.91
     ],
     "Corruption": [
-     1.0,
+     0.98,
      0.96
     ],
     "Curse of the Elements": [
-     1.0,
+     0.98,
      0.99
     ],
     "Deadly Poison IV": [
-     0.85,
-     0.95
+     0.87,
+     0.94
     ],
     "Death Mark": [
      0.78,
-     0.58
+     0.53
     ],
     "Deep Wound": [
-     0.78,
-     0.99
+     0.82,
+     0.98
     ],
     "Demoralizing Shout": [
-     0.72,
-     0.8
+     0.68,
+     0.74
+    ],
+    "Devouring Plague": [
+     0.67,
+     0.91
     ],
     "Faerie Fire": [
-     0.97,
-     0.91
+     0.88,
+     0.96
     ],
     "Flame Shock": [
      1.0,
-     0.96
+     0.97
     ],
     "Garrote": [
-     0.82,
+     0.83,
      0.95
     ],
     "Gift of Arthas": [
-     0.73,
-     0.96
+     0.83,
+     0.93
     ],
     "Hemorrhage": [
      0.78,
@@ -5779,145 +6837,161 @@
      0.99
     ],
     "Ignite": [
-     0.8,
-     0.32
+     0.77,
+     0.34
     ],
     "Insect Swarm": [
-     0.6,
-     0.83
+     0.53,
+     0.87
     ],
     "Judgement of Fury": [
-     0.73,
+     0.7,
      0.19
     ],
     "Judgement of Wisdom": [
-     0.97,
+     0.95,
      0.99
     ],
     "Judgement of the Crusader": [
-     0.73,
+     0.78,
      0.99
+    ],
+    "Mind Flay": [
+     0.63,
+     0.51
     ],
     "Moonfire": [
      0.57,
-     0.86
+     0.87
     ],
     "Pyroblast": [
-     0.8,
-     0.63
+     0.75,
+     0.66
     ],
     "Rake": [
-     0.55,
-     0.83
+     0.58,
+     0.84
     ],
     "Rend": [
-     0.67,
-     0.56
+     0.72,
+     0.6
     ],
     "Rip": [
-     0.53,
+     0.57,
      0.8
     ],
     "Rupture": [
      0.8,
-     0.9
+     0.88
     ],
     "Serpent Sting": [
      0.87,
      0.91
     ],
     "Shadow Vulnerability": [
-     0.72,
-     0.12
+     0.68,
+     0.13
+    ],
+    "Shadow Weaving": [
+     0.63,
+     0.99
+    ],
+    "Shadow Word: Pain": [
+     0.7,
+     0.95
     ],
     "Siphon Life": [
-     0.98,
-     0.94
+     0.95,
+     0.93
     ],
     "Stormstrike": [
-     0.65,
-     0.44
+     0.7,
+     0.46
     ],
     "Sunder Armor": [
-     0.92,
-     0.98
-    ],
-    "Taunt": [
-     0.5,
-     0.04
+     0.9,
+     0.97
     ],
     "Thunder Clap": [
-     0.62,
-     0.78
+     0.6,
+     0.71
+    ],
+    "Vampiric Embrace": [
+     0.52,
+     0.7
     ],
     "Wrack": [
-     1.0,
-     0.62
+     0.95,
+     0.6
     ]
    },
    "enchants": {
     "Back": [
      [
       "+5 All Resistances",
-      0.22
+      0.24
      ]
     ],
     "Chest": [
      [
       "Spell Power +6 and Armor +40",
-      0.78
+      0.81
      ],
      [
       "Spell Power +5 and Armor +32",
-      0.16
+      0.14
      ]
     ],
     "Feet": [
      [
       "Spell Power +6 and Armor +40",
-      0.59
+      0.6
      ],
      [
       "Speed Increase",
-      0.22
+      0.23
      ],
      [
       "Spell Power +5 and Armor +32",
-      0.14
+      0.12
      ]
     ],
     "Hands": [
      [
       "Nature Damage +20",
-      0.35
+      0.37
      ],
      [
       "Spell Power +6 and Armor +40",
-      0.31
+      0.29
      ],
      [
       "Haste +1%",
-      0.2
+      0.23
      ]
     ],
     "Head": [
      [
       "Healing and Spell Damage +8",
-      0.7
+      0.61
+     ],
+     [
+      "Attack Speed +1%",
+      0.21
      ]
     ],
     "Legs": [
      [
       "Spell Power +6 and Armor +40",
-      0.4
+      0.38
      ],
      [
       "Healing and Spell Damage +8",
-      0.36
+      0.33
      ],
      [
-      "Spell Power +5 and Armor +32",
-      0.14
+      "Attack Speed +1%",
+      0.16
      ]
     ],
     "Main hand": [
@@ -5938,28 +7012,28 @@
     ],
     "Off hand": [
      [
-      "+6 Intellect and +5 Spirit",
-      0.32
+      "+1% Critical Strike Chance",
+      0.38
      ],
      [
-      "+1% Critical Strike Chance",
+      "+6 Intellect and +5 Spirit",
       0.28
      ]
     ],
     "Wrist": [
      [
       "+16 Spell Power",
-      0.94
+      0.95
      ]
     ]
    },
    "kills": 60,
-   "ranks": 2227,
+   "ranks": 2263,
    "temporary": {
     "Main hand": [
      [
       "Wizard Oil",
-      0.97
+      0.98
      ]
     ]
    }
@@ -5967,100 +7041,112 @@
   "SHAMAN/Enhancement": {
    "buffs": {
     "1.60.0 - Item - Tier 1 - Shaman - Enhancement 2P Bonus - Haste": [
-     0.34,
+     0.6,
+     1.0
+    ],
+    "1.60.0 - Item - Tier 1 - Shaman - Enhancement 3P Bonus - Earth and Wind Totems": [
+     0.33,
      1.0
     ],
     "Ancestral Fortitude": [
      0.52,
-     0.15
+     0.17
     ],
     "Arcane Brilliance": [
-     0.66,
+     0.83,
      1.0
     ],
     "Battle Shout": [
-     0.46,
-     0.99
-    ],
-    "Blessing of Might": [
-     0.28,
+     0.38,
      1.0
     ],
+    "Blessing of Might": [
+     0.32,
+     1.0
+    ],
+    "Blood Fury": [
+     0.3,
+     0.13
+    ],
     "Clearcasting": [
-     0.98,
-     0.15
+     1.0,
+     0.14
     ],
     "Elemental Devastation": [
      1.0,
-     0.44
+     0.46
     ],
     "Elixir of Greater Fortitude": [
-     0.3,
+     0.28,
      1.0
     ],
     "Elixir of Nature Power": [
-     0.7,
-     1.0
-    ],
-    "Elixir of the Mongoose": [
      0.9,
      1.0
     ],
+    "Elixir of the Mongoose": [
+     0.92,
+     1.0
+    ],
     "Elixir of the Phalanx": [
-     0.44,
+     0.58,
      1.0
     ],
     "Fire Power": [
-     0.62,
+     0.78,
      1.0
     ],
     "Flurry": [
      1.0,
-     0.84
+     0.85
     ],
     "Gift of the Wild": [
-     0.82,
+     0.93,
      1.0
     ],
     "Greater Arcane Elixir": [
-     0.98,
+     1.0,
      1.0
     ],
     "Greater Blessing of Kings": [
-     0.6,
+     0.75,
      1.0
     ],
     "Greater Blessing of Might": [
-     0.34,
+     0.53,
      1.0
     ],
     "Greater Blessing of Wisdom": [
-     0.3,
+     0.42,
      1.0
     ],
     "Greater Strength": [
-     0.36,
+     0.38,
      1.0
     ],
     "Holy Strength": [
-     0.68,
-     0.47
+     0.6,
+     0.52
     ],
     "Improved Stormstrike": [
      1.0,
      1.0
+    ],
+    "Inspiration": [
+     0.25,
+     0.07
     ],
     "Juju Power": [
      0.52,
      1.0
     ],
     "Leader of the Pack": [
-     0.34,
-     0.99
+     0.38,
+     1.0
     ],
     "Lightning Shield": [
-     0.74,
-     0.96
+     0.82,
+     0.92
     ],
     "Maelstrom Ready!": [
      1.0,
@@ -6075,39 +7161,39 @@
      1.0
     ],
     "Power Word: Shield": [
-     0.44,
+     0.53,
      0.18
     ],
     "Prayer of Fortitude": [
-     0.78,
+     0.88,
      1.0
     ],
     "Prayer of Mending": [
-     0.78,
-     0.03
+     0.75,
+     0.02
     ],
     "Prayer of Shadow Protection": [
-     0.7,
+     0.75,
      1.0
     ],
     "Prayer of Spirit": [
-     0.78,
+     0.88,
      1.0
     ],
     "Rage of the Farseer": [
      1.0,
-     0.2
+     0.19
     ],
     "Rejuvenation": [
-     0.58,
-     0.16
+     0.52,
+     0.17
     ],
     "Renew": [
-     0.42,
-     0.15
+     0.47,
+     0.17
     ],
     "Rumsey Rum Black Label": [
-     0.38,
+     0.28,
      1.0
     ],
     "Shamanistic Focus": [
@@ -6119,154 +7205,150 @@
      1.0
     ],
     "The Furious Storm": [
-     0.76,
-     0.27
+     0.72,
+     0.28
     ],
     "Well Fed": [
-     0.46,
+     0.58,
      1.0
     ],
     "Well Fed XP Boost": [
-     0.98,
+     1.0,
      1.0
     ],
     "Wild Growth": [
-     0.56,
+     0.58,
      0.07
     ],
     "Winterfall Firewater": [
-     0.86,
+     0.85,
      1.0
     ]
    },
    "debuffs": {
     "Bane of Agony": [
      0.92,
-     0.95
+     0.97
     ],
     "Blackhand's Breadth": [
-     1.0,
-     0.28
+     0.98,
+     0.32
     ],
     "Consecration": [
-     0.96,
-     0.88
+     1.0,
+     0.91
     ],
     "Corruption": [
-     0.92,
-     0.95
+     0.93,
+     0.97
     ],
     "Curse of the Elements": [
-     0.92,
+     0.95,
      0.99
     ],
     "Deadly Poison IV": [
-     0.9,
-     0.92
+     0.92,
+     0.95
     ],
     "Death Mark": [
-     0.8,
-     0.52
+     0.85,
+     0.53
     ],
     "Deep Wound": [
-     0.84,
+     0.85,
      0.98
     ],
     "Demoralizing Shout": [
-     0.64,
-     0.8
+     0.7,
+     0.78
     ],
     "Devouring Plague": [
-     0.68,
+     0.65,
      0.9
     ],
     "Faerie Fire": [
-     0.98,
-     0.94
+     0.95,
+     0.96
     ],
     "Flame Shock": [
      1.0,
-     0.89
+     0.93
     ],
     "Garrote": [
-     0.86,
-     0.92
+     0.88,
+     0.94
     ],
     "Gift of Arthas": [
      0.9,
-     0.95
+     0.94
     ],
     "Hemorrhage": [
-     0.8,
+     0.85,
      0.98
     ],
     "Hunter's Mark": [
-     0.82,
+     0.8,
      0.99
     ],
     "Ignite": [
-     0.84,
-     0.3
-    ],
-    "Insect Swarm": [
-     0.52,
-     0.82
+     0.92,
+     0.38
     ],
     "Judgement of Fury": [
      0.7,
-     0.17
+     0.15
     ],
     "Judgement of Wisdom": [
-     0.92,
+     0.95,
      0.99
     ],
     "Judgement of the Crusader": [
-     0.7,
+     0.78,
      0.99
     ],
     "Mind Flay": [
-     0.66,
-     0.48
+     0.63,
+     0.5
     ],
     "Pyroblast": [
-     0.86,
-     0.61
+     0.92,
+     0.67
     ],
     "Rake": [
-     0.74,
-     0.84
+     0.7,
+     0.87
     ],
     "Rend": [
-     0.74,
-     0.65
+     0.82,
+     0.6
     ],
     "Rip": [
-     0.74,
-     0.76
+     0.7,
+     0.79
     ],
     "Rupture": [
-     0.8,
+     0.85,
      0.9
     ],
     "Serpent Sting": [
      0.8,
-     0.95
+     0.91
     ],
     "Shadow Vulnerability": [
-     0.66,
+     0.75,
      0.14
     ],
     "Shadow Weaving": [
-     0.66,
+     0.63,
      0.99
     ],
     "Shadow Word: Pain": [
-     0.72,
-     0.94
+     0.68,
+     0.96
     ],
     "Siphon Life": [
      0.92,
-     0.92
+     0.95
     ],
     "Stormstrike": [
      1.0,
@@ -6276,24 +7358,28 @@
      1.0,
      0.98
     ],
+    "Taunt": [
+     0.5,
+     0.03
+    ],
     "Thunder Clap": [
-     0.58,
+     0.65,
      0.81
     ],
     "Vampiric Embrace": [
-     0.6,
+     0.55,
      0.7
     ],
     "Wrack": [
      0.92,
-     0.6
+     0.65
     ]
    },
    "enchants": {
     "Back": [
      [
       "+5 Agility",
-      0.84
+      0.82
      ]
     ],
     "Chest": [
@@ -6313,65 +7399,65 @@
      ],
      [
       "Agility +7",
-      0.2
+      0.18
      ]
     ],
     "Hands": [
      [
       "Haste +1%",
-      0.72
+      0.71
      ],
      [
       "Strength +10",
-      0.18
+      0.2
      ]
     ],
     "Head": [
      [
       "Attack Speed +1%",
-      0.91
+      0.9
      ]
     ],
     "Legs": [
      [
       "Attack Speed +1%",
-      0.85
+      0.86
      ]
     ],
     "Main hand": [
      [
       "Crusader",
-      0.78
+      0.71
      ],
      [
       "+65 Spell Power",
-      0.21
+      0.29
      ]
     ],
     "Neck": [
      [
       "Strength +5",
-      0.9
+      0.86
      ],
      [
       "+6 Spell Power",
-      0.1
+      0.14
      ]
     ],
     "Shoulder": [
      [
       "+5 Nature Resistance",
-      0.17
+      0.13
      ]
     ],
     "Wrist": [
      [
       "Strength +9",
-      0.44
+      0.4
      ],
      [
       "+16 Spell Power",
-      0.29
+      0.33
      ],
      [
       "Strength +7",
@@ -6379,21 +7465,252 @@
      ]
     ]
    },
-   "kills": 50,
-   "ranks": 500,
+   "kills": 60,
+   "ranks": 2300,
    "temporary": {
     "Main hand": [
      [
-      "Shadow Oil",
-      0.58
+      "Critical +2%",
+      0.38
      ],
      [
-      "Critical +2%",
-      0.21
+      "Shadow Oil",
+      0.3
      ],
      [
       "Wizard Oil",
+      0.23
+     ]
+    ]
+   }
+  },
+  "SHAMAN/Restoration": {
+   "buffs": {
+    "Ancestral Fortitude": [
+     0.75,
+     0.19
+    ],
+    "Arcane Brilliance": [
+     0.8,
+     1.0
+    ],
+    "Battle Shout": [
+     0.42,
+     0.98
+    ],
+    "Blessing of Wisdom": [
+     0.33,
+     1.0
+    ],
+    "Distilled Wisdom": [
+     1.0,
+     1.0
+    ],
+    "Elixir of the Mongoose": [
+     0.78,
+     1.0
+    ],
+    "Elixir of the Phalanx": [
+     0.35,
+     1.0
+    ],
+    "Gift of the Wild": [
+     0.85,
+     1.0
+    ],
+    "Greater Blessing of Kings": [
+     0.72,
+     1.0
+    ],
+    "Greater Blessing of Wisdom": [
+     0.57,
+     1.0
+    ],
+    "Innervate": [
+     0.35,
+     0.09
+    ],
+    "Insight": [
+     0.57,
+     0.22
+    ],
+    "Leader of the Pack": [
+     0.57,
+     0.98
+    ],
+    "Moonkin Aura": [
+     0.25,
+     0.55
+    ],
+    "Nature's Swiftness": [
+     0.95,
+     0.0
+    ],
+    "Power Word: Shield": [
+     0.3,
+     0.15
+    ],
+    "Prayer of Fortitude": [
+     0.92,
+     1.0
+    ],
+    "Prayer of Mending": [
+     0.42,
+     0.01
+    ],
+    "Prayer of Shadow Protection": [
+     0.77,
+     1.0
+    ],
+    "Prayer of Spirit": [
+     0.92,
+     1.0
+    ],
+    "Rejuvenation": [
+     0.28,
+     0.15
+    ],
+    "Renew": [
+     0.32,
+     0.17
+    ],
+    "Riptide": [
+     0.25,
+     0.14
+    ],
+    "Second Wind": [
+     0.28,
+     0.08
+    ],
+    "Serenity": [
+     0.6,
+     0.09
+    ],
+    "Water Shield": [
+     0.97,
+     0.6
+    ],
+    "Well Fed": [
+     0.92,
+     1.0
+    ],
+    "Well Fed XP Boost": [
+     0.93,
+     1.0
+    ]
+   },
+   "debuffs": {},
+   "enchants": {
+    "Back": [
+     [
+      "+5 All Resistances",
+      0.46
+     ]
+    ],
+    "Chest": [
+     [
+      "Intellect +10",
+      0.45
+     ],
+     [
+      "Intellect +8",
+      0.19
+     ],
+     [
+      "Spell Power +6 and Armor +40",
       0.12
+     ]
+    ],
+    "Feet": [
+     [
+      "Speed Increase",
+      0.45
+     ],
+     [
+      "Spell Power +6 and Armor +40",
+      0.27
+     ]
+    ],
+    "Hands": [
+     [
+      "Haste +1%",
+      0.4
+     ],
+     [
+      "Spell Power +6 and Armor +40",
+      0.39
+     ],
+     [
+      "Spell Power +5 and Armor +32",
+      0.11
+     ]
+    ],
+    "Head": [
+     [
+      "Healing and Spell Damage +8",
+      0.49
+     ]
+    ],
+    "Legs": [
+     [
+      "Spell Power +6 and Armor +40",
+      0.38
+     ],
+     [
+      "Healing and Spell Damage +8",
+      0.22
+     ],
+     [
+      "Spell Power +5 and Armor +32",
+      0.14
+     ]
+    ],
+    "Main hand": [
+     [
+      "Insight",
+      0.69
+     ],
+     [
+      "Healing Spells +100, Damage Spells +34",
+      0.22
+     ]
+    ],
+    "Neck": [
+     [
+      "Healing Spells +11, Damage Spells +4",
+      1.0
+     ]
+    ],
+    "Off hand": [
+     [
+      "+6 Intellect and +5 Spirit",
+      0.7
+     ]
+    ],
+    "Shoulder": [
+     [
+      "+5 Nature Resistance",
+      0.11
+     ]
+    ],
+    "Wrist": [
+     [
+      "Healing Spells +24",
+      0.71
+     ],
+     [
+      "Healing Spells +16, Damage Spells +6",
+      0.14
+     ]
+    ]
+   },
+   "kills": 60,
+   "ranks": 2300,
+   "temporary": {
+    "Main hand": [
+     [
+      "Lesser Mana Oil",
+      0.88
      ]
     ]
    }
@@ -6402,42 +7719,42 @@
    "buffs": {
     "Amplify Curse": [
      1.0,
-     0.0
+     0.01
     ],
     "Analyzing Weaknesses": [
-     0.88,
-     0.12
+     0.87,
+     0.11
     ],
     "Ancestral Fortitude": [
-     0.48,
-     0.14
+     0.42,
+     0.16
     ],
     "Arcane Brilliance": [
-     0.62,
+     0.65,
      1.0
     ],
     "Battle Shout": [
-     0.35,
-     0.98
+     0.37,
+     0.97
     ],
     "Blood Fury": [
-     0.42,
+     0.52,
      0.14
     ],
     "Elixir of Greater Fortitude": [
-     0.53,
+     0.5,
      1.0
     ],
     "Elixir of the Mongoose": [
-     0.88,
+     0.87,
      1.0
     ],
     "Elixir of the Phalanx": [
-     0.28,
+     0.35,
      1.0
     ],
     "Fire Power": [
-     0.33,
+     0.3,
      1.0
     ],
     "Gift of the Wild": [
@@ -6449,59 +7766,55 @@
      1.0
     ],
     "Greater Blessing of Kings": [
-     0.75,
+     0.8,
      1.0
     ],
     "Greater Blessing of Wisdom": [
-     0.72,
-     1.0
-    ],
-    "Headmaster's Charge": [
-     0.25,
+     0.75,
      1.0
     ],
     "Hellfire": [
-     0.48,
-     0.05
+     0.43,
+     0.08
     ],
     "Leader of the Pack": [
-     0.38,
-     0.99
+     0.42,
+     0.96
     ],
     "Major Spellblasting Potion": [
-     0.93,
-     0.26
+     0.92,
+     0.28
     ],
     "Power Word: Shield": [
      0.58,
      0.19
     ],
     "Prayer of Fortitude": [
-     0.85,
+     0.9,
      1.0
     ],
     "Prayer of Mending": [
-     0.65,
-     0.04
+     0.57,
+     0.03
     ],
     "Prayer of Shadow Protection": [
-     0.72,
+     0.78,
      1.0
     ],
     "Prayer of Spirit": [
-     0.85,
+     0.9,
      1.0
     ],
     "Rejuvenation": [
      0.57,
-     0.2
+     0.22
     ],
     "Renew": [
-     0.47,
+     0.42,
      0.16
     ],
     "Rumsey Rum Black Label": [
-     0.42,
+     0.28,
      1.0
     ],
     "Shadow Power": [
@@ -6509,11 +7822,15 @@
      1.0
     ],
     "Shadow Trance": [
-     0.98,
-     0.11
+     1.0,
+     0.12
     ],
     "Supreme Power": [
      1.0,
+     1.0
+    ],
+    "Troll's Blood Elixir": [
+     0.25,
      1.0
     ],
     "Well Fed": [
@@ -6525,7 +7842,7 @@
      1.0
     ],
     "Wild Growth": [
-     0.45,
+     0.42,
      0.07
     ]
    },
@@ -6535,8 +7852,8 @@
      0.97
     ],
     "Blackhand's Breadth": [
-     0.98,
-     0.3
+     1.0,
+     0.31
     ],
     "Consecration": [
      0.98,
@@ -6544,50 +7861,50 @@
     ],
     "Corruption": [
      1.0,
-     0.97
+     0.98
     ],
     "Curse of the Elements": [
-     0.98,
+     1.0,
      0.99
     ],
     "Deadly Poison IV": [
-     0.87,
+     0.88,
      0.96
     ],
     "Death Mark": [
-     0.83,
+     0.82,
      0.53
     ],
     "Deep Wound": [
-     0.85,
+     0.87,
      0.98
     ],
     "Demoralizing Shout": [
-     0.72,
-     0.68
+     0.65,
+     0.69
     ],
     "Devouring Plague": [
-     0.73,
-     0.9
+     0.67,
+     0.89
     ],
     "Faerie Fire": [
      0.97,
      0.94
     ],
     "Flame Shock": [
-     0.9,
-     0.95
+     0.93,
+     0.92
     ],
     "Garrote": [
-     0.85,
-     0.93
+     0.87,
+     0.94
     ],
     "Gift of Arthas": [
-     0.97,
-     0.93
+     0.95,
+     0.94
     ],
     "Hemorrhage": [
-     0.83,
+     0.82,
      0.98
     ],
     "Hunter's Mark": [
@@ -6595,48 +7912,48 @@
      0.99
     ],
     "Ignite": [
-     0.75,
-     0.36
+     0.73,
+     0.35
     ],
     "Insect Swarm": [
-     0.68,
-     0.85
+     0.63,
+     0.88
     ],
     "Judgement of Fury": [
-     0.63,
+     0.65,
      0.14
     ],
     "Judgement of Wisdom": [
-     0.93,
+     0.95,
      0.99
     ],
     "Judgement of the Crusader": [
-     0.75,
+     0.78,
      0.99
     ],
     "Mind Flay": [
-     0.72,
-     0.48
+     0.65,
+     0.5
     ],
     "Moonfire": [
-     0.67,
+     0.58,
      0.88
     ],
     "Pyroblast": [
      0.73,
-     0.61
+     0.6
     ],
     "Rake": [
-     0.82,
+     0.77,
      0.83
     ],
     "Rend": [
-     0.8,
-     0.67
+     0.78,
+     0.69
     ],
     "Rip": [
-     0.82,
-     0.76
+     0.77,
+     0.79
     ],
     "Rupture": [
      0.85,
@@ -6644,27 +7961,27 @@
     ],
     "Serpent Sting": [
      0.95,
-     0.93
+     0.91
     ],
     "Shadow Vulnerability": [
-     0.9,
-     0.15
+     0.92,
+     0.18
     ],
     "Shadow Weaving": [
-     0.72,
+     0.65,
      0.99
     ],
     "Shadow Word: Pain": [
-     0.78,
-     0.94
+     0.7,
+     0.93
     ],
     "Siphon Life": [
      1.0,
-     0.95
+     0.93
     ],
     "Stormstrike": [
-     0.87,
-     0.47
+     0.9,
+     0.46
     ],
     "Sunder Armor": [
      0.95,
@@ -6672,42 +7989,42 @@
     ],
     "Taunt": [
      0.52,
-     0.04
+     0.03
     ],
     "Thunder Clap": [
-     0.68,
-     0.77
+     0.63,
+     0.76
     ],
     "Vampiric Embrace": [
-     0.57,
-     0.79
+     0.55,
+     0.74
     ],
     "Wrack": [
      1.0,
-     0.71
+     0.69
     ]
    },
    "enchants": {
     "Back": [
      [
       "+5 All Resistances",
-      0.42
+      0.41
      ]
     ],
     "Chest": [
      [
       "Spell Power +6 and Armor +40",
-      0.93
+      0.94
      ]
     ],
     "Feet": [
      [
       "Speed Increase",
-      0.54
+      0.52
      ],
      [
       "Spell Power +6 and Armor +40",
-      0.38
+      0.4
      ]
     ],
     "Hands": [
@@ -6725,7 +8042,7 @@
     "Legs": [
      [
       "Healing and Spell Damage +8",
-      0.58
+      0.59
      ],
      [
       "Spell Power +6 and Armor +40",
@@ -6735,11 +8052,11 @@
     "Main hand": [
      [
       "+65 Spell Power",
-      0.8
+      0.81
      ],
      [
       "Spell Power +30",
-      0.15
+      0.16
      ]
     ],
     "Neck": [
@@ -6751,7 +8068,7 @@
     "Off hand": [
      [
       "+6 Intellect and +5 Spirit",
-      0.59
+      0.57
      ],
      [
       "+9 Intellect",
@@ -6760,8 +8077,12 @@
     ],
     "Shoulder": [
      [
+      "+5 Fire Resistance",
+      0.11
+     ],
+     [
       "+5 Nature Resistance",
-      0.12
+      0.11
      ]
     ],
     "Wrist": [
@@ -6777,7 +8098,7 @@
     "Main hand": [
      [
       "Wizard Oil",
-      0.97
+      0.98
      ]
     ]
    }
@@ -6785,44 +8106,40 @@
   "WARLOCK/Demonology": {
    "buffs": {
     "1.60.0 - Item - Tier 1 - Warlock 2P Bonus - Hit": [
-     0.37,
+     0.47,
      1.0
     ],
     "Analyzing Weaknesses": [
-     0.59,
+     0.7,
      0.04
     ],
     "Ancestral Fortitude": [
-     0.47,
-     0.14
+     0.4,
+     0.13
     ],
     "Arcane Brilliance": [
      0.78,
      1.0
     ],
     "Battle Shout": [
-     0.42,
+     0.37,
      0.98
     ],
     "Blessing of Kings": [
      0.27,
      1.0
     ],
-    "Blessing of Wisdom": [
-     0.25,
-     1.0
-    ],
     "Blood Fury": [
-     0.46,
+     0.48,
      0.12
     ],
     "Blood Pact": [
-     0.32,
-     0.92
+     0.37,
+     0.75
     ],
     "Decimation": [
      1.0,
-     0.3
+     0.31
     ],
     "Demonic Brand": [
      1.0,
@@ -6837,19 +8154,23 @@
      1.0
     ],
     "Elixir of Greater Fortitude": [
-     0.39,
+     0.32,
      1.0
     ],
     "Elixir of the Mongoose": [
-     0.86,
+     0.83,
+     1.0
+    ],
+    "Elixir of the Phalanx": [
+     0.25,
      1.0
     ],
     "Fire Power": [
-     0.78,
+     0.8,
      1.0
     ],
     "Gift of the Wild": [
-     0.88,
+     0.95,
      1.0
     ],
     "Greater Arcane Elixir": [
@@ -6857,63 +8178,59 @@
      1.0
     ],
     "Greater Blessing of Kings": [
-     0.56,
+     0.67,
      1.0
     ],
     "Greater Blessing of Wisdom": [
-     0.51,
+     0.67,
      1.0
     ],
     "Hellfire": [
-     0.61,
-     0.1
-    ],
-    "Inspiration": [
-     0.29,
-     0.09
+     0.53,
+     0.11
     ],
     "Leader of the Pack": [
-     0.39,
+     0.37,
      0.99
     ],
     "Major Spellblasting Potion": [
-     0.49,
+     0.6,
      0.22
     ],
     "Power Word: Shield": [
-     0.47,
-     0.1
+     0.57,
+     0.16
     ],
     "Prayer of Fortitude": [
-     0.88,
+     0.97,
      1.0
     ],
     "Prayer of Mending": [
-     0.69,
-     0.04
+     0.72,
+     0.03
     ],
     "Prayer of Shadow Protection": [
-     0.66,
+     0.75,
      1.0
     ],
     "Prayer of Spirit": [
-     0.88,
+     0.95,
      1.0
     ],
     "Regrowth": [
-     0.25,
-     0.1
+     0.3,
+     0.12
     ],
     "Rejuvenation": [
-     0.8,
-     0.17
+     0.82,
+     0.19
     ],
     "Renew": [
-     0.51,
-     0.23
+     0.5,
+     0.19
     ],
     "Revelation": [
-     0.44,
+     0.32,
      0.06
     ],
     "Rumsey Rum Black Label": [
@@ -6937,173 +8254,173 @@
      1.0
     ],
     "Wild Growth": [
-     0.54,
-     0.09
+     0.67,
+     0.08
     ]
    },
    "debuffs": {
     "Bane of Agony": [
-     0.9,
-     0.91
+     0.88,
+     0.92
     ],
     "Bane of Doom": [
-     0.93,
-     0.72
+     0.97,
+     0.69
     ],
     "Blackhand's Breadth": [
      0.93,
-     0.27
+     0.28
     ],
     "Consecration": [
      0.93,
-     0.88
+     0.86
     ],
     "Corruption": [
-     0.97,
-     0.92
+     0.95,
+     0.93
     ],
     "Curse of the Elements": [
-     0.98,
+     1.0,
      0.99
     ],
     "Deadly Poison IV": [
-     0.85,
+     0.92,
      0.95
     ],
     "Death Mark": [
-     0.71,
-     0.5
+     0.83,
+     0.51
     ],
     "Deep Wound": [
-     0.93,
+     0.9,
      0.98
     ],
     "Demonic Brand": [
      1.0,
-     0.85
+     0.81
     ],
     "Demoralizing Shout": [
-     0.8,
-     0.71
+     0.78,
+     0.66
     ],
     "Devouring Plague": [
-     0.71,
-     0.88
+     0.57,
+     0.87
     ],
     "Faerie Fire": [
-     0.93,
-     0.93
+     0.88,
+     0.92
     ],
     "Flame Shock": [
-     0.92,
-     0.85
+     0.95,
+     0.91
     ],
     "Garrote": [
-     0.85,
+     0.92,
      0.91
     ],
     "Gift of Arthas": [
-     0.69,
-     0.94
+     0.78,
+     0.88
     ],
     "Hemorrhage": [
-     0.73,
+     0.83,
      0.98
     ],
     "Hunter's Mark": [
-     0.83,
+     0.88,
      0.99
     ],
     "Ignite": [
-     0.83,
-     0.28
+     0.8,
+     0.33
     ],
     "Immolate": [
-     0.68,
+     0.63,
      0.76
     ],
     "Judgement of Fury": [
-     0.56,
-     0.17
+     0.62,
+     0.2
     ],
     "Judgement of Wisdom": [
-     0.83,
-     0.99
+     0.92,
+     0.98
     ],
     "Judgement of the Crusader": [
-     0.75,
+     0.7,
      0.99
     ],
     "Mind Flay": [
-     0.68,
+     0.55,
      0.48
     ],
+    "Moonfire": [
+     0.5,
+     0.76
+    ],
     "Pyroblast": [
-     0.81,
-     0.61
+     0.8,
+     0.66
     ],
     "Rake": [
-     0.59,
+     0.53,
      0.85
     ],
     "Rend": [
-     0.86,
-     0.65
+     0.83,
+     0.6
     ],
     "Rip": [
-     0.59,
-     0.77
+     0.53,
+     0.78
     ],
     "Rupture": [
-     0.73,
+     0.83,
      0.87
     ],
     "Serpent Sting": [
-     0.88,
-     0.91
+     0.92,
+     0.9
     ],
     "Shadow Vulnerability": [
-     0.66,
-     0.36
+     0.68,
+     0.38
     ],
     "Shadow Weaving": [
-     0.68,
+     0.55,
      0.99
     ],
     "Shadow Word: Pain": [
-     0.78,
+     0.63,
      0.92
     ],
     "Siphon Life": [
-     0.53,
-     0.89
+     0.57,
+     0.92
     ],
     "Stormstrike": [
-     0.78,
-     0.42
+     0.88,
+     0.41
     ],
     "Sunder Armor": [
-     0.98,
+     0.97,
      0.98
     ],
     "Thunder Clap": [
-     0.71,
-     0.86
-    ],
-    "Vampiric Embrace": [
-     0.54,
-     0.73
+     0.68,
+     0.85
     ],
     "Wrack": [
-     0.53,
-     0.57
+     0.57,
+     0.6
     ]
    },
    "enchants": {
     "Back": [
      [
       "+5 All Resistances",
-      0.37
+      0.36
      ]
     ],
     "Chest": [
@@ -7119,7 +8436,7 @@
     "Feet": [
      [
       "Speed Increase",
-      0.55
+      0.58
      ],
      [
       "Spell Power +6 and Armor +40",
@@ -7129,45 +8446,49 @@
     "Hands": [
      [
       "Spell Power +6 and Armor +40",
-      0.6
+      0.57
      ],
      [
       "Haste +1%",
-      0.26
+      0.3
      ],
      [
       "Spell Power +5 and Armor +32",
-      0.12
+      0.11
      ]
     ],
     "Head": [
      [
       "Healing and Spell Damage +8",
-      0.8
+      0.77
      ]
     ],
     "Legs": [
      [
       "Spell Power +6 and Armor +40",
-      0.46
+      0.45
      ],
      [
       "Healing and Spell Damage +8",
-      0.34
+      0.33
      ],
      [
       "Spell Power +5 and Armor +32",
-      0.14
+      0.15
      ]
     ],
     "Main hand": [
      [
       "+65 Spell Power",
-      0.5
+      0.55
      ],
      [
       "Revelation",
-      0.41
+      0.34
+     ],
+     [
+      "Spell Power +30",
+      0.1
      ]
     ],
     "Neck": [
@@ -7179,18 +8500,18 @@
     "Off hand": [
      [
       "+6 Intellect and +5 Spirit",
-      0.47
+      0.48
      ]
     ],
     "Wrist": [
      [
       "+16 Spell Power",
-      0.9
+      0.92
      ]
     ]
    },
-   "kills": 59,
-   "ranks": 2209,
+   "kills": 60,
+   "ranks": 2215,
    "temporary": {
     "Main hand": [
      [
@@ -7203,43 +8524,43 @@
   "WARLOCK/Destruction": {
    "buffs": {
     "1.60.0 - Item - Tier 1 - Warlock 2P Bonus - Hit": [
-     0.34,
+     0.49,
      1.0
     ],
     "Analyzing Weaknesses": [
-     0.64,
-     0.05
+     0.75,
+     0.04
     ],
     "Ancestral Fortitude": [
-     0.42,
+     0.45,
      0.16
     ],
     "Arcane Brilliance": [
-     0.76,
+     0.9,
      1.0
     ],
     "Battle Shout": [
-     0.54,
+     0.49,
      0.97
     ],
-    "Blessing of Kings": [
-     0.28,
+    "Blessing of Wisdom": [
+     0.27,
      1.0
     ],
     "Elixir of Greater Fortitude": [
-     0.3,
+     0.31,
      1.0
     ],
     "Elixir of the Mongoose": [
-     0.84,
+     0.86,
      1.0
     ],
     "Elixir of the Phalanx": [
-     0.3,
+     0.47,
      1.0
     ],
     "Fire Power": [
-     0.88,
+     0.96,
      1.0
     ],
     "Fire and Brimstone": [
@@ -7250,84 +8571,84 @@
      1.0,
      0.93
     ],
+    "Frost Resistance Aura": [
+     0.25,
+     0.74
+    ],
     "Gift of the Wild": [
-     0.88,
+     0.92,
      1.0
     ],
     "Greater Arcane Elixir": [
-     0.98,
+     0.96,
      1.0
     ],
     "Greater Blessing of Kings": [
-     0.58,
+     0.73,
      1.0
     ],
     "Greater Blessing of Wisdom": [
-     0.66,
+     0.55,
      1.0
     ],
     "Hellfire": [
-     0.48,
+     0.53,
      0.14
     ],
     "Inspiration": [
-     0.32,
+     0.33,
      0.09
     ],
     "Leader of the Pack": [
-     0.52,
-     0.98
+     0.51,
+     0.94
     ],
     "Major Spellblasting Potion": [
-     0.56,
+     0.45,
      0.27
     ],
-    "Moonkin Aura": [
-     0.28,
-     0.55
-    ],
     "Power Word: Shield": [
-     0.36,
+     0.39,
      0.11
     ],
     "Prayer of Fortitude": [
-     0.84,
+     0.9,
      1.0
     ],
     "Prayer of Mending": [
-     0.76,
-     0.04
+     0.8,
+     0.05
     ],
     "Prayer of Shadow Protection": [
-     0.64,
+     0.69,
      1.0
     ],
     "Prayer of Spirit": [
-     0.84,
+     0.9,
      1.0
     ],
     "Regrowth": [
-     0.36,
-     0.16
+     0.43,
+     0.17
     ],
     "Rejuvenation": [
-     0.8,
-     0.3
+     0.75,
+     0.25
     ],
     "Renew": [
-     0.58,
-     0.29
+     0.65,
+     0.27
     ],
     "Revelation": [
-     0.5,
-     0.05
+     0.41,
+     0.06
     ],
     "Shadow": [
      1.0,
      0.93
     ],
     "Shadow Power": [
-     0.78,
+     0.84,
      1.0
     ],
     "Shadow and Flame": [
@@ -7339,34 +8660,34 @@
      1.0
     ],
     "Troll's Blood Elixir": [
-     0.34,
+     0.37,
      1.0
     ],
     "Well Fed": [
-     1.0,
+     0.98,
      1.0
     ],
     "Well Fed XP Boost": [
-     1.0,
+     0.98,
      1.0
     ],
     "Wild Growth": [
-     0.5,
-     0.06
+     0.47,
+     0.07
     ]
    },
    "debuffs": {
     "Bane of Agony": [
-     0.9,
-     0.95
+     0.82,
+     0.91
     ],
     "Bane of Doom": [
      0.86,
-     0.72
+     0.74
     ],
     "Blackhand's Breadth": [
      1.0,
-     0.26
+     0.27
     ],
     "Consecration": [
      0.98,
@@ -7374,222 +8695,234 @@
     ],
     "Corruption": [
      0.78,
-     0.95
+     0.93
     ],
     "Curse of the Elements": [
      1.0,
      0.99
     ],
     "Deadly Poison IV": [
-     0.98,
-     0.95
+     0.92,
+     0.96
     ],
     "Death Mark": [
-     0.84,
-     0.5
+     0.8,
+     0.52
     ],
     "Deep Wound": [
-     0.86,
+     0.84,
      0.98
     ],
     "Demoralizing Shout": [
-     0.7,
-     0.72
+     0.67,
+     0.68
     ],
     "Devouring Plague": [
-     0.68,
-     0.9
+     0.73,
+     0.84
     ],
     "Faerie Fire": [
-     0.96,
-     0.88
+     0.94,
+     0.9
+    ],
+    "Fire Vulnerability": [
+     0.51,
+     0.95
     ],
     "Flame Shock": [
-     0.86,
-     0.94
+     0.92,
+     0.93
     ],
     "Garrote": [
-     0.9,
-     0.92
-    ],
-    "Gift of Arthas": [
-     0.68,
-     0.87
-    ],
-    "Hemorrhage": [
-     0.84,
-     0.98
-    ],
-    "Hunter's Mark": [
-     0.94,
-     0.99
-    ],
-    "Ignite": [
-     0.84,
-     0.35
-    ],
-    "Immolate": [
-     1.0,
-     0.84
-    ],
-    "Insect Swarm": [
-     0.54,
-     0.83
-    ],
-    "Judgement of Fury": [
-     0.84,
-     0.18
-    ],
-    "Judgement of Wisdom": [
-     0.98,
-     0.99
-    ],
-    "Judgement of the Crusader": [
-     0.72,
-     0.99
-    ],
-    "Mind Flay": [
-     0.64,
-     0.47
-    ],
-    "Moonfire": [
-     0.58,
-     0.84
-    ],
-    "Pyroblast": [
-     0.82,
-     0.62
-    ],
-    "Rake": [
-     0.6,
-     0.77
-    ],
-    "Rend": [
-     0.76,
-     0.61
-    ],
-    "Rip": [
-     0.58,
-     0.65
-    ],
-    "Rupture": [
      0.86,
      0.91
     ],
+    "Gift of Arthas": [
+     0.71,
+     0.86
+    ],
+    "Hemorrhage": [
+     0.8,
+     0.98
+    ],
+    "Hunter's Mark": [
+     0.92,
+     0.99
+    ],
+    "Ignite": [
+     0.92,
+     0.36
+    ],
+    "Immolate": [
+     1.0,
+     0.86
+    ],
+    "Insect Swarm": [
+     0.57,
+     0.82
+    ],
+    "Judgement of Fury": [
+     0.73,
+     0.19
+    ],
+    "Judgement of Wisdom": [
+     0.92,
+     0.99
+    ],
+    "Judgement of the Crusader": [
+     0.71,
+     0.99
+    ],
+    "Mind Flay": [
+     0.69,
+     0.44
+    ],
+    "Moonfire": [
+     0.65,
+     0.84
+    ],
+    "Pyroblast": [
+     0.92,
+     0.64
+    ],
+    "Rake": [
+     0.71,
+     0.78
+    ],
+    "Rend": [
+     0.75,
+     0.46
+    ],
+    "Rip": [
+     0.71,
+     0.68
+    ],
+    "Rupture": [
+     0.8,
+     0.87
+    ],
     "Serpent Sting": [
-     0.94,
-     0.92
+     0.92,
+     0.94
     ],
     "Shadow Weaving": [
-     0.68,
+     0.71,
      0.99
     ],
     "Shadow Word: Pain": [
-     0.7,
-     0.95
+     0.73,
+     0.93
     ],
     "Shadowburn": [
      1.0,
      0.45
     ],
     "Siphon Life": [
-     0.64,
-     0.92
+     0.57,
+     0.91
     ],
     "Stormstrike": [
-     0.76,
-     0.46
+     0.9,
+     0.45
     ],
     "Sunder Armor": [
-     0.96,
+     0.94,
      0.97
     ],
+    "Taunt": [
+     0.51,
+     0.05
+    ],
     "Thunder Clap": [
-     0.7,
-     0.79
+     0.71,
+     0.8
     ],
     "Vampiric Embrace": [
-     0.62,
-     0.64
+     0.55,
+     0.62
     ],
     "Wrack": [
-     0.64,
-     0.61
+     0.57,
+     0.58
     ]
    },
    "enchants": {
     "Back": [
      [
       "+5 All Resistances",
-      0.32
+      0.37
      ]
     ],
     "Chest": [
      [
       "Spell Power +6 and Armor +40",
-      0.72
+      0.76
+     ],
+     [
+      "Spell Power +5 and Armor +32",
+      0.17
+     ]
+    ],
+    "Feet": [
+     [
+      "Speed Increase",
+      0.51
+     ],
+     [
+      "Spell Power +6 and Armor +40",
+      0.32
+     ],
+     [
+      "Spell Power +5 and Armor +32",
+      0.1
+     ]
+    ],
+    "Hands": [
+     [
+      "Spell Power +6 and Armor +40",
+      0.45
+     ],
+     [
+      "Haste +1%",
+      0.34
+     ],
+     [
+      "Spell Power +5 and Armor +32",
+      0.18
+     ]
+    ],
+    "Head": [
+     [
+      "Healing and Spell Damage +8",
+      0.69
+     ]
+    ],
+    "Legs": [
+     [
+      "Spell Power +6 and Armor +40",
+      0.44
+     ],
+     [
+      "Healing and Spell Damage +8",
+      0.29
      ],
      [
       "Spell Power +5 and Armor +32",
       0.19
      ]
     ],
-    "Feet": [
-     [
-      "Speed Increase",
-      0.47
-     ],
-     [
-      "Spell Power +6 and Armor +40",
-      0.3
-     ],
-     [
-      "Spell Power +5 and Armor +32",
-      0.12
-     ]
-    ],
-    "Hands": [
-     [
-      "Spell Power +6 and Armor +40",
-      0.4
-     ],
-     [
-      "Haste +1%",
-      0.35
-     ],
-     [
-      "Spell Power +5 and Armor +32",
-      0.2
-     ]
-    ],
-    "Head": [
-     [
-      "Healing and Spell Damage +8",
-      0.64
-     ]
-    ],
-    "Legs": [
-     [
-      "Spell Power +6 and Armor +40",
-      0.45
-     ],
-     [
-      "Healing and Spell Damage +8",
-      0.24
-     ],
-     [
-      "Spell Power +5 and Armor +32",
-      0.22
-     ]
-    ],
     "Main hand": [
      [
       "Revelation",
-      0.52
+      0.45
      ],
      [
       "+65 Spell Power",
-      0.37
+      0.41
+     ],
+     [
+      "Spell Power +30",
+      0.12
      ]
     ],
     "Neck": [
@@ -7601,64 +8934,64 @@
     "Off hand": [
      [
       "+6 Intellect and +5 Spirit",
-      0.44
+      0.5
      ]
     ],
     "Wrist": [
      [
       "+16 Spell Power",
-      0.81
+      0.87
      ]
     ]
    },
-   "kills": 50,
-   "ranks": 2200,
+   "kills": 51,
+   "ranks": 2202,
    "temporary": {
     "Main hand": [
      [
       "Wizard Oil",
-      0.91
+      0.93
      ]
     ]
    }
   },
   "WARRIOR/Arms": {
    "buffs": {
+    "1.60.0 - Item - Tier 1 - Warrior - Arms/Fury 2P Bonus - Haste": [
+     0.25,
+     1.0
+    ],
     "Ancestral Fortitude": [
-     0.65,
-     0.22
+     0.55,
+     0.24
     ],
     "Arcane Brilliance": [
-     0.72,
+     0.75,
      1.0
     ],
     "Battle Shout": [
-     0.52,
+     0.4,
      1.0
     ],
     "Battle Stance": [
      1.0,
-     0.95
-    ],
-    "Berserker Rage": [
-     0.27,
-     0.07
+     0.92
     ],
     "Berserker Stance": [
-     0.97,
-     0.06
+     0.95,
+     0.09
     ],
     "Bloodrage": [
      1.0,
      0.15
     ],
     "Bloodthrill": [
-     1.0,
+     0.98,
      0.12
     ],
     "Destiny": [
-     0.7,
-     0.53
+     0.55,
+     0.55
     ],
     "Elixir of the Mongoose": [
      1.0,
@@ -7669,107 +9002,111 @@
      1.0
     ],
     "Enrage": [
-     0.4,
-     0.22
+     0.47,
+     0.18
     ],
     "Flask of Natural Aggression": [
-     0.77,
+     0.85,
      1.0
     ],
     "Gift of the Wild": [
-     0.9,
+     0.95,
      1.0
     ],
     "Greater Blessing of Kings": [
-     0.73,
-     1.0
-    ],
-    "Greater Blessing of Might": [
      0.8,
      1.0
     ],
+    "Greater Blessing of Might": [
+     0.87,
+     1.0
+    ],
     "Greater Strength": [
-     0.38,
+     0.42,
      1.0
     ],
     "Holy Strength": [
      1.0,
-     0.62
+     0.61
     ],
     "Inspiration": [
-     0.27,
-     0.07
-    ],
-    "Juju Power": [
-     0.62,
-     1.0
-    ],
-    "Leader of the Pack": [
-     0.4,
-     0.98
-    ],
-    "Mighty Rage": [
-     0.9,
-     0.15
-    ],
-    "Power Word: Shield": [
-     0.47,
-     0.2
-    ],
-    "Prayer of Fortitude": [
-     0.93,
-     1.0
-    ],
-    "Prayer of Mending": [
-     0.83,
-     0.03
-    ],
-    "Prayer of Shadow Protection": [
-     0.85,
-     1.0
-    ],
-    "Prayer of Spirit": [
-     0.92,
-     1.0
-    ],
-    "Reckless Swings": [
-     0.65,
-     0.17
-    ],
-    "Recklessness": [
-     0.62,
-     0.11
-    ],
-    "Regrowth": [
-     0.25,
-     0.16
-    ],
-    "Rejuvenation": [
-     0.65,
-     0.2
-    ],
-    "Renew": [
-     0.6,
-     0.23
-    ],
-    "Riptide": [
-     0.27,
+     0.28,
      0.09
     ],
-    "Rumsey Rum Black Label": [
+    "Juju Power": [
      0.58,
      1.0
     ],
-    "Sweeping Strikes": [
-     0.67,
+    "Leader of the Pack": [
+     0.37,
+     0.99
+    ],
+    "Mighty Rage": [
+     0.95,
      0.15
     ],
-    "Troll's Blood Elixir": [
-     0.32,
+    "Power Word: Shield": [
+     0.57,
+     0.18
+    ],
+    "Prayer of Fortitude": [
+     0.97,
      1.0
     ],
+    "Prayer of Mending": [
+     0.8,
+     0.04
+    ],
+    "Prayer of Shadow Protection": [
+     0.82,
+     1.0
+    ],
+    "Prayer of Spirit": [
+     0.93,
+     1.0
+    ],
+    "Reckless Swings": [
+     0.75,
+     0.18
+    ],
+    "Recklessness": [
+     0.72,
+     0.11
+    ],
+    "Regrowth": [
+     0.35,
+     0.2
+    ],
+    "Rejuvenation": [
+     0.77,
+     0.16
+    ],
+    "Renew": [
+     0.52,
+     0.22
+    ],
+    "Riptide": [
+     0.27,
+     0.1
+    ],
+    "Rumsey Rum Black Label": [
+     0.67,
+     1.0
+    ],
+    "Sweeping Strikes": [
+     0.65,
+     0.16
+    ],
+    "Troll's Blood Elixir": [
+     0.33,
+     1.0
+    ],
+    "Victorious": [
+     0.28,
+     0.05
+    ],
     "Well Fed": [
-     0.98,
+     1.0,
      1.0
     ],
     "Well Fed XP Boost": [
@@ -7777,42 +9114,42 @@
      1.0
     ],
     "Wild Growth": [
-     0.58,
-     0.08
+     0.63,
+     0.09
     ],
     "Winterfall Firewater": [
-     0.87,
+     0.9,
      1.0
     ]
    },
    "debuffs": {
     "Bane of Agony": [
-     0.92,
-     0.95
+     0.88,
+     0.96
     ],
     "Blackhand's Breadth": [
-     0.93,
-     0.26
+     0.97,
+     0.29
     ],
     "Consecration": [
      0.95,
-     0.91
+     0.88
     ],
     "Corruption": [
-     0.92,
-     0.95
+     0.88,
+     0.96
     ],
     "Curse of the Elements": [
-     0.85,
+     0.87,
      0.99
     ],
     "Deadly Poison IV": [
-     0.83,
-     0.94
+     0.78,
+     0.96
     ],
     "Death Mark": [
-     0.77,
-     0.53
+     0.73,
+     0.54
     ],
     "Deep Wound": [
      1.0,
@@ -7820,7 +9157,7 @@
     ],
     "Demoralizing Shout": [
      0.63,
-     0.8
+     0.81
     ],
     "Devouring Plague": [
      0.73,
@@ -7828,55 +9165,51 @@
     ],
     "Faerie Fire": [
      0.93,
-     0.96
+     0.97
     ],
     "Flame Shock": [
-     0.85,
-     0.92
+     0.9,
+     0.9
     ],
     "Garrote": [
-     0.83,
-     0.93
+     0.8,
+     0.95
     ],
     "Gift of Arthas": [
-     0.85,
-     0.91
+     0.9,
+     0.96
     ],
     "Hemorrhage": [
-     0.8,
+     0.77,
      0.98
     ],
     "Hunter's Mark": [
-     0.87,
-     0.99
-    ],
-    "Ignite": [
-     0.8,
-     0.29
-    ],
-    "Insect Swarm": [
-     0.5,
-     0.8
-    ],
-    "Judgement of Fury": [
-     0.63,
-     0.15
-    ],
-    "Judgement of Wisdom": [
      0.9,
      0.99
     ],
+    "Ignite": [
+     0.78,
+     0.29
+    ],
+    "Judgement of Fury": [
+     0.5,
+     0.16
+    ],
+    "Judgement of Wisdom": [
+     0.92,
+     0.99
+    ],
     "Judgement of the Crusader": [
-     0.73,
+     0.78,
      0.99
     ],
     "Mind Flay": [
-     0.68,
-     0.45
+     0.7,
+     0.46
     ],
     "Mortal Strike": [
      1.0,
-     0.92
+     0.89
     ],
     "Pyroblast": [
      0.78,
@@ -7884,112 +9217,112 @@
     ],
     "Rake": [
      0.62,
-     0.86
+     0.84
     ],
     "Rend": [
      1.0,
-     0.88
+     0.89
     ],
     "Rip": [
-     0.58,
+     0.6,
      0.79
     ],
     "Rupture": [
-     0.8,
-     0.88
+     0.77,
+     0.9
     ],
     "Serpent Sting": [
-     0.9,
+     0.92,
      0.92
     ],
     "Shadow Vulnerability": [
-     0.67,
-     0.09
+     0.6,
+     0.12
     ],
     "Shadow Weaving": [
-     0.68,
+     0.7,
      0.99
     ],
     "Shadow Word: Pain": [
-     0.78,
-     0.93
+     0.75,
+     0.94
     ],
     "Siphon Life": [
-     0.92,
+     0.88,
      0.93
     ],
     "Stormstrike": [
-     0.7,
-     0.52
+     0.83,
+     0.46
     ],
     "Sunder Armor": [
      1.0,
-     0.99
+     0.98
     ],
     "Thunder Clap": [
-     0.68,
-     0.79
+     0.62,
+     0.83
     ],
     "Vampiric Embrace": [
-     0.62,
-     0.73
+     0.58,
+     0.76
     ],
     "Wrack": [
-     0.92,
-     0.58
+     0.88,
+     0.63
     ]
    },
    "enchants": {
     "Back": [
      [
       "+5 Agility",
-      0.85
+      0.87
      ]
     ],
     "Chest": [
      [
       "All Stats +4",
-      0.47
+      0.52
      ],
      [
       "All Stats +3",
-      0.44
+      0.42
      ]
     ],
     "Feet": [
      [
       "Speed Increase",
-      0.56
+      0.58
      ],
      [
       "Agility +7",
-      0.24
+      0.27
      ]
     ],
     "Hands": [
      [
       "Strength +10",
-      0.75
+      0.77
      ]
     ],
     "Head": [
      [
       "Attack Speed +1%",
-      0.75
+      0.77
      ],
      [
       "Strength +8",
-      0.14
+      0.15
      ]
     ],
     "Legs": [
      [
       "Attack Speed +1%",
-      0.64
+      0.67
      ],
      [
       "Attack Power +10 and Armor +40",
-      0.12
+      0.1
      ]
     ],
     "Main hand": [
@@ -8001,85 +9334,93 @@
     "Neck": [
      [
       "Strength +5",
-      0.94
+      0.95
      ]
     ],
     "Ranged / relic": [
      [
       "Scope (+7 Damage)",
-      0.53
+      0.5
+     ],
+     [
+      "+2% Crit",
+      0.12
      ]
     ],
     "Wrist": [
      [
       "Strength +9",
-      0.65
+      0.69
      ],
      [
       "Strength +7",
-      0.29
+      0.25
      ]
     ]
    },
    "kills": 60,
-   "ranks": 2240,
+   "ranks": 2300,
    "temporary": {
     "Main hand": [
      [
       "Critical +2%",
-      0.81
+      0.85
      ],
      [
       "Sharpened +8",
-      0.16
+      0.13
      ]
     ]
    }
   },
   "WARRIOR/Fury": {
    "buffs": {
+    "1.60.0 - Item - Tier 1 - Warrior - Arms/Fury 2P Bonus - Haste": [
+     0.5,
+     1.0
+    ],
     "Ancestral Fortitude": [
-     0.63,
-     0.22
+     0.53,
+     0.24
     ],
     "Arcane Brilliance": [
-     0.67,
+     0.8,
      1.0
     ],
     "Battle Shout": [
-     0.3,
+     0.28,
      1.0
     ],
     "Battle Stance": [
-     0.97,
-     0.14
+     0.98,
+     0.13
     ],
     "Berserker Rage": [
      0.9,
-     0.23
+     0.18
     ],
     "Berserker Stance": [
      1.0,
      0.87
     ],
     "Bloodrage": [
-     0.98,
-     0.15
+     0.97,
+     0.16
     ],
     "Bloodthirst": [
-     0.98,
-     0.82
+     1.0,
+     0.83
     ],
     "Death Wish": [
-     0.72,
-     0.21
+     0.95,
+     0.22
     ],
     "Elixir of the Mongoose": [
      1.0,
      1.0
     ],
     "Elixir of the Phalanx": [
-     0.78,
+     0.75,
      1.0
     ],
     "Elune's Light": [
@@ -8087,15 +9428,11 @@
      0.1
     ],
     "Enrage": [
-     0.4,
-     0.24
-    ],
-    "Fire Power": [
-     0.27,
-     1.0
+     0.47,
+     0.25
     ],
     "Flask of Natural Aggression": [
-     0.67,
+     0.72,
      1.0
     ],
     "Flurry": [
@@ -8103,7 +9440,7 @@
      0.87
     ],
     "Gift of the Wild": [
-     0.9,
+     0.95,
      1.0
     ],
     "Greater Blessing of Kings": [
@@ -8111,88 +9448,84 @@
      1.0
     ],
     "Greater Blessing of Might": [
-     0.78,
+     0.77,
      1.0
     ],
     "Holy Strength": [
      1.0,
-     0.5
+     0.55
     ],
     "Inspiration": [
-     0.27,
-     0.08
+     0.25,
+     0.12
     ],
     "Juju Power": [
-     0.87,
+     0.88,
      1.0
     ],
     "Leader of the Pack": [
-     0.4,
+     0.32,
      0.98
     ],
     "Mighty Rage": [
-     0.87,
-     0.15
+     0.93,
+     0.16
     ],
     "Power Word: Shield": [
-     0.6,
+     0.67,
      0.19
     ],
     "Prayer of Fortitude": [
-     0.85,
+     0.9,
      1.0
     ],
     "Prayer of Mending": [
-     0.78,
+     0.85,
      0.04
     ],
     "Prayer of Shadow Protection": [
-     0.77,
+     0.73,
      1.0
     ],
     "Prayer of Spirit": [
-     0.87,
+     0.9,
      1.0
     ],
     "Rage of Ages": [
-     0.38,
+     0.43,
      1.0
     ],
     "Reckless Swings": [
-     0.72,
-     0.19
+     0.95,
+     0.16
     ],
     "Recklessness": [
-     0.68,
-     0.11
+     0.75,
+     0.12
     ],
     "Regrowth": [
-     0.4,
-     0.13
+     0.38,
+     0.22
     ],
     "Rejuvenation": [
-     0.65,
-     0.2
+     0.73,
+     0.25
     ],
     "Renew": [
      0.53,
      0.22
     ],
-    "Riptide": [
-     0.27,
-     0.17
-    ],
     "Rumsey Rum Black Label": [
-     0.67,
+     0.72,
      1.0
     ],
     "Troll's Blood Elixir": [
-     0.55,
+     0.48,
      1.0
     ],
     "Victorious": [
-     0.3,
-     0.06
+     0.27,
+     0.07
     ],
     "Well Fed": [
      1.0,
@@ -8203,11 +9536,11 @@
      1.0
     ],
     "Wild Growth": [
-     0.52,
-     0.08
+     0.58,
+     0.09
     ],
     "Winterfall Firewater": [
-     0.92,
+     0.88,
      1.0
     ]
    },
@@ -8217,27 +9550,27 @@
      0.95
     ],
     "Blackhand's Breadth": [
-     0.92,
-     0.3
+     0.93,
+     0.31
     ],
     "Consecration": [
      0.97,
-     0.93
+     0.9
     ],
     "Corruption": [
-     0.97,
-     0.94
+     0.95,
+     0.95
     ],
     "Curse of the Elements": [
      0.97,
      0.99
     ],
     "Deadly Poison IV": [
-     0.88,
+     0.85,
      0.95
     ],
     "Death Mark": [
-     0.85,
+     0.78,
      0.54
     ],
     "Deep Wound": [
@@ -8245,7 +9578,7 @@
      0.99
     ],
     "Demoralizing Shout": [
-     0.55,
+     0.53,
      0.75
     ],
     "Devouring Plague": [
@@ -8253,116 +9586,112 @@
      0.91
     ],
     "Faerie Fire": [
-     0.98,
-     0.96
+     0.93,
+     0.97
     ],
     "Flame Shock": [
-     0.93,
-     0.86
+     0.95,
+     0.91
     ],
     "Garrote": [
-     0.87,
-     0.95
+     0.83,
+     0.96
     ],
     "Gift of Arthas": [
-     0.95,
+     0.98,
      0.95
     ],
     "Hemorrhage": [
-     0.85,
+     0.8,
      0.98
     ],
     "Hunter's Mark": [
-     0.85,
+     0.83,
      0.99
     ],
     "Ignite": [
-     0.73,
-     0.26
+     0.85,
+     0.24
     ],
     "Insect Swarm": [
-     0.6,
-     0.84
+     0.53,
+     0.85
     ],
     "Judgement of Fury": [
-     0.52,
+     0.55,
      0.2
     ],
     "Judgement of Wisdom": [
-     0.97,
+     0.92,
      0.99
     ],
     "Judgement of the Crusader": [
-     0.8,
+     0.82,
      0.99
     ],
     "Mind Flay": [
      0.65,
-     0.47
+     0.5
     ],
     "Moonfire": [
-     0.53,
-     0.85
+     0.57,
+     0.86
     ],
     "Pyroblast": [
-     0.73,
-     0.58
+     0.85,
+     0.57
     ],
     "Rake": [
-     0.67,
-     0.84
+     0.63,
+     0.82
     ],
     "Rend": [
      1.0,
-     0.67
+     0.7
     ],
     "Rip": [
-     0.67,
-     0.72
+     0.63,
+     0.78
     ],
     "Rupture": [
-     0.85,
-     0.91
+     0.78,
+     0.9
     ],
     "Serpent Sting": [
-     0.85,
+     0.83,
      0.92
     ],
     "Shadow Vulnerability": [
-     0.65,
-     0.13
+     0.7,
+     0.1
     ],
     "Shadow Weaving": [
-     0.65,
+     0.67,
      0.99
     ],
     "Shadow Word: Pain": [
-     0.75,
-     0.95
+     0.77,
+     0.96
     ],
     "Siphon Life": [
-     0.93,
+     0.92,
      0.92
     ],
     "Stormstrike": [
-     0.85,
-     0.41
+     0.9,
+     0.44
     ],
     "Sunder Armor": [
      1.0,
      0.99
     ],
-    "Thunder Clap": [
-     0.53,
-     0.8
-    ],
     "Vampiric Embrace": [
-     0.58,
-     0.7
+     0.53,
+     0.74
     ],
     "Wrack": [
-     0.93,
-     0.57
+     0.92,
+     0.59
     ]
    },
    "enchants": {
@@ -8375,27 +9704,31 @@
     "Chest": [
      [
       "All Stats +4",
-      0.63
+      0.68
      ],
      [
       "All Stats +3",
-      0.36
+      0.3
      ]
     ],
     "Feet": [
      [
       "Speed Increase",
-      0.54
+      0.51
      ],
      [
       "Agility +7",
-      0.37
+      0.4
      ]
     ],
     "Hands": [
      [
       "Strength +10",
-      0.81
+      0.77
+     ],
+     [
+      "Strength +15",
+      0.11
      ]
     ],
     "Head": [
@@ -8405,13 +9738,13 @@
      ],
      [
       "Strength +8",
-      0.1
+      0.11
      ]
     ],
     "Legs": [
      [
       "Attack Speed +1%",
-      0.85
+      0.88
      ]
     ],
     "Main hand": [
@@ -8435,27 +9768,23 @@
     "Ranged / relic": [
      [
       "Scope (+7 Damage)",
-      0.5
-     ],
-     [
-      "Scope (+1 Damage)",
-      0.16
+      0.49
      ]
     ],
     "Shoulder": [
      [
       "+5 Nature Resistance",
-      0.12
+      0.13
      ]
     ],
     "Wrist": [
      [
       "Strength +9",
-      0.82
+      0.86
      ],
      [
       "Strength +7",
-      0.15
+      0.12
      ]
     ]
    },
@@ -8465,20 +9794,24 @@
     "Main hand": [
      [
       "Critical +2%",
-      0.89
+      0.92
      ]
     ],
     "Off hand": [
      [
       "Critical +2%",
-      0.82
-     ],
-     [
-      "Sharpened +8",
-      0.12
+      0.87
      ]
     ]
    }
+  },
+  "WARRIOR/Protection": {
+   "buffs": {},
+   "debuffs": {},
+   "enchants": {},
+   "kills": 0,
+   "ranks": 600,
+   "temporary": {}
   }
  }
 }

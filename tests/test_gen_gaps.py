@@ -142,7 +142,11 @@ assert missing == 3 and "Juju" not in " ".join(lines) and "Heating Up" not in " 
 assert gen_gaps.kit_lines("MAGE/Frost", held, mapped, have) == ([], 0)
 # every consumable and weapon thing of the map is named to an item: none silently unknown
 real = json.load(open(os.path.join(root, "tools", "logged_kit.json"), encoding="utf-8"))
-assert len(real["specs"]) == 20 and all(item[0] or item[1] == "food" for item in real["items"].values()), real["items"]
+# (every spec the page has a block for has its kit; since the weekly logs round of 2026-12-30 the healers and the
+# tanks are read too - 28 specs - though the page speaks of the 20 damage specs only)
+paged = json.load(open(os.path.join(root, "tools", "gaps.json"), encoding="utf-8"))["specs"]
+assert len(paged) == 20 and all(spec in real["specs"] for spec in paged), sorted(set(paged) - set(real["specs"]))
+assert all(item[0] or item[1] == "food" for item in real["items"].values()), real["items"]
 # a report with no logs section: no row, and why
 open(saved, "w", encoding="utf-8").write('LoadoutLabForeverDB = {\n["report"] = {\n["class"] = "SHAMAN",\n},\n}\n')
 row, why = gen_gaps.measure(saved)

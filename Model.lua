@@ -1,6 +1,6 @@
 -- Model: what a set DOES, in damage or healing a second - worked out from formulas, no fight played out
 -- (the user, 2026-12-14: "can we make the output simmed dps/hps/or mp5 instead of attack/spell power?";
--- of three depths he chose "Formula model, all classes", Chain Rain's enhancement shaman first).
+-- of three depths he chose "Formula model, all classes", his enhancement shaman first).
 --
 -- Plain numbers in, plain numbers out - nothing here asks the client anything:
 --
@@ -306,7 +306,8 @@ function Model.Measure(roleKey, state, abilities, survival)
     end
     local ehp = Model.Ehp(state)
     local counts = type(survival) == "number" and survival > 0 and ehp > 0
-    return { total = done.total, parts = done.parts, ehp = ehp, measure = done.total * (counts and ehp ^ survival or 1) }
+    return { total = done.total, parts = done.parts, devastation = done.devastation, ehp = ehp,
+        measure = done.total * (counts and ehp ^ survival or 1) }
 end
 
 -- The share of a spell of a school the target resists on average, your Spell Piercing counted: under
@@ -374,7 +375,7 @@ local ADDS = {
     rangedCrit = "rangedCrit", rangedHit = "rangedHit", rangedHaste = "rangedHaste",
     healing = "healing", spellCrit = "spellCrit", spellHit = "spellHit", spellHaste = "spellHasteMore",
     mana = "manaMax", mp5Casting = "mp5Casting", mp5 = "mp5Idle", spellPen = "spellPen", health = "health", armor = "armor",
-    expertise = "expertise", procDps = "procDps", quiverHaste = "quiverHaste",
+    expertise = "expertise", procDps = "procDps", quiverHaste = "quiverHaste", energy = "energyMore",
 }
 Model.ADDS = ADDS
 
@@ -578,6 +579,40 @@ function Model.Coefficients(ability)
     return math.min(cast / 3.5, 1) * direct / total * scale, math.min(length / 15, 1) * over / total * scale
 end
 
+-- RAID HEALING (state.hurt = how many players are hurt at once, 2 or more; nil: healing one target). A
+-- heal whose words reach several players (ability.many = { targets, falloff } - Spells.Many) lands on as
+-- many of the hurt as it reaches, each jump so many per cent weaker than the one before: the factor on
+-- what one cast heals (Chain Heal on three: 1 + 0.5 + 0.25). A heal on one player: 1, always.
+function Model.Many(state, ability)
+    local many = type(ability) == "table" and ability.many or nil
+    local hurt = type(state) == "table" and state.hurt or nil
+    if type(many) ~= "table" or type(hurt) ~= "number" or hurt < 2 then
+        return 1
+    end
+    local keep, each, sum = 1 - clamp(many.falloff or 0, 0, 100) / 100, 1, 0
+    for _ = 1, math.floor(math.min(many.targets or 1, hurt)) do
+        sum, each = sum + each, each * keep
+    end
+    return math.max(1, sum)
+end
+
+-- ENEMIES IN REACH (state.enemies = how many, 2 or more; nil: one enemy). A spell or strike whose words reach
+-- several enemies (ability.several = { targets, falloff } - Spells.Several) lands on as many of them as it
+-- reaches, each jump so many per cent weaker than the one before: the factor on what one use lands (Chain
+-- Lightning on three: 1 + 0.7 + 0.49). A spell on one enemy: 1, always.
+function Model.Several(state, ability)
+    local several = type(ability) == "table" and ability.several or nil
+    local enemies = type(state) == "table" and state.enemies or nil
+    if type(several) ~= "table" or type(enemies) ~= "number" or enemies < 2 then
+        return 1
+    end
+    local keep, each, sum = 1 - clamp(several.falloff or 0, 0, 100) / 100, 1, 0
+    for _ = 1, math.floor(math.min(several.targets or 1, enemies)) do
+        sum, each = sum + each, each * keep
+    end
+    return math.max(1, sum)
+end
+
 -- What one use lands on the boss (or heals), on average: hit, crit and armor counted.
 function Model.Value(state, ability, tables)
     local target = targetOf(state)
@@ -587,7 +622,7 @@ function Model.Value(state, ability, tables)
         local direct, over = Model.Coefficients(ability)
         local crit = clamp((state.spellCrit or 0) + (ability.moreCrit or 0), 0, 100) / 100
         return ((ability.flat or 0) + (ability.over or 0) + (direct + over) * ((state.healing or 0) + (ability.morePower or 0)))
-            * (1 + crit * (target.spellCrit - 1)) * more
+            * (1 + crit * (target.spellCrit - 1)) * more * Model.Many(state, ability)
     end
     if ability.school == "physical" then
         local hand = ability.ranged and "ranged" or "main"
@@ -604,6 +639,7 @@ function Model.Value(state, ability, tables)
             local landed = (ability.ranged and tables.shotLands or tables.yellowLands) or 1
             value = value + ((ability.over or 0) + (ability.apOver or 0) * (power or 0)) * landed * Model.Taken(state, "physical") * more
         end
+        value = value * Model.Several(state, ability) -- (Cleave, Whirlwind: on every enemy they reach)
         -- Slice and Dice (ability.haste, .lasts): so many per cent more of your swings for as long as it lasts
         -- (tables.whiteDps: what the swings do a second - Model's melee)
         if (ability.haste or 0) > 0 and (ability.lasts or 0) > 0 then
@@ -616,7 +652,7 @@ function Model.Value(state, ability, tables)
     local crit = clamp((state.spellCrit or 0) + (ability.moreCrit or 0), 0, 100) / 100
     local miss = clamp(target.spellMiss - (state.spellHit or 0), target.spellMissFloor, 100) / 100
     return ((ability.flat or 0) + (ability.over or 0) + (direct + over) * power) * (1 + crit * (target.spellCrit - 1)) * (1 - miss)
-        * (1 - Model.Resisted(state, ability.school)) * Model.Taken(state, ability.school) * more
+        * (1 - Model.Resisted(state, ability.school)) * Model.Taken(state, ability.school) * more * Model.Several(state, ability)
 end
 
 ------------------------------------------------------------------------
@@ -1332,7 +1368,7 @@ local function melee(state, abilities)
     tables.whiteDps = white -- (what a per cent more attack speed adds: Slice and Dice)
     local function planned()
         return plan(state, abilities, tables, function()
-            return { mana = manaASecond(state, swingsLand), energy = Model.ENERGY_PER_SECOND, rage = 7.5 * white / rageDivisor(level) }
+            return { mana = manaASecond(state, swingsLand), energy = Model.ENERGY_PER_SECOND + (state.energyMore or 0), rage = 7.5 * white / rageDivisor(level) }
         end, function(ability)
             return isStrike(ability) and (fury + totemFury) * tables.yellowLands or 0 -- a strike is a chance of Windfury too
         end, function(amount, _, struck)
@@ -1344,6 +1380,36 @@ local function melee(state, abilities)
         -- the strikes are hits too: once more, with the stacks they give
         tables.maelstrom = stacksOf(strikes)
         used, usedParts, strikes = planned()
+    end
+    -- A SPELL CRIT THAT SHARPENS THE MELEE CRIT (Elemental Devastation: procs.devastation = { crit, lasts }).
+    -- It is on for as long as one of your offensive spells critted in its last `lasts` seconds: with c such
+    -- casts a second, each a crit by your spell crit where it lands, that is 1 - (1 - chance) ^ (c x lasts)
+    -- of the fight - and the melee has so much of its crit more, all through (the sum once more with it).
+    -- (The logs of 2026-12-30: up 44% of the fight on the top enhancement kills. Not counted: a spell's own
+    -- crit bonus, and what the proc does to the luck range.)
+    local devastation = type(procs.devastation) == "table" and not state.devastated and procs.devastation or nil
+    if devastation and (devastation.crit or 0) > 0 then
+        local offensive, casts = {}, 0
+        for _, ability in ipairs(abilities) do
+            if type(ability) == "table" and type(ability.name) == "string" and ability.kind ~= "heal"
+                and ability.school ~= "physical" and not ability.totem then
+                offensive[ability.name] = true
+            end
+        end
+        for _, part in ipairs(usedParts) do
+            if offensive[part.name] then
+                casts = casts + (part.uses or 0)
+            end
+        end
+        local lands = 1 - clamp(target.spellMiss - (state.spellHit or 0), target.spellMissFloor, 100) / 100
+        local chance = clamp(state.spellCrit or 0, 0, 100) / 100 * lands
+        local uptime = 1 - (1 - chance) ^ (casts * math.max(0, devastation.lasts or 0))
+        if uptime > 0 then
+            local keen = copy(state)
+            keen.devastated, keen.crit = true, (state.crit or 0) + devastation.crit * uptime
+            local keenTotal, keenParts = melee(keen, abilities)
+            return keenTotal, keenParts, uptime
+        end
     end
     -- A CHARGE ON THE TARGET (Stormstrike's: procs.next): each use of its ability that lands raises the
     -- next of the spells it names. So many of their casts as there are charges have it - shared among
@@ -1419,8 +1485,21 @@ local function melee(state, abilities)
                 each = proc.attacks * swing(state, "main", state.ap) * tables.white * armor
             elseif proc.school == "physical" then
                 each = ((proc.flat or 0) * armor + (proc.over or 0)) * Model.Taken(state, "physical")
+            elseif (proc.stacks or 0) > 0 and (proc.seconds or 0) > 0 and often > 0 then
+                -- WHAT STACKS ON THE ENEMY (a poison: "108 Nature damage over 12 sec. Stacks up to 5 times"):
+                -- every one that lands starts the time anew, so its worth is not a sum of the hits - it is the
+                -- stacks, for as long as one more lands before the time is out (so many a second: the chance
+                -- that none came for that long is e to the minus that), less the start of the fight, while the
+                -- stacks are still coming. An estimate.
+                local lands = often * (1 - miss)
+                local held = 1 - math.exp(-lands * proc.seconds)
+                local fight = target.fight or Model.TARGET.fight
+                local coming = lands > 0 and math.min(1, proc.stacks / lands / fight) or 1
+                each = proc.stacks * (proc.over or 0) / proc.seconds * held * (1 - coming / 2)
+                    * (1 - Model.Resisted(state, proc.school)) * Model.Taken(state, proc.school) / often
             else
-                each = ((proc.flat or 0) + (proc.over or 0)) * (1 + crit * (target.spellCrit - 1)) * (1 - miss)
+                -- (noCrit: a poison never crits)
+                each = ((proc.flat or 0) + (proc.over or 0)) * (proc.noCrit and 1 or (1 + crit * (target.spellCrit - 1))) * (1 - miss)
                     * (1 - Model.Resisted(state, proc.school)) * Model.Taken(state, proc.school)
             end
             if often > 0 and each > 0 then
@@ -1652,13 +1731,17 @@ function Model.Dps(roleKey, state, abilities)
         state = copy(state)
         state.priced = true -- a healer short of mana mixes its heals (the plan's `priced`)
     end
-    local total, parts = how(state, abilities)
+    -- (a third answer: the share of the fight a spell crit's melee crit is up - the melee model's)
+    local total, parts, devastation = how(state, abilities)
     -- half paced by mana, half flat out: each part's amount and pace the two halves' mean
     local paced = clamp(Model.PACED_SHARE, 0, 1)
     if paced < 1 and not state.manaFree then
         local free = copy(state)
         free.manaFree = true
-        local freeTotal, freeParts = how(free, abilities)
+        local freeTotal, freeParts, freeDevastation = how(free, abilities)
+        if devastation or freeDevastation then
+            devastation = (devastation or 0) * paced + (freeDevastation or 0) * (1 - paced)
+        end
         if math.abs(freeTotal - total) > 1e-9 then
             local byName, merged = {}, {}
             for _, part in ipairs(parts) do
@@ -1716,7 +1799,7 @@ function Model.Dps(roleKey, state, abilities)
         end
         return tostring(a.name) < tostring(b.name)
     end)
-    return { total = total, parts = parts }
+    return { total = total, parts = parts, devastation = devastation }
 end
 
 ------------------------------------------------------------------------
@@ -1725,7 +1808,7 @@ end
 -- the outputs a role's number moves with, and the step each is tried at
 local STEPS = {
     melee = { ap = 10, meleeCrit = 1, meleeHit = 1, meleeHaste = 1, expertise = 1, spellDamage = 10, spellCrit = 1, spellHit = 1, spellPen = 10,
-        mana = 100, mp5Casting = 5, mp5 = 5, procDps = 1 },
+        mana = 100, mp5Casting = 5, mp5 = 5, procDps = 1, energy = 1 },
     ranged = { rap = 10, rangedCrit = 1, rangedHit = 1, rangedHaste = 1, mana = 100, mp5Casting = 5, mp5 = 5, ammoDps = 1, quiverHaste = 1 },
     weave = { rap = 10, rangedCrit = 1, rangedHit = 1, rangedHaste = 1, ap = 10, meleeCrit = 1, meleeHit = 1, expertise = 1,
         mana = 100, mp5Casting = 5, mp5 = 5, ammoDps = 1, quiverHaste = 1 },
@@ -1745,7 +1828,15 @@ end
 --   { unit, total, parts, weights = { [output] = a point } }
 -- `survival` (0.5, or 1 for "survival first"): health and armor get a weight too - what a point adds to
 -- your effective health, said in the role's unit: 1% more effective health = `survival`% more of the number.
-function Model.Weights(roleKey, state, abilities, survival)
+-- breathe: the caller's own stop between two sums (a background job: Loadout.lua) - each output weighed is a
+-- whole sum of the model, twenty of them in a row were one long slice. Only a caller that stands straight
+-- in a job passes one; nil runs whole, as ever.
+function Model.Weights(roleKey, state, abilities, survival, breathe)
+    local function pause()
+        if breathe then
+            breathe("weights")
+        end
+    end
     if type(state) == "table" then
         state = copy(state)
         state.hold = {} -- the order of the abilities as it is now, kept through every step below
@@ -1755,8 +1846,13 @@ function Model.Weights(roleKey, state, abilities, survival)
         return nil
     end
     local weights = {}
+    local energy = false -- (energy a second: only for who spends it)
+    for _, ability in ipairs(type(abilities) == "table" and abilities or {}) do
+        energy = energy or (type(ability) == "table" and ability.power == "energy")
+    end
     for output, step in pairs(STEPS[roleKey]) do
-        if output ~= "tapMana" or type(state.lifeTap) == "table" then -- (mana a Life Tap: only with one)
+        if (output ~= "tapMana" or type(state.lifeTap) == "table") and (output ~= "energy" or energy) then -- (mana a Life Tap: only with one)
+            pause()
             local more = Model.Dps(roleKey, Model.Apply(state, { [output] = step }), abilities).total
             local each = (more - base.total) / step
             if CAPPED[output] then
@@ -1778,6 +1874,7 @@ function Model.Weights(roleKey, state, abilities, survival)
         local step = STEPS[roleKey].spellDamage
         for output, school in pairs(SCHOOL_OF) do
             if cast[school] then
+                pause()
                 local more = Model.Dps(roleKey, Model.Apply(state, { [output] = step }), abilities).total
                 weights[output] = math.max(0, (more - base.total) / step)
             end

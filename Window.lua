@@ -14,7 +14,9 @@ local _, ns = ...
 
 local Window = {}
 ns.Window = Window
-Window.stats = { draws = 0, opens = 0 }
+Window.stats = { draws = 0, opens = 0, causes = {} }
+Window.asked = true -- a choice of yours since the set shown was worked out: what is shown is not what was asked for (the veil)
+Window.waiting = false -- the window opened on what it last showed and works nothing out until you ask (Window.Opened)
 
 local WIDTH, PAD = 590, 12
 local ICON, STEP = 36, 42
@@ -111,37 +113,22 @@ local function statOf(state, field, weights)
     end
     return type(state[field]) == "number" and state[field] or 0
 end
--- { line, line }: at most STAT_LINES of them; {} where the tab has no model
-function Window.StatWords(current)
-    local model = type(current) == "table" and current.model or nil
-    local now, set = model and model.state, model and model.setState
-    if type(now) ~= "table" or type(set) ~= "table" then
-        return {}
+local MANA_ROWS = { manaMax = true, mp5Casting = true, mp5Idle = true }
+-- one stat in words: "Crit 24.1% (+1.2)" - the change green where it is for the better (fewer: less is better)
+local function statWord(label, was, is, percent, fewer)
+    local value = percent and (string.format("%.1f", is) .. "%") or thousands(is)
+    local change = is - was
+    local words = GREY .. label .. "|r " .. value
+    if math.abs(change) >= (percent and 0.05 or 0.5) then
+        local amount = percent and string.format("%.1f", math.abs(change)) or thousands(math.abs(change))
+        local better = (change > 0) ~= (fewer == true)
+        words = words .. " " .. (better and GREEN or RED) .. (change > 0 and "(+" or "(-") .. amount .. ")|r"
     end
-    local style = ns.Worth.STYLES[current.roleKey or ""]
-    local rows = STAT_ROWS[style and style.base or current.roleKey or ""]
-    if not rows then
-        return {}
-    end
-    local said = {}
-    local weights = type(model.weights) == "table" and model.weights or {}
-    for _, row in ipairs(rows) do
-        local was, is = statOf(now, row[1], weights), statOf(set, row[1], weights)
-        local counts = not row[4] or (weights[row[4]] or 0) > 0
-        if counts and (math.abs(was) > 0.005 or math.abs(is) > 0.005) then
-            local percent = row[3] == "%"
-            local value = percent and (string.format("%.1f", is) .. "%") or thousands(is)
-            local change = is - was
-            local words = GREY .. row[2] .. "|r " .. value
-            if math.abs(change) >= (percent and 0.05 or 0.5) then
-                local amount = percent and string.format("%.1f", math.abs(change)) or thousands(math.abs(change))
-                words = words .. " " .. (change > 0 and (GREEN .. "(+") or (RED .. "(-")) .. amount .. ")|r"
-            end
-            said[#said + 1] = words
-        end
-    end
-    -- onto the lines by their length, not their count, so that no line is far longer than another (a line
-    -- that is too long is cut): a line is closed once it holds its share of the letters
+    return words
+end
+-- onto the lines by their length, not their count, so that no line is far longer than another (a line
+-- that is too long is cut): a line is closed once it holds its share of the letters
+local function onLines(said)
     local lengths, total = {}, 0
     for index, words in ipairs(said) do
         lengths[index] = #(string.gsub(string.gsub(words, "|c%x%x%x%x%x%x%x%x", ""), "|r", "")) + 3
@@ -156,6 +143,65 @@ function Window.StatWords(current)
         held = held + lengths[index]
     end
     return lines
+end
+
+-- A TANK'S STATS (the user, 2026-12-29: "tank stats are weird i'm not seeing the stuff i'd expect to see like
+-- health armor, reduction, crit chance, block chance, crush chance"). A tank's tab has no damage model - the
+-- block showed nothing of what its set is measured by. Its numbers are the tank's own (health, armor) and the
+-- attack table's against the fight's enemy (Model.TankTable): the share armor stops, and of a hundred swings
+-- how many are dodged, parried, blocked - and how many land as a crit or as a crushing blow.
+-- { "state" (the tank) | "table" (the attack table), field, the word, "%", fewer is better, said even at 0, times }
+local TANK_ROWS = {
+    { "state", "health", "Health" }, { "state", "armor", "Armor" }, { "table", "armor", "Reduction", "%", false, false, 100 },
+    { "table", "dodge", "Dodge", "%" }, { "table", "parry", "Parry", "%" }, { "table", "block", "Block", "%" },
+    { "table", "crit", "Crit taken", "%", true, true }, { "table", "crush", "Crush taken", "%", true, true },
+}
+function Window.TankStatWords(tank)
+    local now = { state = tank.start, table = tank.nowTable }
+    local set = { state = tank.state, table = tank.table }
+    if type(now.state) ~= "table" or type(now.table) ~= "table" or type(set.state) ~= "table" or type(set.table) ~= "table" then
+        return {}
+    end
+    local said = {}
+    for _, row in ipairs(TANK_ROWS) do
+        local times = row[7] or 1
+        local was, is = statOf(now[row[1]], row[2]) * times, statOf(set[row[1]], row[2]) * times
+        if row[6] or math.abs(was) > 0.005 or math.abs(is) > 0.005 then
+            said[#said + 1] = statWord(row[3], was, is, row[4] == "%", row[5])
+        end
+    end
+    return onLines(said)
+end
+
+-- { line, line }: at most STAT_LINES of them; {} where the tab has neither a model nor a tank's table
+function Window.StatWords(current)
+    if type(current) == "table" and type(current.tank) == "table" then
+        return Window.TankStatWords(current.tank)
+    end
+    local model = type(current) == "table" and current.model or nil
+    local now, set = model and model.state, model and model.setState
+    if type(now) ~= "table" or type(set) ~= "table" then
+        return {}
+    end
+    local style = ns.Worth.STYLES[current.roleKey or ""]
+    local rows = STAT_ROWS[style and style.base or current.roleKey or ""]
+    if not rows then
+        return {}
+    end
+    local said = {}
+    local weights = type(model.weights) == "table" and model.weights or {}
+    local noMana = set.power == "energy" or set.power == "rage"
+    for _, row in ipairs(rows) do
+        local was, is = statOf(now, row[1], weights), statOf(set, row[1], weights)
+        local counts = not row[4] or (weights[row[4]] or 0) > 0
+        if noMana and MANA_ROWS[row[1]] then
+            counts = false -- (energy or rage: Intellect on the gear makes no mana)
+        end
+        if counts and (math.abs(was) > 0.005 or math.abs(is) > 0.005) then
+            said[#said + 1] = statWord(row[2], was, is, row[3] == "%")
+        end
+    end
+    return onLines(said)
 end
 
 -- how many pieces of a set are in the set shown, in words: "4 of 8 pieces", "1 of 5 pieces", "2 pieces" where
@@ -232,6 +278,14 @@ function Window.RowText(row, whole)
     -- (Mine uses the bank's pieces with the bank closed too, his pick; Equip leaves them until it is open.)
     if row.pick and row.pick.source == "bank" then
         notes[#notes + 1] = GOLD .. "in your bank|r" .. GREY
+    elseif row.bank then -- ("With me": the bank is out of the set, and has something better for this slot)
+        notes[#notes + 1] = GOLD .. "in the bank: " .. tostring(row.bank.name) .. " (+" .. number(row.bank.gain) .. ")|r" .. GREY
+    end
+    -- A PIN (Loadout: "always wear this"): said in gold, so that a piece the number would not pick explains itself
+    if row.pinned then
+        notes[#notes + 1] = GOLD .. (row.pinPlace and "pinned for its place" or "pinned") .. "|r" .. GREY
+    elseif row.pinMissing then
+        notes[#notes + 1] = GOLD .. "your pinned piece is not among your gear|r" .. GREY
     end
     if row.bisEnchant and whole then -- (BiS: the best enchant for the piece)
         notes[#notes + 1] = BLUE .. "enchant: " .. tostring(row.bisEnchant.words ~= "" and row.bisEnchant.words or row.bisEnchant.name) .. "|r" .. GREY
@@ -325,6 +379,106 @@ function Window.ConsumePrice(pick)
     return "About " .. ns.Prices.Gold(pick.anHour) .. " an hour (" .. ns.Prices.Gold(pick.each) .. " each)."
 end
 
+-- THE CARRY BAR (against a player): Consumes.Carry's rows on the bar under the window; hidden against
+-- anything else, and where there is nothing to carry
+function Window.DrawCarry(current)
+    if not w.carry then
+        return
+    end
+    local rows = {}
+    -- a whole raid: the pieces to carry for swaps (his pick: "A strip of pictures"), each once
+    local raid = type(current) == "table" and current.ready and current.raid or nil
+    local banked = 0
+    if raid and #raid.bag > 0 then
+        for _, carried in ipairs(raid.bag) do
+            local inBank = carried.candidate.source == "bank"
+            banked = banked + (inBank and 1 or 0)
+            rows[#rows + 1] = { raid = true, candidate = carried.candidate, bosses = carried.bosses, icon = carried.candidate.piece.icon,
+                have = inBank and 0 or 1 }
+        end
+    elseif ns.Consumes and type(current) == "table" and current.ready and ns.Loadout.Target().player then
+        rows = ns.Consumes.Carry(ns.Level and ns.Level() or nil)
+    end
+    if w.carryLabel and w.carryNote then
+        if raid and #rows > 0 then
+            local more = #rows - #Window.carry
+            w.carryLabel:SetText("Carry (" .. #rows .. ")")
+            w.carryNote:SetText("to swap in for single bosses" .. (banked > 0 and (" - " .. banked .. " in your bank") or "")
+                .. (more > 0 and (" - " .. more .. " more: '/ll raid'") or ""))
+        else
+            w.carryLabel:SetText("Carry (PvP)")
+            w.carryNote:SetText("to carry against a player - not in the number")
+        end
+    end
+    -- (under the window itself: the bosses' tabs are at its side)
+    w.carry:ClearAllPoints()
+    w.carry:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, 2)
+    w.carry:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", 0, 2)
+    for index, button in ipairs(Window.carry) do
+        local row = rows[index]
+        button.row = row
+        if row then
+            if type(row.icon) == "number" or type(row.icon) == "string" then
+                button.icon:SetTexture(row.icon)
+            end
+            button.icon:SetAlpha(row.have > 0 and 1 or 0.45) -- one you do not carry steps back
+            button.count:SetText(row.have > 1 and tostring(row.have) or "")
+            button:Show()
+        else
+            button:Hide()
+        end
+    end
+    w.carry:SetShown(#rows > 0)
+end
+
+-- what the bar says of one of its consumables, under the item's own tooltip
+function Window.CarryWords(row)
+    local have
+    if row.have > 0 then
+        have = "You carry " .. row.have .. (row.bank > 0 and (", and " .. row.bank .. " in the bank") or "") .. "."
+    elseif row.bank > 0 then
+        have = "You carry none; " .. row.bank .. " in your bank."
+    else
+        have = "You carry none."
+        local _, _, _, profession = ns.Prices and ns.Prices.Way(row.id)
+        if type(profession) == "string" and profession ~= "" then
+            have = have .. " Made by " .. profession .. "."
+        end
+    end
+    return have .. " To carry against a player - not in the number."
+end
+
+-- a raid's piece to carry: whom it is for, and where it lies
+function Window.RaidCarryWords(row)
+    return "To swap in for " .. table.concat(row.bosses or {}, ", ") .. "."
+        .. (row.candidate and row.candidate.source == "bank" and " In your bank: take it out before the raid." or "")
+end
+
+function Window.CarryTooltip(self)
+    local row = self.row
+    if not row or type(GameTooltip) ~= "table" then
+        return
+    end
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    if row.raid then
+        local piece = row.candidate.piece
+        local link = ns.ReadableString(piece.link) or (type(piece.id) == "number" and ("item:" .. piece.id)) or nil
+        if link then
+            GameTooltip:SetHyperlink(link)
+            GameTooltip:AddLine(" ")
+        else
+            GameTooltip:AddLine(tostring(piece.name), 1, 1, 1)
+        end
+        GameTooltip:AddLine(Window.RaidCarryWords(row), 1, 0.82, 0, true)
+        GameTooltip:Show()
+        return
+    end
+    GameTooltip:SetHyperlink("item:" .. row.id)
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine(Window.CarryWords(row), 1, 0.82, 0, true)
+    GameTooltip:Show()
+end
+
 function Window.ConsumeTooltip(self)
     local pick = self.pick
     if not pick or type(GameTooltip) ~= "table" then
@@ -342,6 +496,9 @@ function Window.ConsumeTooltip(self)
         GameTooltip:AddLine("On you already: it is in your numbers.", 0.6, 0.8, 1, true)
     else
         GameTooltip:AddLine("Adds " .. number(pick.gain) .. " " .. unit .. (view and view.model and view.model.survival and " (survival counted)" or ""), 1, 0.82, 0)
+    end
+    if pick.kind == "poison" then
+        GameTooltip:AddLine("For your " .. (pick.hand == "off" and "off hand" or "main hand") .. ": a poison sits on a weapon beside its enchant.", 0.8, 0.8, 0.8, true)
     end
     GameTooltip:AddLine(pick.have and ("You carry " .. pick.have .. ".") or ("You carry none. " .. tostring(pick.source)), 0.8, 0.8, 0.8, true)
     local price = Window.ConsumePrice(pick)
@@ -923,7 +1080,36 @@ function Window.PetLines(model)
     return lines
 end
 
--- the Sources chip's menu: a tick a source, then the ways of binding, then "Everything"
+-- the Sources chip's menu: a tick a source, then the ways of binding, then the colours, then "Everything"
+-- how many players are hurt at once in raid healing: every choice listed (Loadout.Hurt)
+-- how many enemies are in reach: every choice listed (Loadout.Enemies) - the logs' own count first
+function Window.EnemiesMenu(root)
+    local L = ns.Loadout
+    root:CreateRadio("As the logs show for the boss (else 1)", function()
+        return L.EnemiesPick() == nil
+    end, function()
+        ns.SafeCall(L.SetEnemies, nil)
+    end)
+    for count = 1, L.ENEMIES_MOST do
+        root:CreateRadio(count == 1 and "1 enemy" or (count .. " enemies in reach"), function()
+            return L.EnemiesPick() == count
+        end, function()
+            ns.SafeCall(L.SetEnemies, count)
+        end)
+    end
+end
+
+function Window.HurtMenu(root)
+    local L = ns.Loadout
+    for count = L.HURT_LEAST, L.HURT_MOST do
+        root:CreateRadio(count .. " hurt at once", function()
+            return L.Hurt() == count
+        end, function()
+            ns.SafeCall(L.SetHurt, count)
+        end)
+    end
+end
+
 function Window.SourcesMenu(root)
     local U = ns.Upgrades
     local tick = type(root.CreateCheckbox) == "function" and root.CreateCheckbox or root.CreateRadio
@@ -941,6 +1127,10 @@ function Window.SourcesMenu(root)
         root:CreateDivider()
     end
     ticks(U.BINDS)
+    if type(root.CreateDivider) == "function" then
+        root:CreateDivider()
+    end
+    ticks(U.QUALITIES)
     if type(root.CreateDivider) == "function" then
         root:CreateDivider()
     end
@@ -1002,6 +1192,65 @@ function Window.AsMenu(root)
     end
 end
 
+-- "Always wear (pins)" under "+": for every slot you have a choice in, its pieces of yours - the one that
+-- adds the most first, with what it does when pressed (against a player) - and "No pin". Against a player
+-- the switch of the held break-out trinket comes first. (All choices at once: no click-to-cycle.)
+function Window.PinsMenu(root, current)
+    local L = ns.Loadout
+    local pvp = L.Target().player == true
+    local pins = L.Pins()
+    local slots = {}
+    for _, slot in ipairs(ns.Pool.Slots()) do
+        local pieces = L.Pinnable(current, slot.id)
+        if #pieces > 1 or pins[slot.id] then
+            slots[#slots + 1] = { slot = slot, pieces = pieces }
+        end
+    end
+    if #slots == 0 and not pvp then
+        return
+    end
+    local made = root:CreateButton("Always wear (pins)")
+    if type(made) ~= "table" or type(made.CreateRadio) ~= "function" then
+        return
+    end
+    if pvp then
+        local tick = type(made.CreateCheckbox) == "function" and made.CreateCheckbox or made.CreateRadio
+        tick(made, "Against a player: hold a trinket slot for a break-out trinket", function()
+            return L.PvpHold()
+        end, function()
+            ns.SafeCall(L.SetPvpHold, not L.PvpHold())
+        end)
+    end
+    for _, found in ipairs(slots) do
+        local slot = found.slot
+        local sub = type(made.CreateButton) == "function" and made:CreateButton(slot.name) or nil
+        if type(sub) == "table" and type(sub.CreateRadio) == "function" then
+            sub:CreateRadio("No pin", function()
+                return L.Pins()[slot.id] == nil
+            end, function()
+                ns.SafeCall(L.SetPin, slot.id, nil)
+            end)
+            for index, piece in ipairs(found.pieces) do
+                if index > 14 then
+                    break
+                end
+                sub:CreateRadio(piece.name .. ((pvp and piece.words) and (" - " .. piece.words) or ""), function()
+                    return L.Pins()[slot.id] == piece.id and not L.PinInPlace(slot.id)
+                end, function()
+                    ns.SafeCall(L.SetPin, slot.id, piece.id)
+                end)
+                if piece.place then -- (a bonus of a place: it can be held only where that counts)
+                    sub:CreateRadio(piece.name .. " - only where its place bonus counts", function()
+                        return L.Pins()[slot.id] == piece.id and L.PinInPlace(slot.id)
+                    end, function()
+                        ns.SafeCall(L.SetPin, slot.id, piece.id, nil, true)
+                    end)
+                end
+            end
+        end
+    end
+end
+
 function Window.TalentsMenu(root)
     local T = ns.Talents
     for _, choice in ipairs(T.Choices()) do
@@ -1016,6 +1265,10 @@ function Window.TalentsMenu(root)
     end
     root:CreateButton("Paste a loadout string...", function()
         ns.SafeCall(Window.TalentPaste)
+    end)
+    -- (his pick, 2026-12-30: the talent moves open in the side panel from here)
+    root:CreateButton("Talent moves", function()
+        ns.SafeCall(ns.UpgradeList.OpenTalents)
     end)
 end
 
@@ -1112,7 +1365,11 @@ function Window.Footer(current)
             names[#names + 1] = part.name
         end
         local against = model.target and model.target.label or "a boss"
-        local how = ns.Worth.BaseOf(current.roleKey) == "healer" and (model.survival and "your own health counted (PvP)" or "healing alone (PvE)") or ("against " .. against)
+        local hurt = type(model.state) == "table" and model.state.hurt or nil
+        local healing = hurt and ("raid healing, " .. hurt .. " hurt") or "healing alone (PvE)"
+        local how = ns.Worth.BaseOf(current.roleKey) == "healer"
+            and (model.survival and ("your own health counted (PvP)" .. (hurt and (", " .. healing) or "")) or healing)
+            or ("against " .. against .. (type(model.state) == "table" and model.state.enemies and (", " .. model.state.enemies .. " enemies in reach") or ""))
         return "By the model, " .. how .. ": " .. table.concat(names, ", ") .. ". Procs and trinkets are not counted; set bonuses where their words are read (/ll sets). /ll model"
     end
     local why = current and current.ready and ns.Model and ns.Model.UNITS[current.roleKey or ""] and current.noModel
@@ -1320,14 +1577,25 @@ local function menu(name, width, choices, selected, choose, parent, plain, title
             if heading and type(root.CreateTitle) == "function" then
                 root:CreateTitle(heading) -- (what is picked in this menu)
             end
-            for _, choice in ipairs(choices()) do
+            -- a branch that stands for ONE choice (a dungeon: the dungeon whole - `whole`) answers a click
+            -- on its own line with that choice
+            local list, wholeOf = choices(), {}
+            for _, choice in ipairs(list) do
+                if choice.whole and type(choice.under) == "table" then
+                    wholeOf["\1" .. table.concat(choice.under, "\1")] = choice.key
+                end
+            end
+            for _, choice in ipairs(list) do
                 local into, at = root, ""
                 local path = type(choice.under) == "table" and choice.under or (choice.under and { choice.under } or {})
                 for depth, name in ipairs(path) do
                     at = at .. "\1" .. name
                     local branch = branches[at]
                     if branch == nil then
-                        branch = into:CreateButton((choice.dim and depth == #path) and (GREY .. name .. "|r") or name)
+                        local key = wholeOf[at]
+                        branch = into:CreateButton((choice.dim and depth == #path) and (GREY .. name .. "|r") or name, key and function()
+                            ns.SafeCall(choose, key)
+                        end or nil)
                         if type(branch) ~= "table" or type(branch.CreateRadio) ~= "function" then
                             branch = false -- a client whose buttons take no choices: the plain list
                         end
@@ -1622,12 +1890,32 @@ local NEED_SHORT = { fire = "Fire res", nature = "Nature res", frost = "Frost re
 local chips, chipOrder, pinned = {}, {}, {}
 local tabs = {}
 local top = { target = "", number = "" }
+
+-- A DROP-DOWN'S LIST IS MADE WHEN IT OPENS - the game does that itself (DropdownButtonMixin:OpenMenu always
+-- makes it anew). Every redraw used to make every menu's list as well: the target's row with every boss of
+-- every dungeon, the pins with the worth of every piece you own, the buffs - all of it each time anything
+-- changed, in one piece (the user's saved file, 2026-12-31: 65 to 155 ms a redraw). These drop-downs say
+-- their own words (`words`), so a closed one needs nothing made. Only one that stands open is made again,
+-- so its ticks follow. A drop-down without words of its own (Blizzard's look) shows its pick from the
+-- list: it is made as before.
+local function remenu(dropdown)
+    if type(dropdown) ~= "table" or type(dropdown.GenerateMenu) ~= "function" then
+        return
+    end
+    if dropdown.words and type(dropdown.IsMenuOpen) == "function" and not dropdown:IsMenuOpen() then
+        Window.stats.menusKept = (Window.stats.menusKept or 0) + 1
+        return
+    end
+    Window.stats.menusMade = (Window.stats.menusMade or 0) + 1
+    dropdown:GenerateMenu()
+end
 local focusWanted, worker
 local queue, waited = {}, 0
 Window.chips, Window.tabs, Window.top = chips, tabs, top
 Window.w = w -- the window's other widgets (the tests look at them)
 Window.roleNumbers = {}
 Window.TAB_WAIT, Window.TAB_STEP = 0.25, 0.1 -- seconds: after a draw before the other roles are begun, and between two of them
+Window.TAB_BUDGET = 2 -- milliseconds a frame for another role's number: nobody waits for it, so it takes half the set's share
 
 -- a frame of the window's own around a button: a dark fill and four thin edges
 local function framed(button)
@@ -1664,6 +1952,38 @@ local function tint(button, state)
     for _, edge in ipairs(button.edges or {}) do
         edge:SetColorTexture(r, g, b, 1)
     end
+end
+
+-- a texture that is clear at its left end and the given colour at its right (where the client has no
+-- gradients: the colour, thinner, all over)
+local function fading(texture, r, g, b, alpha)
+    if type(texture.SetGradient) == "function" and type(_G.CreateColor) == "function" then
+        texture:SetColorTexture(1, 1, 1, 1)
+        if pcall(texture.SetGradient, texture, "HORIZONTAL", _G.CreateColor(r, g, b, 0), _G.CreateColor(r, g, b, alpha)) then
+            return
+        end
+    end
+    texture:SetColorTexture(r, g, b, alpha * 0.6)
+end
+
+-- a boss's tab has no box: a fill that is solid at the window's edge and fades out away from it, a hairline
+-- over and under it that fades the same way, and a mark of colour on the window's edge. The user, 2026-12-31:
+-- "i like the tabs for bosses but they should ahve some artistic fade effect and be more uniform in width"
+local function fadedTab(button)
+    button.fade = button:CreateTexture(nil, "BACKGROUND")
+    button.fade:SetAllPoints(button)
+    button.lines = {}
+    for index, side in ipairs({ "TOP", "BOTTOM" }) do
+        local line = button:CreateTexture(nil, "BORDER")
+        line:SetPoint(side .. "LEFT", button, side .. "LEFT", 0, 0)
+        line:SetPoint(side .. "RIGHT", button, side .. "RIGHT", 0, 0)
+        line:SetHeight(1)
+        button.lines[index] = line
+    end
+    button.mark = button:CreateTexture(nil, "ARTWORK")
+    button.mark:SetPoint("TOPRIGHT", button, "TOPRIGHT", 0, 0)
+    button.mark:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 0, 0)
+    button.mark:SetWidth(2)
 end
 
 local function widthOf(fontString, words)
@@ -1886,12 +2206,16 @@ local function addMenu(_, root)
     if ns.WorldBuffs and c.model then -- (players' buffs and the enemy's debuffs: against a raid too)
         buffMenu(branch("Natural buffs"), "natural")
     end
+    if c.model and ns.Model.UNITS[ns.Worth.BaseOf(L.RoleKey() or "") or ""] == "DPS" then -- how many enemies the number counts
+        Window.EnemiesMenu(branch("Enemies in reach"))
+    end
     if c.model and not ns.as then -- the talents the number is worked out with: yours, or a what-if build
         Window.TalentsMenu(branch("Talents (what-if)"))
     end
     if ns.Built and ns.Built.Races("WARRIOR") then -- yourself as another class at a level: a built character
         Window.AsMenu(branch("View as (what-if)"))
     end
+    Window.PinsMenu(root, view)
     local against = branch("Against")
     for _, choice in ipairs(L.AgainstChoices()) do
         against:CreateRadio(choice.text, function()
@@ -1947,7 +2271,8 @@ local function buildTop()
             GameTooltip:AddLine("Click to pick a target", 1, 0.82, 0)
             GameTooltip:AddLine(Window.Disclaimer(view.role.unit), 0.8, 0.8, 0.8, true)
             -- the best logged kill the row sets the number against
-            for _, line in ipairs(ns.Logs and ns.Logs.Lines(top.logged) or {}) do
+            local picked = Window.PickedBoss(view)
+            for _, line in ipairs(ns.Logs and ns.Logs.Lines(top.logged, picked and (picked.enemies or 1) or view.enemies) or {}) do
                 GameTooltip:AddLine(line, 0.8, 0.8, 0.8, true)
             end
             -- how far luck moves the number
@@ -2256,6 +2581,118 @@ local function buildTop()
         chips.solo = solo
         chipOrder[#chipOrder + 1] = solo
     end
+    -- A TANK'S TWO BUTTONS (his pick, 2026-12-29: "Buttons on the tank tab"): Mitigation | Damage, side by
+    -- side in the chips' row, on a tank's tab only - the one chosen lit (Loadout.TankMode)
+    for _, def in ipairs({
+        { key = "mitigation", name = "LoadoutLabForeverTankMitigation", words = "Mitigation",
+            tip = "The set that takes the most to kill: effective health." },
+        { key = "damage", name = "LoadoutLabForeverTankDamage", words = "Damage",
+            tip = "The set that does the most damage while keeping a share of the mitigation set's effective health (85%; '/ll tank floor <per cent>'). Damage, not threat. Your shield stays." },
+    }) do
+        local button = CreateFrame("Button", def.name, frame)
+        button:SetHeight(CHIP_H)
+        framed(button)
+        button.words = text(button, "GameFontHighlightSmall")
+        button.words:SetPoint("LEFT", button, "LEFT", 7, 0)
+        button:SetScript("OnClick", function()
+            ns.SafeCall(L.SetTankMode, def.key)
+        end)
+        button:SetScript("OnEnter", function(self)
+            if type(GameTooltip) == "table" then
+                GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                GameTooltip:AddLine(def.words .. " heavy", 1, 0.82, 0)
+                GameTooltip:AddLine(def.tip, 0.8, 0.8, 0.8, true)
+                GameTooltip:Show()
+            end
+        end)
+        button:SetScript("OnLeave", hideTooltip)
+        button.custom = function()
+            if not L.TANKS[L.RoleKey() or ""] then
+                return false
+            end
+            return true, def.words, L.TankMode() == def.key and "lit" or nil
+        end
+        chips["tank" .. def.key] = button
+        chipOrder[#chipOrder + 1] = button
+    end
+    -- A HEALER'S TWO BUTTONS (his pick, 2026-12-30: "Buttons + a number drop-down"): One target | Raid, side
+    -- by side on a healer's tab only, the one chosen lit (Loadout.HealMode) - and, with Raid on, how many
+    -- players are hurt at once: a drop-down that lists 2 to 5 (Loadout.Hurt; never a click-to-cycle)
+    local function healing()
+        return ns.Worth.BaseOf(L.RoleKey() or "") == "healer"
+    end
+    for _, def in ipairs({
+        { key = "one", name = "LoadoutLabForeverHealOne", words = "One target", head = "Healing one target",
+            tip = "Every heal heals one player: the set for healing a tank, or alone." },
+        { key = "raid", name = "LoadoutLabForeverHealRaid", words = "Raid", head = "Raid healing",
+            tip = "Several players are hurt at once (the number beside it). A heal that lands on several - Chain Heal, Prayer of Healing, Wild Growth - counts once for each of them it reaches, as its own words say. A heal on one player counts as ever." },
+    }) do
+        local button = CreateFrame("Button", def.name, frame)
+        button:SetHeight(CHIP_H)
+        framed(button)
+        button.words = text(button, "GameFontHighlightSmall")
+        button.words:SetPoint("LEFT", button, "LEFT", 7, 0)
+        button:SetScript("OnClick", function()
+            ns.SafeCall(L.SetHealMode, def.key)
+        end)
+        button:SetScript("OnEnter", function(self)
+            if type(GameTooltip) == "table" then
+                GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                GameTooltip:AddLine(def.head, 1, 0.82, 0)
+                GameTooltip:AddLine(def.tip, 0.8, 0.8, 0.8, true)
+                GameTooltip:Show()
+            end
+        end)
+        button:SetScript("OnLeave", hideTooltip)
+        button.custom = function()
+            if not healing() then
+                return false
+            end
+            return true, def.words, L.HealMode() == def.key and "lit" or nil
+        end
+        chips["heal" .. def.key] = button
+        chipOrder[#chipOrder + 1] = button
+    end
+    local hasHurt, hurt = pcall(CreateFrame, "DropdownButton", "LoadoutLabForeverHurt", frame)
+    if hasHurt and type(hurt) == "table" and type(hurt.SetupMenu) == "function" then
+        hurt:SetHeight(CHIP_H)
+        framed(hurt)
+        hurt.words = text(hurt, "GameFontHighlightSmall")
+        hurt.words:SetPoint("LEFT", hurt, "LEFT", 7, 0)
+        hurt:SetupMenu(function(_, root)
+            Window.HurtMenu(root)
+        end)
+        hurt.isMenu = true
+        hurt.custom = function()
+            return healing() and L.HealMode() == "raid", "Hurt: " .. L.Hurt(), nil
+        end
+        chips.hurt = hurt
+        chipOrder[#chipOrder + 1] = hurt
+    end
+    -- how many enemies are in reach (Loadout.Enemies; the user, 2026-12-31: "Add Enemies in reach"): a drop-down
+    -- that lists every choice - as the logs show, 1, 2, 3, 4 (never a click-to-cycle). Like every chip it is
+    -- there once something is set - your own count, or a boss the logs show with more than one enemy; until
+    -- then the choice is under '+' ("Enemies in reach")
+    local hasEnemies, enemies = pcall(CreateFrame, "DropdownButton", "LoadoutLabForeverEnemies", frame)
+    if hasEnemies and type(enemies) == "table" and type(enemies.SetupMenu) == "function" then
+        enemies:SetHeight(CHIP_H)
+        framed(enemies)
+        enemies.words = text(enemies, "GameFontHighlightSmall")
+        enemies.words:SetPoint("LEFT", enemies, "LEFT", 7, 0)
+        enemies:SetupMenu(function(_, root)
+            Window.EnemiesMenu(root)
+        end)
+        enemies.isMenu = true
+        enemies.custom = function()
+            if ns.Model.UNITS[ns.Worth.BaseOf(L.RoleKey() or "") or ""] ~= "DPS" then
+                return false
+            end
+            local count, from = L.Enemies()
+            return from ~= nil, "Enemies: " .. count .. (from == "logs" and " (logs)" or ""), count >= 2 and "lit" or nil
+        end
+        chips.enemies = enemies
+        chipOrder[#chipOrder + 1] = enemies
+    end
     -- the sources ticked (Upgrades.SOURCES): a chip that is always there; its menu ticks and unticks
     local hasSources, sources = pcall(CreateFrame, "DropdownButton", "LoadoutLabForeverSources", frame)
     if hasSources and type(sources) == "table" and type(sources.SetupMenu) == "function" then
@@ -2362,7 +2799,7 @@ local function buildTop()
                     Window.roleNumbers[key] = { number = value, unit = unit }
                     Window.DrawTabs()
                 end
-            end, ns.Loadout.Abandon)
+            end, ns.Loadout.Abandon, Window.TAB_BUDGET)
         end)
     end)
 end
@@ -2371,6 +2808,7 @@ end
 function Window.DrawTabs()
     local roles = ns.Loadout.Roles()
     local c = context()
+    local chosen = ns.Loadout.RoleKey()
     local wide = math.min(130, (WIDTH - 2 * PAD - (#roles - 1) * CHIP_GAP) / math.max(1, #roles))
     local mine = view and view.ready and select("#", ns.Loadout.NumberOf(view)) > 0 and { ns.Loadout.NumberOf(view) } or nil
     for index, tab in ipairs(tabs) do
@@ -2378,13 +2816,16 @@ function Window.DrawTabs()
         tab.key = key
         tab:SetShown(key ~= nil)
         if key then
-            local lit = key == c.roleKey
+            -- LIT BY WHAT IS CHOSEN, at once (the user, 2026-12-29: "i'm having trouble clicking the healing tab" -
+            -- it was lit only when its set had been worked out): until the set shown is that tab's, "..."
+            local lit = key == chosen
             local known = Window.roleNumbers[key]
             if lit then
-                known = mine and type(mine[1]) == "number" and { number = mine[1], unit = mine[2] } or nil
+                known = c.roleKey == key and mine and type(mine[1]) == "number" and { number = mine[1], unit = mine[2] } or nil
             end
+            local waits = lit and c.roleKey ~= key
             tab.lit, tab.known = lit, known
-            tab.words:SetText((lit and GOLD or "") .. (ROLE_SHORT[key] or key) .. (known and (" " .. number(known.number)) or "") .. (lit and "|r" or ""))
+            tab.words:SetText((lit and GOLD or "") .. (ROLE_SHORT[key] or key) .. (known and (" " .. number(known.number)) or (waits and " ..." or "")) .. (lit and "|r" or ""))
             tint(tab, lit and "lit" or nil)
             tab:SetWidth(wide)
             tab:ClearAllPoints()
@@ -2413,11 +2854,62 @@ local function queueRoles()
     Window.DrawTabs()
 end
 
+-- three views, side by side: what is with you, that and the bank, the best of everything - lit by what is
+-- chosen, at once
+function Window.TintModes()
+    local L = ns.Loadout
+    local showing = L.Mode() == "bis" and "bis" or (L.UseBank() and "bank" or "me")
+    for key, button in pairs({ me = w.withMe, bank = w.mine, bis = w.bis }) do
+        if button then
+            tint(button, showing == key and "lit" or nil)
+        end
+    end
+end
+
+-- WHILE A SUM IS UNDER WAY (the user, 2026-12-29: "maybe some better loading indicators"). A sum that takes
+-- longer than a blink (Window.VEIL_AFTER) puts a veil over the gear - what is shown there is the last set,
+-- not the one asked for - with how far it is: a raid's fights, then its swaps. The number's place says
+-- "working..." too. Clicks pass through the veil.
+Window.VEIL_AFTER = 0.2
+function Window.WorkingWords(progress)
+    if type(progress) == "table" and (progress.of or 0) > 1 then
+        if progress.done <= progress.of then
+            return "Working it out: fight " .. math.max(1, progress.done) .. " of " .. progress.of .. "..."
+        end
+        return "Working it out: what to swap for each boss..."
+    end
+    return "Working it out..."
+end
+
+local workedFor = 0
+function Window.Busy(elapsed)
+    if not w.veil then
+        return
+    end
+    -- (only where what is shown is NOT what was asked for - a choice of yours. News has the same set worked
+    -- out again under what is shown: "working..." beside the name says so, and nothing is hidden)
+    if Window.working == true and Window.asked and frame and frame:IsShown() then
+        workedFor = workedFor + (elapsed or 0)
+        if workedFor >= Window.VEIL_AFTER then
+            w.veil.words:SetText(Window.WorkingWords(ns.Loadout.progress))
+            w.veil:Show()
+            if w.target and w.target.isMenu and w.target.number then
+                w.target.number:SetText(GOLD .. "working...|r")
+            end
+        end
+    else
+        workedFor = 0
+        w.veil:Hide()
+    end
+end
+
 local function drawTop()
     local L = ns.Loadout
     local c = context()
     -- the row: whom the set is against (no target: the role), and the set's number
-    top.target, top.number, top.menus = ROLE_SHORT[c.roleKey] or tostring(c.roleKey), "", w.add ~= nil
+    -- (a choice of yours whose sum is not made yet - Window.asked: the row is the tab you picked, at once)
+    local roleNow = Window.asked and L.RoleKey() or c.roleKey
+    top.target, top.number, top.menus = ROLE_SHORT[roleNow] or tostring(roleNow), "", w.add ~= nil
     top.prefix = ""
     if c.named then
         local key = L.TargetKey()
@@ -2425,7 +2917,7 @@ local function drawTop()
             if choice.key == key then
                 top.target = choice.label or choice.text
                 -- the row says what it names: the enemy the set is for (a healer's: the fight)
-                top.prefix = ns.Worth.BaseOf(c.roleKey) == "healer" and "Fight: " or "Target: "
+                top.prefix = ns.Worth.BaseOf(roleNow) == "healer" and "Fight: " or "Target: "
             end
         end
     end
@@ -2433,6 +2925,14 @@ local function drawTop()
     top.logged = nil
     if type(value) == "number" then
         top.number = number(value) .. " " .. tostring(unit)
+        -- a tank's set, damage heavy: its damage, and the health it keeps of the mitigation set's
+        local heavy = view and view.tankDamage or nil
+        if type(heavy) == "table" and type(heavy.set) == "number" and (heavy.mitigation or 0) > 0 then
+            top.number = top.number .. " " .. ns.Logs.DOT .. " " .. number(heavy.ehp) .. " effective health ("
+                .. math.floor(heavy.ehp / heavy.mitigation * 100 + 0.5) .. "% of the mitigation set's " .. number(heavy.mitigation) .. ")"
+        elseif type(heavy) == "table" and heavy.why then
+            top.number = top.number .. " (no damage number: " .. tostring(heavy.why) .. ")"
+        end
         -- BiS: its number, and beside it your own best's - the one the window last showed for this role
         if view and view.bis and not view.bis.loading then
             local yours = Window.mineNumbers[c.roleKey or ""]
@@ -2453,19 +2953,36 @@ local function drawTop()
             top.number, top.logged = top.number .. " " .. ns.Logs.DOT .. " " .. said, parse
         end
     end
+    -- a whole raid with a boss picked: the row is that boss's fight - its own number, the raid's the footnote
+    -- (the user, 2026-12-31: "when i click individual bosses - the output dps number for the whole raid
+    -- continues to show prominently and the output number for the individual fight is a footnote - these
+    -- should be swapped in prominence")
+    local boss, raid = Window.PickedBoss(view)
+    if boss and type(boss.number) == "number" and not Window.asked then
+        top.target = tostring(boss.name) .. " - " .. tostring(raid.name)
+        top.number = number(boss.number) .. " " .. tostring(raid.unit)
+        local parse = ns.Logs and ns.Logs.Of(view, "enc:" .. tostring(boss.id)) or nil
+        local said = parse and ns.Logs.RowWords(boss.number, parse) or nil
+        top.logged = said and parse or nil
+        top.number = top.number .. (said and (" " .. ns.Logs.DOT .. " " .. said) or "") .. " " .. GREY .. ns.Logs.DOT .. " whole "
+            .. tostring(raid.kind or "raid") .. " " .. number(raid.number) .. "|r"
+    end
     -- BiS while the game's list is still being read: how far it is (the set shown is your own until then)
     if view and view.bis and view.bis.loading then
         top.number = Window.BisProgress(view.bis)
     end
-    for key, button in pairs({ mine = w.mine, bis = w.bis }) do
-        tint(button, L.Mode() == key and "lit" or nil)
+    -- A CHOICE SHOWS AT ONCE (the user, 2026-12-31: "when switching targets or removing/adding options while it
+    -- loads it shows that old name/option until it finishes loading"). A choice of yours whose sum is not made
+    -- yet (Window.asked): the row names what you picked, the chips are what you set - and the number, which is
+    -- the old choice's, is not said
+    if Window.asked and view then
+        top.number, top.logged = GOLD .. "working...|r", nil
     end
+    Window.TintModes()
     if w.target.isMenu then
         w.target.words:SetText(top.prefix .. top.target)
         w.target.number:SetText(top.number)
-        if type(w.target.GenerateMenu) == "function" then
-            w.target:GenerateMenu()
-        end
+        remenu(w.target)
     else
         w.target:SetText(top.prefix .. top.target .. (top.number ~= "" and ("   " .. top.number) or ""))
     end
@@ -2490,9 +3007,7 @@ local function drawTop()
                 tint(chip, colour)
                 chip.wide = 7 + widthOf(chip.words, words) + 9
                 chip:SetWidth(chip.wide)
-                if type(chip.GenerateMenu) == "function" then
-                    chip:GenerateMenu()
-                end
+                remenu(chip)
                 shown[#shown + 1] = chip
             end
         elseif def then
@@ -2532,9 +3047,7 @@ local function drawTop()
                     tint(chip, colour)
                     chip.wide = 7 + widthOf(chip.words, words) + 9
                     chip:SetWidth(chip.wide)
-                    if type(chip.GenerateMenu) == "function" then
-                        chip:GenerateMenu()
-                    end
+                    remenu(chip)
                 else
                     chip:SetText(words)
                     chip.wide = 120
@@ -2615,12 +3128,12 @@ local function build()
     w.logo:SetTexture("Interface\\AddOns\\LoadoutLabForever\\icon")
     -- Mine | BiS, at the top right (Loadout.Mode)
     Window.mineNumbers = {}
-    local function modeButton(name, words, key, x, tip)
+    local function modeButton(name, words, key, x, tip, wide)
         local button = CreateFrame("Button", name, frame)
-        button:SetSize(46, 18)
+        button:SetSize(wide or 46, 18)
         button:SetPoint("TOPRIGHT", frame, "TOPRIGHT", x, -PAD + 3)
         framed(button)
-        button.words = text(button, "GameFontHighlightSmall", 46, "CENTER")
+        button.words = text(button, "GameFontHighlightSmall", wide or 46, "CENTER")
         button.words:SetPoint("CENTER", button, "CENTER", 0, 0)
         button.words:SetText(words)
         button:SetScript("OnClick", function()
@@ -2630,7 +3143,8 @@ local function build()
                 ns:Print("A built character owns nothing: BiS only. '/ll as me' brings you - and what is yours - back.")
             else
                 ns.SafeCall(Window.HideBisWarning)
-                ns.SafeCall(ns.Loadout.SetMode, key)
+                ns.SafeCall(ns.Loadout.SetUseBank, key ~= "me")
+                ns.SafeCall(ns.Loadout.SetMode, "mine")
             end
         end)
         button:SetScript("OnEnter", function(self)
@@ -2646,7 +3160,11 @@ local function build()
     end
     w.bis = modeButton("LoadoutLabForeverBis", "BiS", "bis", -30,
         "The best set of everything you could get now - for this role, target, place and kind of monster. What is not yours says where to get it.")
-    w.mine = modeButton("LoadoutLabForeverMine", "Mine", "mine", -30 - 46 - 4, "The best set of what you have.")
+    -- (his picks, 2026-12-29: "Three buttons: With me / + Bank / BiS" - the bank in or out of the set at a click)
+    w.mine = modeButton("LoadoutLabForeverMine", "+ Bank", "bank", -30 - 46 - 4,
+        "The best set of what you have - your bank's pieces too, as the bank was when you last stood at it. A piece that lies there says so, and Equip leaves it until the bank is open.", 52)
+    w.withMe = modeButton("LoadoutLabForeverWithMe", "With me", "me", -30 - 46 - 4 - 52 - 4,
+        "The best set of what you wear and carry. Where your bank has something better, the slot names it.", 56)
     -- BiS's loader: while the game's list is read, a pass of the reading a frame (Window.LoadStep). It is the
     -- window's child: a closed window reads nothing.
     w.loader = CreateFrame("Frame", "LoadoutLabForeverLoader", frame)
@@ -2665,6 +3183,51 @@ local function build()
     w.working:SetPoint("LEFT", w.version, "RIGHT", 8, 0)
     w.working:SetText("working...")
     w.working:Hide()
+    -- "As it was at 14:02 - click to work it out again": a tag that hangs off the window's top edge while it
+    -- waits for you (Window.Opened, Window.Wait)
+    w.wait = CreateFrame("Button", "LoadoutLabForeverWait", frame)
+    w.wait:SetHeight(20)
+    w.wait:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", 14, -1)
+    framed(w.wait)
+    tint(w.wait, "lit")
+    w.wait.words = text(w.wait, "GameFontNormalSmall")
+    w.wait.words:SetPoint("LEFT", w.wait, "LEFT", 8, 0)
+    w.wait:SetScript("OnClick", function()
+        ns.SafeCall(Window.Refresh)
+    end)
+    w.wait:SetScript("OnEnter", function(self)
+        if type(GameTooltip) == "table" then
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:AddLine("Shown as it was last worked out", 1, 0.82, 0)
+            GameTooltip:AddLine("Something changed since - your gear, your numbers, your buffs, or time went by. Nothing is worked "
+                .. "out until you ask: click here for the same set again, or pick a target, a tab or an option and only that is worked out.",
+                0.8, 0.8, 0.8, true)
+            GameTooltip:Show()
+        end
+    end)
+    w.wait:SetScript("OnLeave", hideTooltip)
+    w.wait:Hide()
+    Window.wait = w.wait
+    -- the veil over the gear while a long sum runs (Window.Busy), and what counts the time for it
+    w.veil = CreateFrame("Frame", "LoadoutLabForeverVeil", frame)
+    w.veil:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, TOP + 4)
+    w.veil:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -4, PAD + CONSUME + 10 + TAB_H + 6 + STATS_H)
+    if type(w.veil.SetFrameLevel) == "function" and type(frame.GetFrameLevel) == "function" then
+        w.veil:SetFrameLevel((ns.Number(frame.GetFrameLevel, frame) or 1) + 30)
+    end
+    if type(w.veil.EnableMouse) == "function" then
+        w.veil:EnableMouse(false) -- (what is under it can still be clicked)
+    end
+    w.veil.fill = w.veil:CreateTexture(nil, "BACKGROUND")
+    w.veil.fill:SetAllPoints(w.veil)
+    w.veil.fill:SetColorTexture(0.02, 0.03, 0.05, 0.72)
+    w.veil.words = text(w.veil, "GameFontNormalLarge", WIDTH - 4 * PAD, "CENTER")
+    w.veil.words:SetPoint("CENTER", w.veil, "CENTER", 0, 0)
+    w.veil:Hide()
+    w.busy = CreateFrame("Frame", nil, frame)
+    w.busy:SetScript("OnUpdate", function(_, elapsed)
+        ns.SafeCall(Window.Busy, elapsed)
+    end)
 
     buildTop()
 
@@ -2735,6 +3298,100 @@ local function build()
         w.consumes[index] = button
     end
     Window.consumes = w.consumes
+    -- "Carry (PvP)": a bar hanging under the window, against a player only (Consumes.Carry) - what breaks you
+    -- out or gets you away, yours first. Under the window, so that nothing in it moves when the bar comes.
+    w.carry = CreateFrame("Frame", "LoadoutLabForeverCarry", frame, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    w.carry:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, 2)
+    w.carry:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", 0, 2)
+    w.carry:SetHeight(CONSUME + 14)
+    if type(w.carry.SetBackdrop) == "function" then
+        w.carry:SetBackdrop(BACKDROP)
+        w.carry:SetBackdropColor(0.04, 0.05, 0.08, 0.94)
+        w.carry:SetBackdropBorderColor(0.35, 0.4, 0.5, 1)
+    end
+    w.carryLabel = text(w.carry, "GameFontHighlightSmall")
+    w.carryLabel:SetPoint("LEFT", w.carry, "LEFT", PAD, 0)
+    w.carryLabel:SetText("Carry (PvP)")
+    Window.carry = {}
+    for index = 1, (ns.Consumes and ns.Consumes.CARRY_MOST or 10) do
+        local button = CreateFrame("Button", nil, w.carry)
+        button:SetSize(CONSUME, CONSUME)
+        button:SetPoint("LEFT", w.carry, "LEFT", PAD + 78 + (index - 1) * (CONSUME + 4), 0)
+        button.icon = button:CreateTexture(nil, "ARTWORK")
+        button.icon:SetAllPoints(button)
+        button.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+        button.count = text(button, "NumberFontNormalSmall")
+        button.count:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 1, 0)
+        button:SetScript("OnEnter", function(self)
+            ns.SafeCall(Window.CarryTooltip, self)
+        end)
+        button:SetScript("OnLeave", hideTooltip)
+        Window.carry[index] = button
+    end
+    w.carryNote = text(w.carry, "GameFontDisableSmall")
+    w.carryNote:SetPoint("RIGHT", w.carry, "RIGHT", -PAD, 0)
+    w.carryNote:SetText("to carry against a player - not in the number")
+    w.carry:Hide()
+    Window.carryLabel, Window.carryNote = w.carryLabel, w.carryNote
+    -- the bosses of a whole raid: tabs that hang off the window's left edge, one under another, with no box
+    -- around them (Window.DrawBosses). The user, 2026-12-31: "i was hoping the boss list would be more on the
+    -- side, vertically stacked" / "like off the rectangle frame- we need to get out of the mindset that
+    -- everything has to be in the rectangle and be more experimental with Ui for both aesthetic and function"
+    w.bossBar = CreateFrame("Frame", "LoadoutLabForeverBosses", frame)
+    w.bossBar:SetSize(Window.BOSS_WIDE, 60)
+    -- the list fades in as it appears (Window.DrawBosses plays it)
+    local fadeIn = type(w.bossBar.CreateAnimationGroup) == "function" and w.bossBar:CreateAnimationGroup() or nil
+    local rise = fadeIn and type(fadeIn.CreateAnimation) == "function" and fadeIn:CreateAnimation("Alpha") or nil
+    if rise then
+        rise:SetFromAlpha(0)
+        rise:SetToAlpha(1)
+        rise:SetDuration(Window.BOSS_FADE_IN)
+        rise:SetSmoothing("OUT")
+        w.bossBar.fadeIn = fadeIn
+    end
+    -- the picked boss's line floats under the tabs, on a shade that fades out away from the window
+    w.bossShade = w.bossBar:CreateTexture(nil, "BACKGROUND")
+    w.bossShade:SetColorTexture(0, 0, 0, 0.5)
+    if type(w.bossShade.SetGradient) == "function" and type(_G.CreateColor) == "function" then
+        local faded = pcall(function()
+            w.bossShade:SetColorTexture(1, 1, 1, 1)
+            w.bossShade:SetGradient("HORIZONTAL", _G.CreateColor(0, 0, 0, 0), _G.CreateColor(0, 0, 0, 0.75))
+        end)
+        if not faded then
+            w.bossShade:SetColorTexture(0, 0, 0, 0.5)
+        end
+    end
+    w.bossLine = text(w.bossBar, "GameFontHighlightSmall", Window.BOSS_LINE, "RIGHT")
+    if type(w.bossLine.SetWordWrap) == "function" then
+        w.bossLine:SetWordWrap(true)
+    end
+    w.bossShade:SetPoint("TOPLEFT", w.bossLine, "TOPLEFT", -8, 4)
+    w.bossShade:SetPoint("BOTTOMRIGHT", w.bossLine, "BOTTOMRIGHT", 5, -4)
+    Window.bossLine = w.bossLine
+    -- the picked boss's place: a drop-down under the tabs (Window.BossPlaceMenu)
+    local hasBossPlace, bossPlace = pcall(CreateFrame, "DropdownButton", "LoadoutLabForeverBossPlace", w.bossBar)
+    if hasBossPlace and type(bossPlace) == "table" and type(bossPlace.SetupMenu) == "function" then
+        bossPlace:SetHeight(CHIP_H)
+        framed(bossPlace)
+        bossPlace.words = text(bossPlace, "GameFontHighlightSmall")
+        bossPlace.words:SetPoint("RIGHT", bossPlace, "RIGHT", -7, 0)
+        bossPlace:SetupMenu(function(_, root)
+            ns.SafeCall(Window.BossPlaceMenu, root)
+        end)
+        bossPlace:SetScript("OnEnter", function(self)
+            if type(GameTooltip) == "table" then
+                GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+                GameTooltip:AddLine("Where this fight is", 1, 0.82, 0)
+                GameTooltip:AddLine("A bonus of a place counts on this boss only where its fight is. Learned from where you stand as the fight begins; "
+                    .. "set it here until then, or where that is wrong.", 0.8, 0.8, 0.8, true)
+                GameTooltip:Show()
+            end
+        end)
+        bossPlace:SetScript("OnLeave", hideTooltip)
+        bossPlace:Hide()
+        w.bossPlace = bossPlace
+    end
+    w.bossBar:Hide()
     -- (what they add together: between the strip and the buttons, on two lines where one does not hold it)
     w.consumeNote = text(frame, "GameFontDisableSmall", WIDTH - 2 * PAD - 34 - CONSUMES_MOST * (CONSUME + 4) - 8 - BUTTONS_W)
     w.consumeNote:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", PAD + 34 + CONSUMES_MOST * (CONSUME + 4) + 6, PAD - 1)
@@ -2833,6 +3490,11 @@ function Window.EquipTooltip(self)
         return
     end
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    local boss = Window.BossSet(view)
+    if boss then
+        GameTooltip:AddLine(#boss.changes > 0 and ("Puts on " .. tostring(boss.boss.name) .. "'s set: " .. Window.SwapWords(boss.changes) .. ".")
+            or ("What you wear is " .. tostring(boss.boss.name) .. "'s set. 'All' and Equip put the one set back on."), 1, 0.82, 0, true)
+    end
     GameTooltip:AddLine(summary, 1, 1, 1, true)
     if view.ready then
         GameTooltip:AddLine(Window.Footer(view), 0.6, 0.6, 0.6, true)
@@ -2845,16 +3507,19 @@ function Window.EquipState(current)
     if not current or not current.ready or current.bis then -- (BiS: a set that is not yours is nothing to put on)
         return "Equip", false
     end
+    -- a whole raid with a boss picked: that boss's set goes on ("Swap in"), not the one set
+    local boss = Window.BossSet(current)
+    local word = boss and "Swap in" or "Equip"
     local can = 0
-    for _, step in ipairs(ns.Equip.Plan(current)) do
+    for _, step in ipairs(ns.Equip.Plan(boss or current)) do
         if not step.why then
             can = can + 1
         end
     end
     if can == 0 then
-        return "Equip", false
+        return word, false
     end
-    return "Equip " .. can, ns.Equip.Blocked() == nil
+    return word .. " " .. can, ns.Equip.Blocked() == nil
 end
 
 -- BIS IN THE BACKGROUND. While the game's list is read (view.bis.loading) the window's loader makes a pass of
@@ -2881,16 +3546,359 @@ function Window.LoadStep()
     end
 end
 
-local dirty = true -- something the set depends on changed since it was drawn (set by `changed`, below)
-local drawnFor -- { signature, at }: what the last draw was made for (Window.Reusable)
--- a set has been worked out: the window shows it
-local function paint(found, began, computed)
-    view = found
-    Window.view = view
-    if w.loader then
-        w.loader:SetShown(view.bis ~= nil and view.bis.loading == true and not view.bis.paused)
-        Window.justDrawn = true
+------------------------------------------------------------------------
+-- THE BOSSES OF A WHOLE RAID (the user, 2026-12-30: "one thing i want it to work on is swap items for raid
+-- like in osrs - to show for a fight you'd swap in these items and show this really easily"). The one set
+-- and each boss's swaps were worked out already (Loadout's computeRaid) and said only in words. Now, with a
+-- whole raid or dungeon as the target (his three picks):
+--   a bar under the window holds a button a boss, side by side, "All" first. A click picks the boss: its
+--       swaps are lit on their slots with the piece swapped in, every other slot steps far back, and the
+--       bar's line names the swaps and what they do. Nothing is worked out again for a click.
+--   the Equip button, with a boss picked, puts that boss's set on ("Swap in 2"); with All, the one set.
+--   the pieces to carry for swaps are a strip of pictures (the Carry bar, under this one).
+------------------------------------------------------------------------
+local bossPick -- the id of the boss whose swaps are shown; nil: "All" - the one set
+Window.BOSS_WIDE, Window.BOSS_NARROW = 190, 96 -- every tab is as wide as the longest name, between these
+Window.BOSS_H, Window.BOSS_GAP = 22, 3 -- a tab's height, and the gap to the next one under it
+Window.BOSS_BACK = 0.78 -- how far a tab that is not the picked one steps back (the mouse over it brings it forward)
+Window.BOSS_FADE_IN = 0.25 -- seconds the list takes to fade in as it appears
+Window.BOSS_TOP = -46 -- where the first tab hangs, down from the window's top
+Window.BOSS_ICONS, Window.BOSS_ICON = 4, 18 -- pictures of a boss's swap pieces beside its tab, and their size
+Window.BOSS_LINE = 240 -- the width the picked boss's line wraps at, under the tabs
+Window.bossButtons = {}
+
+local function raidOf(current)
+    return type(current) == "table" and current.ready and current.raid or nil
+end
+
+function Window.BossPick()
+    return bossPick
+end
+
+-- the boss picked, where it is one of this view's raid: the boss, its raid
+function Window.PickedBoss(current)
+    local raid = raidOf(current)
+    for _, boss in ipairs(bossPick and raid and raid.bosses or {}) do
+        if boss.id == bossPick then
+            return boss, raid
+        end
     end
+    return nil
+end
+
+-- the picked boss's own set, as the changes from what is on (Loadout.BossChanges); nil for "All"
+function Window.BossSet(current)
+    if not bossPick then
+        return nil
+    end
+    return ns.Loadout.BossChanges(current, bossPick)
+end
+
+-- "Chest: Fire Chest, Off hand: nothing"
+function Window.SwapWords(swaps)
+    local parts = {}
+    for _, swap in ipairs(swaps) do
+        parts[#parts + 1] = (ns.Pool.SLOT_NAMES[swap.slot] or "?") .. ": " .. (swap.to and tostring(swap.to.piece.name) or "nothing")
+            .. (swap.to and swap.to.source == "bank" and " (in your bank)" or "")
+    end
+    return table.concat(parts, ", ")
+end
+
+-- the bar's line: the raid as a whole, or the picked boss - its swaps, its number with them and in the one
+-- set, and what its fight asks
+function Window.BossLine(current)
+    local raid = raidOf(current)
+    if not raid then
+        return ""
+    end
+    local boss
+    for _, known in ipairs(raid.bosses) do
+        boss = boss or (known.id == bossPick and known)
+    end
+    if not boss then
+        local carried = #raid.bag
+        if carried == 0 then
+            return raid.name .. ": one set does for every boss. Click a boss for its own number."
+        end
+        return raid.name .. ": one set, and " .. carried .. (carried == 1 and " piece" or " pieces") .. " to carry for swaps. Click a boss to see its swaps."
+    end
+    local words
+    if #boss.swaps == 0 then
+        words = boss.name .. ": the one set does.  " .. GOLD .. number(boss.number) .. "|r " .. tostring(raid.unit)
+    else
+        words = boss.name .. ": " .. #boss.swaps .. (#boss.swaps == 1 and " swap" or " swaps") .. " - " .. Window.SwapWords(boss.swaps) .. ".  "
+            .. GOLD .. number(boss.number) .. "|r " .. tostring(raid.unit)
+            .. (type(boss.plain) == "number" and (" (" .. number(boss.plain) .. " in the one set)") or "")
+    end
+    for _, need in ipairs(boss.needs or {}) do
+        local what = tostring(ns.Loadout.NEED_NAMES[need.kind] or need.kind)
+        words = words .. "  " .. (need.short and RED or "") .. string.upper(string.sub(what, 1, 1)) .. string.sub(what, 2) .. " " .. number(need.have)
+            .. " of " .. number(need.want) .. (need.short and "|r" or "")
+    end
+    -- how many enemies its number counts in reach, where more than one
+    if type(boss.enemies) == "number" and boss.enemies >= 2 then
+        words = words .. "  " .. boss.enemies .. " enemies in reach" .. (boss.enemiesFrom == "logs" and " (logs)" or "")
+    end
+    -- its own place, where it is not simply the raid's
+    local place, from = Window.BossPlaceWords(boss.id)
+    if place and from ~= "raid" then
+        local learned = ns.Loadout.BossPlaceLearned(boss.id)
+        words = words .. "  Place: " .. place .. " (" .. (from == "set" and "set by you"
+            or (learned and learned.on and "learned at your pull" or "learned at players' pulls")) .. ")"
+    end
+    return words
+end
+
+-- a boss's place in words, and where it is from ("set" / "learned" / "raid") - nil while a place you picked
+-- yourself stands for every fight, and without the biomes addon
+function Window.BossPlaceWords(id)
+    local L = ns.Loadout
+    if L.PlaceChoice() ~= "here" or #ns.Place.Biomes() == 0 then
+        return nil
+    end
+    local place, from = L.BossPlace(id)
+    if from == "raid" then
+        return L.RaidPlaceWords(id), from
+    end
+    return place and place.text ~= "" and place.text or "none", from
+end
+
+-- the drop-down's choices for the picked boss: what was learned, the raid's, every biome, none (all at once)
+function Window.BossPlaceMenu(root)
+    local L = ns.Loadout
+    local boss = Window.PickedBoss(view)
+    if not boss or type(root) ~= "table" or type(root.CreateRadio) ~= "function" then
+        return
+    end
+    local id = boss.id
+    local learned = L.BossPlaceLearned(id)
+    local taught = learned and ns.Place.From(learned.biomes, learned.zones) or nil
+    if taught then
+        root:CreateRadio((learned.on and "Learned at your pull: " or "Learned at players' pulls: ") .. (taught.text ~= "" and taught.text or "none"), function()
+            return L.BossPlacePick(id) == nil
+        end, function()
+            ns.SafeCall(L.SetBossPlace, id, nil)
+        end)
+    end
+    root:CreateRadio("The raid's: " .. L.RaidPlaceWords(id), function()
+        return L.BossPlacePick(id) == "raid" or (L.BossPlacePick(id) == nil and not taught)
+    end, function()
+        ns.SafeCall(L.SetBossPlace, id, "raid")
+    end)
+    for _, biome in ipairs(ns.Place.Biomes()) do
+        if type(biome) == "table" and type(biome.key) == "string" then
+            root:CreateRadio(tostring(biome.name or biome.key), function()
+                return L.BossPlacePick(id) == biome.key
+            end, function()
+                ns.SafeCall(L.SetBossPlace, id, biome.key)
+            end)
+        end
+    end
+    root:CreateRadio("No place", function()
+        return L.BossPlacePick(id) == "none"
+    end, function()
+        ns.SafeCall(L.SetBossPlace, id, "none")
+    end)
+end
+
+function Window.BossTooltip(self)
+    local entry = self.entry
+    if type(GameTooltip) ~= "table" or not entry or not view then
+        return
+    end
+    local raid = raidOf(view)
+    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+    if not entry.boss then
+        GameTooltip:AddLine("All bosses", 1, 0.82, 0)
+        GameTooltip:AddLine("The one set you wear through " .. tostring(raid and raid.name or "it") .. ". The Equip button puts it on.", 0.8, 0.8, 0.8, true)
+    else
+        local boss = entry.boss
+        GameTooltip:AddLine(boss.name, 1, 0.82, 0)
+        GameTooltip:AddLine("A fight of " .. Window.Minutes(boss.fight) .. ": " .. number(boss.number) .. " " .. tostring(raid and raid.unit or ""), 1, 1, 1)
+        if #boss.swaps > 0 then
+            GameTooltip:AddLine("Swap in - " .. Window.SwapWords(boss.swaps) .. ".", 0.8, 0.8, 0.8, true)
+        else
+            GameTooltip:AddLine("The one set does for this boss.", 0.8, 0.8, 0.8, true)
+        end
+        for _, need in ipairs(boss.needs or {}) do
+            if need.short then
+                GameTooltip:AddLine(Window.ShortWords(nil, need, need.never), 1, 0.38, 0.38, true)
+            end
+        end
+        GameTooltip:AddLine("Click: its swaps on the slots. The Equip button then puts its set on.", 0.6, 0.6, 0.6, true)
+    end
+    GameTooltip:Show()
+end
+
+-- a tab's look: "lit" (the picked one: gold, the strongest fade), "short" (something its fight asks is not
+-- reached: red), nil (grey). A tab that is not the picked one steps back until the mouse is over it.
+function Window.BossTabLook(button, state, over)
+    over = over == true
+    button.tinted, button.over = state, over
+    local look = tostring(state) .. (over and "+" or "")
+    if button.look ~= look then
+        button.look = look
+        local r, g, b = 0.45, 0.47, 0.55
+        local fillR, fillG, fillB, strength = 0.07, 0.08, 0.13, over and 0.92 or 0.8
+        if state == "lit" then
+            r, g, b = 1, 0.82, 0
+            fillR, fillG, fillB, strength = 0.26, 0.2, 0.04, 0.97
+        elseif state == "short" then
+            r, g, b = 1, 0.38, 0.38
+            fillR, fillG, fillB = 0.2, 0.06, 0.06
+        end
+        fading(button.fade, fillR, fillG, fillB, strength)
+        for _, line in ipairs(button.lines) do
+            fading(line, r, g, b, (state == "lit" or over) and 0.9 or 0.45)
+        end
+        button.mark:SetColorTexture(r, g, b, 1)
+    end
+    button:SetAlpha((state == "lit" or over) and 1 or Window.BOSS_BACK)
+end
+
+local function bossButton(index)
+    local button = CreateFrame("Button", nil, w.bossBar)
+    button:SetHeight(Window.BOSS_H)
+    fadedTab(button)
+    button.words = text(button, "GameFontHighlightSmall")
+    button.words:SetPoint("RIGHT", button, "RIGHT", -7, 0)
+    if type(button.words.SetJustifyH) == "function" then
+        button.words:SetJustifyH("RIGHT")
+    end
+    -- the pictures of its swap pieces: free of the tab, to its left
+    button.icons = {}
+    for at = 1, Window.BOSS_ICONS do
+        local icon = button:CreateTexture(nil, "ARTWORK")
+        icon:SetSize(Window.BOSS_ICON, Window.BOSS_ICON)
+        icon:SetPoint("RIGHT", button, "LEFT", -4 - (at - 1) * (Window.BOSS_ICON + 2), 0)
+        if type(icon.SetTexCoord) == "function" then
+            icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+        end
+        icon:Hide()
+        button.icons[at] = icon
+    end
+    button:SetScript("OnClick", function(self)
+        ns.SafeCall(Window.PickBoss, self.entry and self.entry.id or nil)
+    end)
+    button:SetScript("OnEnter", function(self)
+        ns.SafeCall(Window.BossTabLook, self, self.tinted, true)
+        ns.SafeCall(Window.BossTooltip, self)
+    end)
+    button:SetScript("OnLeave", function(self)
+        ns.SafeCall(Window.BossTabLook, self, self.tinted, false)
+        hideTooltip()
+    end)
+    Window.bossButtons[index] = button
+    return button
+end
+
+-- where the tabs hang: off the window's left edge - or off the rotation panel's, where that is open there
+function Window.PlaceBosses()
+    local bar = w.bossBar
+    if not bar then
+        return
+    end
+    local host = ns.Rotation and ns.Rotation.IsShown() and ns.Rotation.Panel() or frame
+    bar:ClearAllPoints()
+    bar:SetPoint("TOPRIGHT", host, "TOPLEFT", 1, Window.BOSS_TOP)
+end
+
+-- the tabs: shown for a whole raid or dungeon of two bosses or more; a pick that is none of its bosses is dropped
+function Window.DrawBosses(current)
+    local bar = w.bossBar
+    if not bar then
+        return
+    end
+    local raid = raidOf(current)
+    if not raid or #raid.bosses < 2 then
+        bossPick = nil
+        bar:Hide()
+        return
+    end
+    local known = false
+    for _, boss in ipairs(raid.bosses) do
+        known = known or boss.id == bossPick
+    end
+    if not known then
+        bossPick = nil
+    end
+    local entries = { { words = "All" } }
+    for _, boss in ipairs(raid.bosses) do
+        local short = false
+        for _, need in ipairs(boss.needs or {}) do
+            short = short or need.short == true
+        end
+        entries[#entries + 1] = { id = boss.id, boss = boss, short = short,
+            plain = tostring(boss.name) .. (#boss.swaps > 0 and (" (" .. #boss.swaps .. ")") or ""),
+            words = tostring(boss.name) .. (#boss.swaps > 0 and (" " .. GREEN .. "(" .. #boss.swaps .. ")|r") or "") }
+    end
+    Window.PlaceBosses()
+    local was = bar:IsShown()
+    local step = Window.BOSS_H + Window.BOSS_GAP
+    -- every tab is one width: the longest name's, within bounds (a longer name is cut; its tooltip has it whole)
+    local wide = Window.BOSS_NARROW
+    for index, entry in ipairs(entries) do
+        local button = Window.bossButtons[index] or bossButton(index)
+        button.entry = entry
+        button.words:SetText(entry.words)
+        wide = math.max(wide, widthOf(button.words, entry.plain or entry.words) + 18)
+    end
+    wide = math.min(Window.BOSS_WIDE, wide)
+    for index, entry in ipairs(entries) do
+        local button = Window.bossButtons[index]
+        local picked = entry.id == bossPick
+        button.words:SetWidth(wide - 14)
+        button:SetWidth(wide)
+        button:ClearAllPoints()
+        button:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 0, -(index - 1) * step)
+        Window.BossTabLook(button, picked and "lit" or (entry.short and "short" or nil), button.over)
+        -- the pieces to swap in for it, as pictures beside its tab (stepped back until it is picked)
+        for at, icon in ipairs(button.icons) do
+            local swap = entry.boss and entry.boss.swaps[at] or nil
+            local picture = swap and swap.to and swap.to.piece.icon or nil
+            if type(picture) == "number" or type(picture) == "string" then
+                icon:SetTexture(picture)
+                icon:SetAlpha(picked and 1 or 0.6)
+                icon:Show()
+            else
+                icon:Hide()
+            end
+        end
+        button:Show()
+    end
+    for index = #entries + 1, #Window.bossButtons do
+        Window.bossButtons[index]:Hide()
+    end
+    -- the picked boss's place, to set: under the tabs, over the line
+    local under = #entries * step + 4
+    local drop = w.bossPlace
+    if drop then
+        local boss = Window.PickedBoss(current)
+        local words = boss and Window.BossPlaceWords(boss.id) or nil
+        if words then
+            drop.words:SetText("Place: " .. words)
+            drop:SetWidth(widthOf(drop.words, "Place: " .. words) + 16)
+            drop:ClearAllPoints()
+            drop:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 0, -under)
+            drop:Show()
+            remenu(drop)
+            under = under + CHIP_H + 4
+        else
+            drop:Hide()
+        end
+    end
+    w.bossLine:ClearAllPoints()
+    w.bossLine:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -5, -under - 2)
+    w.bossLine:SetText(Window.BossLine(current))
+    bar:SetHeight(under + 60)
+    bar:Show()
+    if not was and bar.fadeIn then
+        bar.fadeIn:Stop()
+        bar.fadeIn:Play()
+    end
+end
+
+local function drawSlots()
     for index, slot in ipairs(slots) do
         local data = view.ready and view.rows[index] or nil
         local shown = data and (data.pick or (not data.comesOff and data.current)) or nil
@@ -2948,6 +3956,100 @@ local function paint(found, began, computed)
             slot.gain:SetText("")
         end
     end
+    -- a whole raid with a boss picked: its swaps lit on their slots, every other slot far back
+    local set = Window.BossSet(view)
+    local swapped = {}
+    for _, swap in ipairs(set and set.boss.swaps or {}) do
+        swapped[swap.slot] = swap
+    end
+    for index, slot in ipairs(slots) do
+        local data = view.ready and view.rows[index] or nil
+        local swap = data and swapped[data.slot] or nil
+        slot.swapped = swap ~= nil
+        if set and #set.boss.swaps > 0 then
+            if swap then
+                local to = swap.to
+                if to and (type(to.piece.icon) == "number" or type(to.piece.icon) == "string") then
+                    slot.icon:SetTexture(to.piece.icon)
+                    slot.icon:Show()
+                else
+                    slot.icon:Hide()
+                end
+                slot.icon:SetAlpha(1)
+                slot.edge:SetShown(to ~= nil)
+                slot.name:SetText(to and coloured(to.piece) or (GREY .. "nothing|r"))
+                slot.gain:SetText(GOLD .. "swap for " .. tostring(set.boss.name) .. "|r"
+                    .. (to and to.source == "bank" and (GREY .. "  in your bank|r") or ""))
+                slot.enchant:Hide() -- (the square is the one set's piece's)
+            else
+                slot.icon:SetAlpha(0.3)
+                slot.edge:Hide()
+            end
+        end
+    end
+end
+
+-- a boss picked (nil: All): the slots, the bar and the Equip button say it at once - no sum is made
+function Window.PickBoss(id)
+    local raid = raidOf(view)
+    local found
+    for _, boss in ipairs(raid and raid.bosses or {}) do
+        found = found or (boss.id == id and boss)
+    end
+    bossPick = found and found.id or nil
+    if frame and view then
+        drawTop()
+        drawSlots()
+        Window.DrawBosses(view)
+        Window.DrawCarry(view)
+        local label, enabled = Window.EquipState(view)
+        w.equip:SetText(label)
+        w.equip:SetEnabled(enabled)
+    end
+    return bossPick
+end
+
+ns:RegisterCommand("boss", "<a boss's name> | all: with a whole raid as the target, show that boss's swaps on the slots (the Equip button then puts its set on)", function(rest)
+    local raid = raidOf(view)
+    if not raid then
+        ns:Print("'/ll boss' is for a whole raid or dungeon as the target, with the window open: pick one in the target's menu ('/ll raid').")
+        return
+    end
+    local wanted = string.lower(tostring(rest or "")):gsub("^%s+", ""):gsub("%s+$", "")
+    if wanted == "" or wanted == "all" then
+        Window.PickBoss(nil)
+        ns:Print(Window.BossLine(view))
+        return
+    end
+    for _, boss in ipairs(raid.bosses) do
+        if string.find(string.lower(tostring(boss.name)), wanted, 1, true) then
+            Window.PickBoss(boss.id)
+            ns:Print(Window.BossLine(view))
+            return
+        end
+    end
+    ns:Print("There is no boss '" .. wanted .. "' in " .. tostring(raid.name) .. ". '/ll raid' lists them.")
+end)
+
+local dirty = true -- something the set depends on changed since it was drawn (set by `changed`, below)
+local drawnFor -- { signature, at }: what the last draw was made for (Window.Reusable)
+-- a set has been worked out: the window shows it
+local function paint(found, began, computed)
+    view = found
+    Window.view = view
+    ns.reading = true -- (the redraw is of what the sum just read: the game is not asked again - ns.Kept)
+    if w.loader then
+        w.loader:SetShown(view.bis ~= nil and view.bis.loading == true and not view.bis.paused)
+        Window.justDrawn = true
+    end
+    local at = Window.Clock()
+    local function part(name) -- (each piece of a redraw is timed: the saved report's timing.window)
+        local now = Window.Clock()
+        Window.Timed("draw: " .. name, at, now)
+        at = now
+    end
+    drawSlots()
+    part("slots")
     for _, other in ipairs(others) do
         local picture = ns.First(_G.GetInventoryItemTexture, "player", other.slot.id)
         if type(picture) == "number" or type(picture) == "string" then
@@ -2963,6 +4065,7 @@ local function paint(found, began, computed)
         words:SetText(statLines[line] or "")
     end
     w.sets:SetText(Window.SetWords(view))
+    part("stats")
     local consumes = view.consumes
     w.consumeLabel:SetShown(consumes ~= nil)
     w.consumeNote:SetShown(consumes ~= nil)
@@ -2980,16 +4083,27 @@ local function paint(found, began, computed)
         end
     end
     w.consumeNote:SetText(consumes and Window.ConsumeNote(view) or "")
+    part("consumables")
+    Window.DrawBosses(view)
+    Window.DrawCarry(view)
+    part("bosses")
     local label, enabled = Window.EquipState(view)
     w.equip:SetText(label)
     w.equip:SetEnabled(enabled)
+    part("equip")
     drawTop()
+    part("top")
     queueRoles()
+    part("tabs")
     -- what this was drawn for: while nothing of it changes, opening the window again shows it as it is
     dirty = false
-    drawnFor = { signature = Window.Signature(), at = ns.Number(_G.GetTime) or 0 }
+    local signed = Window.Clock()
+    local clock = ns.First(_G.date, "%H:%M")
+    drawnFor = { signature = Window.Signature(true), at = ns.Number(_G.GetTime) or 0, clock = type(clock) == "string" and clock or nil }
     Window.Timed("compute", began, computed)
     Window.Timed("draw", computed, Window.Clock())
+    Window.Timed("draw: signature", signed, Window.Clock())
+    ns.reading = nil
     ns:Fire("WINDOW_DRAWN")
 end
 
@@ -2998,11 +4112,46 @@ end
 -- the sum as a job - a few milliseconds a frame - and the window goes on showing what it showed, with
 -- "working..." beside its name, until the sum is done; then it is painted. A sum that fits one slice is
 -- painted before Draw returns (and so is every sum where the game has no clock to cut by: the tests).
--- Something changing meanwhile starts the sum again from the start; a closed window drops it.
+-- A closed window drops it.
+--
+-- A CHOICE STARTS THE SUM ANEW, NEWS DOES NOT (the user, 2026-12-29: "when i did ll as rogue 60 it is stuck in
+-- a 'workign it out' loop"). Whatever changed used to throw the sum under way away and start it from the
+-- start - and where things kept changing faster than a sum takes (the game telling of pieces and spells one
+-- after another, for a class whose gear it had never shown you), no sum ever came to its end: "Working it
+-- out..." for as long as the news went on. Now:
+--   a choice of yours (a tab, a target, a view, another character - "CHOICE_CHANGED", a fight starting or
+--       ending): the sum under way is for what you no longer ask. Dropped; the new one starts at once.
+--   news (your gear, the game telling of an item or a spell, talents, consumables, the place): the sum under
+--       way goes on to its end and is shown; then the set is worked out once more, with the news in it.
+--
+-- NEWS RESTS BETWEEN TWO SUMS (the user, 2026-12-30: "it's still using up a lot of brainpower and sending the
+-- game into a slow loop"). Where the news keeps coming - fourteen pieces put on one after another, the game
+-- telling of a list's pieces for a minute - each sum was followed by the next at once: the game never had
+-- its frames back. Every sum is followed by a rest as long as it took (NEWS_REST at least, NEWS_REST_MOST at
+-- most) before a sum made for news alone starts; the news that comes meanwhile is one sum, after it.
+-- A choice of yours, and opening the window, never wait.
+Window.NEWS_REST, Window.NEWS_REST_MOST = 1.5, 8 -- seconds
+local fresh = false -- a choice of yours since the sum under way was started
+local again = false -- news came while a sum was under way: when it is shown, once more
+local hurry = false -- what waits to be drawn was asked by you (a choice, the window opening): no rest first
+local restUntil = 0 -- the game's clock before which a sum for news alone does not start
+local refresh -- (below)
 function Window.Draw()
     if not frame or not frame:IsShown() then
         return
     end
+    if Window.waiting then
+        Window.Wait(false) -- (a sum is made: nothing is waited for)
+    end
+    if ns.Job.Running("view") then
+        if not fresh then
+            again = true
+            Window.stats.kept = (Window.stats.kept or 0) + 1
+            return
+        end
+        Window.stats.restarts = (Window.stats.restarts or 0) + 1
+    end
+    fresh, again, hurry = false, false, false
     Window.stats.draws = Window.stats.draws + 1
     local began = Window.Clock()
     ns.Job.Cancel("tab") -- (the other roles' numbers are worked out after this one, of what it finds)
@@ -3014,8 +4163,21 @@ function Window.Draw()
         if w.working then
             w.working:Hide()
         end
+        if not fresh then
+            Window.asked = false -- (what is shown now is what was asked for; a choice made meanwhile has its own sum coming)
+        end
+        Window.Busy(0) -- (done: the veil goes)
         if ok and frame and frame:IsShown() then
             paint(found, began, Window.Clock())
+        end
+        do -- (the rest: news alone starts no sum before it is over)
+            local ended = Window.Clock()
+            local took = began and ended and (ended - began) / 1000 or 0
+            restUntil = (ns.Number(_G.GetTime) or 0) + math.max(Window.NEWS_REST, math.min(Window.NEWS_REST_MOST, took))
+        end
+        if again then
+            again = false
+            refresh()
         end
     end, ns.Loadout.Abandon)
     if w.working then
@@ -3025,20 +4187,49 @@ end
 
 -- stale: draw again on the next frame, once (several events in one frame make one draw)
 local stale = false
-local function refresh()
+function refresh()
     if not frame or not frame:IsShown() or stale then
         return
     end
     stale = true
+    local counted = false
     frame:SetScript("OnUpdate", function(self)
+        if not hurry and (ns.Number(_G.GetTime) or 0) < restUntil then -- (a choice of yours sets hurry: `changed`)
+            if not counted then
+                counted = true
+                Window.stats.rests = (Window.stats.rests or 0) + 1 -- (news alone: it waits the rest out)
+            end
+            return
+        end
         self:SetScript("OnUpdate", nil)
         stale = false
         ns.SafeCall(Window.Draw)
     end)
 end
--- something the set depends on changed: what was drawn is out of date, shown or not
-local function changed()
+-- something the set depends on changed: what was drawn is out of date, shown or not.
+-- news: what it was, where it is no choice of yours (Window.Draw: a sum under way then goes on to its end)
+-- message: the message that said so (nil: asked for by a click - Window.Refresh)
+local function changed(news, message)
     dirty = true
+    local shown = frame ~= nil and frame:IsShown()
+    -- a choice of yours: not news, and not a fight that started or ended by itself
+    local choice = not news and message ~= "COMBAT_START" and message ~= "COMBAT_END"
+    if shown and Window.waiting then
+        if not choice then
+            return -- (it waits for you: news and a fight start nothing - Window.Opened)
+        end
+        Window.Wait(false)
+    end
+    if not news and (choice or shown) then -- (a fight while the window is closed is no choice of yours)
+        fresh, hurry, Window.asked = true, true, true
+    end
+    if shown and message == "CHOICE_CHANGED" and view then
+        -- the row and the chips say what you picked at once; the set follows. (What the game is asked for it
+        -- is kept for the sum that follows - ns.Kept)
+        ns.reading = true
+        ns.SafeCall(drawTop)
+        ns.reading = nil
+    end
     refresh()
 end
 Window.Refresh = changed
@@ -3053,8 +4244,14 @@ Window.Refresh = changed
 -- And when it has to be worked out, the window is up first: the sum is made on the next frame.
 Window.REUSE_FOR = 300
 
-function Window.Signature()
-    ns.Rates.Refresh()
+-- kept: the sheet as the refresh under way read it (the end of a draw); else the game is asked - opening
+-- the window is how a change no message tells of is found.
+function Window.Signature(kept)
+    if kept then
+        ns.Loadout.Sheet()
+    else
+        ns.Rates.Refresh()
+    end
     local known = ns.Rates.known
     local sheet = type(known.sheet) == "table" and known.sheet or {}
     local parts = { tostring(ns.class), tostring(known.level), tostring(ns.Loadout.RoleKey()), tostring(ns.Loadout.Mode()),
@@ -3098,11 +4295,42 @@ function Window.Reusable()
     return Window.Signature() == drawnFor.signature
 end
 
+-- the tag off the window's top edge: shown while it waits for you
+function Window.Wait(on)
+    Window.waiting = on == true
+    local tag = w.wait
+    if not tag then
+        return
+    end
+    if Window.waiting then
+        local words = "As it was" .. (drawnFor and drawnFor.clock and (" at " .. drawnFor.clock) or "") .. " - click to work it out again"
+        tag.words:SetText(words)
+        tag:SetWidth(widthOf(tag.words, words) + 16)
+    end
+    tag:SetShown(Window.waiting)
+end
+
+-- OPENING WAITS FOR YOU (the user, 2026-12-31: "when i open ll it is seemingly doing a lot of work from
+-- something i was doing before. typically when i start LL i'm doing something new and it should be ready,
+-- suspended when open and give it something" - his pick: "Wait for me"). Where what it last showed is out
+-- of date - your gear, your sheet, your buffs changed, or five minutes went by - the window opens on it all
+-- the same and works NOTHING out: a tag off its top edge says so. A click on the tag works the same set out
+-- again; a target, a tab or an option you pick works out that, and only that. News and a fight start
+-- nothing while it waits. It does not wait where there is nothing to show yet, nor where a choice of yours
+-- is still owed its sum (one made while the window was closed, or closed before its sum was done).
 function Window.Opened()
     if Window.Reusable() then
         Window.stats.reused = (Window.stats.reused or 0) + 1
+        Window.Wait(false)
         return
     end
+    if view and view.ready and drawnFor and not Window.asked and not (view.bis and view.bis.loading) then
+        Window.stats.waited = (Window.stats.waited or 0) + 1
+        Window.Wait(true)
+        return
+    end
+    Window.Wait(false)
+    hurry = true -- (you opened it: no rest first)
     refresh() -- (the window is up at once; the sum is made on the next frame)
 end
 
@@ -3127,7 +4355,8 @@ function Window.Equip()
     if not view or not view.ready then
         return
     end
-    local run = ns.Equip.Run(view)
+    local boss = Window.BossSet(view) -- (a whole raid with a boss picked: that boss's set)
+    local run = ns.Equip.Run(boss or view)
     local said
     if run.refused then
         said = "Nothing was put on: " .. run.refused .. "."
@@ -3138,7 +4367,7 @@ function Window.Equip()
                 skipped[#skipped + 1] = (ns.Pool.SLOT_NAMES[result.slot] or "?") .. " (" .. tostring(result.why) .. ")"
             end
         end
-        said = "Put on " .. run.done .. " of " .. #run.results .. "."
+        said = (boss and ("For " .. tostring(boss.boss.name) .. ": put on ") or "Put on ") .. run.done .. " of " .. #run.results .. "."
         if #skipped > 0 then
             said = said .. " Skipped: " .. table.concat(skipped, ", ") .. "."
         end
@@ -3179,6 +4408,40 @@ function Window.EquipSlot(slotId)
     return run
 end
 
+-- What the look a moment after Equip found (Equip.lua, "IT CHECKS ITSELF"): nothing when every piece is on;
+-- else which went on at the second try, which did not go on at all, and what the game said in red.
+function Window.EquipChecked(run)
+    local second, missed = {}, {}
+    for _, result in ipairs(type(run) == "table" and run.results or {}) do
+        local name = ns.Pool.SLOT_NAMES[result.slot] or "?"
+        if result.landed == false then
+            missed[#missed + 1] = name
+        elseif result.again and result.landed then
+            second[#second + 1] = name
+        end
+    end
+    local parts = {}
+    if #second > 0 then
+        parts[#parts + 1] = "Second try: " .. table.concat(second, ", ") .. " went on."
+    end
+    if #missed > 0 then
+        local said = "Did not go on: " .. table.concat(missed, ", ") .. "."
+        if type(run.game) == "table" and #run.game > 0 then
+            said = said .. ' The game said: "' .. table.concat(run.game, '" / "') .. '"'
+        end
+        parts[#parts + 1] = said
+    end
+    if #parts == 0 then
+        return nil
+    end
+    local said = table.concat(parts, " ")
+    Window.said = said
+    ns:Print(said)
+    refresh()
+    return said
+end
+ns:Listen("EQUIP_CHECKED", Window.EquipChecked)
+
 function ns.Toggle()
     if not ns.db then
         return
@@ -3198,13 +4461,34 @@ function Window.IsShown()
     return frame ~= nil and frame:IsShown() and true or false
 end
 
+-- (what started the sums is counted while the window is up - Window.stats.causes, in '/ll diag': a set that
+-- is worked out over and over names what keeps asking for it)
+local NEWS = { GEAR_CHANGED = true, TALENTS_CHANGED = true, SPELLS_CHANGED = true, CONSUMES_CHANGED = true }
+local function cause(name)
+    if frame and frame:IsShown() then
+        Window.stats.causes[name] = (Window.stats.causes[name] or 0) + 1
+    end
+end
 for _, message in ipairs({ "GEAR_CHANGED", "CHOICE_CHANGED", "TALENTS_CHANGED", "SPELLS_CHANGED", "CONSUMES_CHANGED", "COMBAT_START",
     "COMBAT_END" }) do
-    ns:Listen(message, changed)
+    ns:Listen(message, function()
+        cause(message)
+        changed(NEWS[message] and message or nil, message)
+    end)
 end
+-- a choice lights its tab and its view's button at once: the set follows when it is worked out
+ns:Listen("CHOICE_CHANGED", function()
+    if frame and frame:IsShown() then
+        Window.DrawTabs()
+        Window.TintModes()
+    end
+end)
 ns:Listen("LOGIN", function()
     ns.Place.OnChange(function()
-        ns.SafeCall(changed)
+        ns.SafeCall(function()
+            cause("place")
+            changed("place")
+        end)
     end)
 end)
 
@@ -3876,7 +5160,7 @@ ns:RegisterCommand("bis", "the best set of everything you could get now, with it
         ns:Print(Window.BisProgress(view.bis) .. ".")
     end
 end)
-ns:RegisterCommand("sources", "where gear may come from, in BiS and every list: '<name> on|off' ticks or unticks one (quests, dungeons, raids, pvp, vendors, crafted, world, named, bop, boe), 'all' ticks everything", function(rest)
+ns:RegisterCommand("sources", "where gear may come from, in BiS and every list: '<name> on|off' ticks or unticks one (quests, dungeons, raids, pvp, vendors, crafted, world, named, bop, boe, green, blue, purple), 'all' ticks everything", function(rest)
     local U = ns.Upgrades
     local words = {}
     for word in string.gmatch(string.lower(rest or ""), "%S+") do
@@ -3884,7 +5168,7 @@ ns:RegisterCommand("sources", "where gear may come from, in BiS and every list: 
     end
     local function said()
         local on, off = {}, {}
-        for _, list in ipairs({ U.SOURCES, U.BINDS }) do
+        for _, list in ipairs({ U.SOURCES, U.BINDS, U.QUALITIES }) do
             for _, source in ipairs(list) do
                 local into = U.SourcesOff()[source.key] and off or on
                 into[#into + 1] = source.text
@@ -3904,11 +5188,11 @@ ns:RegisterCommand("sources", "where gear may come from, in BiS and every list: 
     end
     local to = words[#words]
     if to ~= "on" and to ~= "off" then
-        ns:Print("'/ll sources <name> on' or '... off' - names: quests, dungeons, raids, pvp, vendors, crafted, world, named, bop, boe; '/ll sources all' ticks everything.")
+        ns:Print("'/ll sources <name> on' or '... off' - names: quests, dungeons, raids, pvp, vendors, crafted, world, named, bop, boe, green, blue, purple; '/ll sources all' ticks everything.")
         return
     end
     local name = table.concat(words, " ", 1, #words - 1)
-    for _, list in ipairs({ U.SOURCES, U.BINDS }) do
+    for _, list in ipairs({ U.SOURCES, U.BINDS, U.QUALITIES }) do
         for _, source in ipairs(list) do
             if name ~= "" and (source.key == name or string.find(string.lower(source.text), name, 1, true) or string.lower(source.short) == name) then
                 U.SetSource(source.key, to == "on")
@@ -3957,6 +5241,20 @@ end
 ns:RegisterCommand("talents", "the talents the set is worked out with: 'mine', 'other' (your other spec), the name of a build saved in AKForeverTalents, or a talent loadout string pasted after it - a what-if, nothing is bought", function(rest)
     local T = ns.Talents
     local word = string.match(rest or "", "^%s*(.-)%s*$")
+    if string.lower(word) == "moves" then
+        -- the talent moves, in chat (the side panel's list: UpgradeList.MoveRows)
+        local view = Window.view
+        local made = ns.UpgradeList.MoveRows(view)
+        ns.Talents.Trying(nil)
+        for index, row in ipairs(made.rows) do
+            if row.move then
+                local name, gain = ns.UpgradeList.RowText(row)
+                print("   " .. index .. ". " .. gain .. "  " .. name)
+            end
+        end
+        ns:Print(made.status)
+        return
+    end
     if word ~= "" then
         local low = string.lower(word)
         local key, text
@@ -3986,8 +5284,176 @@ ns:RegisterCommand("talents", "the talents the set is worked out with: 'mine', '
     end
     ns:Print("To choose from: " .. table.concat(said, ", ") .. ". '/ll talents <name>', '/ll talents mine', or '/ll talents <a loadout string>'.")
 end)
+-- '/ll pin': always wear a piece of yours in a slot (Loadout.SetPin)
+ns:RegisterCommand("pin", "<slot> <a part of a piece's name, or its item id>: always wear it there, whatever it adds ('place <slot> <piece>': only where its place bonus counts); '<slot> off' or 'off' takes pins back; alone: the pins of this tab", function(rest)
+    local L = ns.Loadout
+    local words = string.match(rest or "", "^%s*(.-)%s*$")
+    local lower = string.lower(words)
+    -- 'place <slot> <piece>': a pin that holds only where the piece's bonus of a place counts
+    local inPlace = string.sub(lower, 1, 6) == "place "
+    if inPlace then
+        words = string.match(string.sub(words, 7), "^%s*(.-)%s*$")
+        lower = string.lower(words)
+    end
+    local current = view
+    local function nameOf(slot, id)
+        for _, piece in ipairs(L.Pinnable(current, slot)) do
+            if piece.id == id then
+                return piece.name
+            end
+        end
+        return "item " .. tostring(id) .. " (not among your gear)"
+    end
+    if lower == "" then
+        local said = {}
+        for _, slot in ipairs(ns.Pool.Slots()) do
+            local id = L.Pins()[slot.id]
+            if id then
+                said[#said + 1] = slot.name .. ": " .. nameOf(slot.id, id) .. (L.PinInPlace(slot.id) and " (where its place bonus counts)" or "")
+            end
+        end
+        if #said == 0 then
+            ns:Print("Nothing is pinned on this tab" .. (L.Target().player and " against a player" or "")
+                .. ". '/ll pin <slot> <a part of the piece's name>' always wears a piece of yours there; the '+' menu's \"Always wear (pins)\" lists them.")
+        else
+            ns:Print("Pinned" .. (L.Target().player and " against a player" or "") .. " - " .. table.concat(said, "; ") .. ". '/ll pin <slot> off' or '/ll pin off' takes them back.")
+        end
+        return
+    end
+    if lower == "off" or lower == "none" or lower == "clear" then
+        L.SetPin(nil)
+        ns:Print("No pins on this tab" .. (L.Target().player and " against a player" or "") .. ".")
+        return
+    end
+    -- the slot: the longest of the slots' names the words begin with
+    local slot
+    for _, known in ipairs(ns.Pool.Slots()) do
+        local name = string.lower(known.name)
+        if string.sub(lower, 1, #name) == name and (#lower == #name or string.sub(lower, #name + 1, #name + 1) == " ")
+            and (not slot or #name > #slot.name) then
+            slot = known
+        end
+    end
+    if not slot then
+        ns:Print("'/ll pin <slot> <a part of the piece's name>', '/ll pin <slot> off' or '/ll pin off'. The slots: Head, Neck, Shoulder, Back, Chest, Wrist, Hands, Waist, Legs, Feet, Ring 1, Ring 2, Trinket 1, Trinket 2, Main hand, Off hand, Ranged.")
+        return
+    end
+    local what = string.match(string.sub(lower, #slot.name + 1), "^%s*(.-)%s*$")
+    if what == "off" or what == "none" then
+        L.SetPin(slot.id, nil)
+        ns:Print("No pin on " .. slot.name .. ".")
+        return
+    end
+    local found
+    for _, piece in ipairs(L.Pinnable(current, slot.id)) do
+        if what ~= "" and (tostring(piece.id) == what or string.find(string.lower(piece.name), what, 1, true)) then
+            found = found or piece
+        end
+    end
+    if not found then
+        ns:Print("No piece of yours for " .. slot.name .. " is called '" .. what .. "'. ('/ll pin " .. string.lower(slot.name) .. " off' takes its pin back.)")
+        return
+    end
+    if inPlace and not found.place then
+        ns:Print(found.name .. " has no bonus of a place: '/ll pin " .. string.lower(slot.name) .. " " .. what .. "' pins it everywhere.")
+        return
+    end
+    L.SetPin(slot.id, found.id, nil, inPlace)
+    if inPlace then
+        ns:Print("Pinned to " .. slot.name .. ": " .. found.name .. " - in the set wherever its place bonus counts, on this tab"
+            .. (L.Target().player and " against a player" or "") .. "; anywhere else the slot is free ('/ll pin " .. string.lower(slot.name) .. " off' takes it back).")
+        return
+    end
+    ns:Print("Pinned to " .. slot.name .. ": " .. found.name .. " - always in the set on this tab" .. (L.Target().player and " against a player" or "")
+        .. ", whatever it adds ('/ll pin " .. string.lower(slot.name) .. " off' takes it back).")
+end)
+ns:RegisterCommand("pvp", "trinket on | off: against a player, hold one trinket slot for a trinket that breaks control (on where nothing is said)", function(rest)
+    local L = ns.Loadout
+    local what, word = string.match(string.lower(rest or ""), "^%s*(%a*)%s*(%a*)")
+    if what ~= "trinket" and what ~= "" then
+        ns:Print("'/ll pvp trinket on' or '/ll pvp trinket off'.")
+        return
+    end
+    if word == "on" or word == "yes" then
+        L.SetPvpHold(true)
+    elseif word == "off" or word == "no" then
+        L.SetPvpHold(false)
+    end
+    ns:Print(L.PvpHold() and "Against a player one trinket slot is held for a trinket that breaks control, whatever it adds ('/ll pvp trinket off' lets it go)."
+        or "Against a player no trinket slot is held: the two trinkets that add the most ('/ll pvp trinket on' holds one for a trinket that breaks control).")
+end)
+ns:RegisterCommand("tank", "mitigation | damage | floor <per cent>: a tank's set - the most effective health, or the most damage that keeps so much of it", function(rest)
+    local L = ns.Loadout
+    local word, amount = string.match(string.lower(rest or ""), "^%s*(%a*)%s*(%d*%.?%d*)%s*$")
+    if word == "damage" or word == "mitigation" then
+        L.SetTankMode(word)
+    elseif word == "floor" then
+        if not L.SetTankFloor(tonumber(amount)) then
+            ns:Print("'/ll tank floor <per cent>': from " .. L.TANK_FLOOR_LEAST .. " to 100 - the share of the mitigation set's effective health a damage heavy set keeps.")
+            return
+        end
+    end
+    ns:Print("A tank's set: " .. L.TankMode() .. " heavy" .. (L.TankMode() == "damage"
+        and (" - the most damage that keeps " .. L.TankFloor() .. "% of the mitigation set's effective health ('/ll tank floor <per cent>').")
+        or " - the most effective health ('/ll tank damage' for the other)."))
+end)
+
+ns:RegisterCommand("heal", "one | raid: a healer's set - every heal on one player, or several players hurt at once ('/ll hurt <2-5>')", function(rest)
+    local L = ns.Loadout
+    local word = string.match(string.lower(rest or ""), "^%s*(%a*)%s*$")
+    if word == "one" or word == "raid" then
+        L.SetHealMode(word)
+    end
+    ns:Print(L.HealMode() == "raid"
+        and ("Raid healing: " .. L.Hurt() .. " hurt at once - a heal that lands on several players counts for each it reaches ('/ll hurt <2-5>', '/ll heal one').")
+        or "Healing one target: every heal heals one player ('/ll heal raid' for several hurt at once).")
+end)
+
+ns:RegisterCommand("enemies", "<1-4> | logs: how many enemies are in reach - a spell or strike that lands on several counts on each (logs: as the top logged kills of the boss show, else 1)", function(rest)
+    local L = ns.Loadout
+    local said = string.match(string.lower(rest or ""), "^%s*(%S+)%s*$")
+    if said == "logs" or said == "auto" then
+        L.SetEnemies(nil)
+    elseif said and not (tonumber(said) and L.SetEnemies(tonumber(said))) then
+        ns:Print("'/ll enemies <number>': 1 to " .. L.ENEMIES_MOST .. " enemies in reach, or '/ll enemies logs' for what the logs show.")
+        return
+    end
+    local count, from = L.Enemies()
+    if from == "set" then
+        ns:Print(count == 1 and "One enemy: everything lands on the enemy you fight ('/ll enemies logs' for what the logs show)."
+            or (count .. " enemies in reach: a spell or strike that lands on several counts on each it reaches ('/ll enemies 1' for one)."))
+    else
+        ns:Print("Enemies in reach: as the logs show for the boss - " .. (count >= 2 and (count .. " here") or "one here")
+            .. " ('/ll enemies <1-" .. L.ENEMIES_MOST .. ">' for your own count).")
+    end
+end)
+
+ns:RegisterCommand("hurt", "<2-5>: how many players are hurt at once in raid healing ('/ll heal raid')", function(rest)
+    local L = ns.Loadout
+    local said = string.match(rest or "", "^%s*(%S+)%s*$")
+    if said and not L.SetHurt(tonumber(said)) then
+        ns:Print("'/ll hurt <number>': " .. L.HURT_LEAST .. " to " .. L.HURT_MOST .. " players hurt at once.")
+        return
+    end
+    ns:Print("Raid healing counts " .. L.Hurt() .. " hurt at once" .. (L.HealMode() == "raid" and "." or " - once it is on ('/ll heal raid')."))
+end)
+
 ns:RegisterCommand("solo", "on | off | auto: solo the enemy faces you (it parries, Backstab is out, Mongoose Bite is in); off: with a tank, you stand behind it", soloCommand)
 ns:RegisterCommand("tanking", "the same as '/ll solo'", soloCommand)
+ns:RegisterCommand("bank", "on | off: your bank's pieces in the set (on where nothing is said), or only what you wear and carry - then a slot names what the bank has that is better", function(rest)
+    local L = ns.Loadout
+    local word = string.lower(string.match(rest or "", "^%s*(.-)%s*$"))
+    if word == "on" or word == "yes" then
+        L.SetUseBank(true)
+    elseif word == "off" or word == "no" then
+        L.SetUseBank(false)
+    elseif word ~= "" then
+        ns:Print("'/ll bank on' or '/ll bank off'.")
+        return
+    end
+    ns:Print(L.UseBank() and "Your bank's pieces are in the set, as the bank was when you last stood at it ('/ll bank off': only what you wear and carry)."
+        or "Your bank's pieces are not in the set: only what you wear and carry - a slot names what the bank has that is better ('/ll bank on' puts them in).")
+end)
 ns:RegisterCommand("mine", "the best set of what you have (after '/ll bis')", function()
     ns.Loadout.SetMode("mine")
     ns:Print("Mine: the best set of what you have.")
@@ -4007,7 +5473,8 @@ ns:Listen("UPGRADES_CHANGED", function()
     local waits = type(C_Timer) == "table" and type(C_Timer.After) == "function"
     if not waits or not bisDrawn or now < bisDrawn or now - bisDrawn >= gap then
         bisDrawn = now
-        Window.Refresh()
+        cause("stragglers")
+        Window.Refresh("stragglers")
     elseif not bisTimer then
         bisTimer = true
         C_Timer.After(gap - (now - bisDrawn), function()
@@ -4015,7 +5482,8 @@ ns:Listen("UPGRADES_CHANGED", function()
             ns.SafeCall(function()
                 if view and view.bis and view.bis.waiting > 0 and not view.bis.loading and not ns.inCombat then
                     bisDrawn = ns.Number(_G.GetTime) or 0
-                    Window.Refresh()
+                    cause("stragglers")
+                    Window.Refresh("stragglers")
                 end
             end)
         end)
@@ -4260,7 +5728,7 @@ ns:RegisterCommand("model", "what the DPS or HPS number is made of, and what it 
     end
     -- the public logs' top kills for this tab's spec: the best on this boss, and what they cast
     if ns.Logs then
-        for _, line in ipairs(ns.Logs.Lines(ns.Logs.Of(current))) do
+        for _, line in ipairs(ns.Logs.Lines(ns.Logs.Of(current), current.enemies)) do
             print("   " .. line)
         end
         local specs = ns.Talents.Specs()
@@ -4317,6 +5785,12 @@ ns:RegisterCommand("model", "what the DPS or HPS number is made of, and what it 
     if procs.flurry then
         print("   Flurry: " .. number(procs.flurry.haste) .. "% faster for " .. procs.flurry.swings .. " swings after a crit.")
     end
+    if procs.devastation then
+        print("   Elemental Devastation: " .. number(procs.devastation.crit) .. "% more melee crit for " .. number(procs.devastation.lasts)
+            .. " sec after a spell of yours crits" .. (type(model.devastation) == "number"
+                and (", up " .. number(model.devastation * 100) .. "% of the fight") or "")
+            .. ". '/ll ability elemental devastation off' leaves it out.")
+    end
     for _, line in ipairs(Window.ProcLines(model)) do
         print("   " .. line)
     end
@@ -4325,6 +5799,33 @@ ns:RegisterCommand("model", "what the DPS or HPS number is made of, and what it 
     end
     for _, line in ipairs(Window.ComboLines(model)) do
         print("   " .. line)
+    end
+    -- raid healing: which heals reach several of the hurt, and what a cast of each is worth for it
+    local hurtNow = type(model.state) == "table" and model.state.hurt or nil
+    if hurtNow then
+        local reach = {}
+        for _, ability in ipairs(type(model.abilities) == "table" and model.abilities or {}) do
+            local factor = ns.Model.Many(model.state, ability)
+            if factor > 1 then
+                reach[#reach + 1] = tostring(ability.name) .. " on " .. math.min(ability.many.targets, hurtNow) .. " (x" .. number(factor) .. ")"
+            end
+        end
+        print("   Raid healing, " .. hurtNow .. " hurt at once: " .. (#reach > 0 and table.concat(reach, ", ")
+            or "none of your heals lands on more than one player") .. ". '/ll heal one' heals one target.")
+    end
+    -- enemies in reach: what of yours lands on several of them, and what a use of each is worth for it
+    local enemiesNow = type(model.state) == "table" and model.state.enemies or nil
+    if enemiesNow then
+        local reach = {}
+        for _, ability in ipairs(type(model.abilities) == "table" and model.abilities or {}) do
+            local factor = ns.Model.Several(model.state, ability)
+            if factor > 1 then
+                reach[#reach + 1] = tostring(ability.name) .. " on " .. math.min(ability.several.targets, enemiesNow) .. " (x" .. number(factor) .. ")"
+            end
+        end
+        print("   " .. enemiesNow .. " enemies in reach (" .. (current.enemiesFrom == "logs" and "as the logs show for this boss" or "your pick") .. "): "
+            .. (#reach > 0 and table.concat(reach, ", ") or "nothing of yours lands on more than one")
+            .. ". What is cast on each enemy in turn is not counted. '/ll enemies 1' for one enemy.")
     end
     if model.potion then
         print("   Mana potions: " .. tostring(model.potion.name) .. ", " .. model.potion.uses .. " a fight (" .. number(model.potion.mana)
@@ -4356,7 +5857,7 @@ ns:RegisterCommand("ability", "<name> off | on: leave an ability out of the mode
         ns:Print("'/ll ability <name> off' or '... on' - the names are in '/ll model' (Windfury and Flurry too; 'pet' is your pet).")
         return
     end
-    local known = { Windfury = true, Flurry = true, ["Mana Potion"] = true, ["Mana Rune"] = true, Pet = true }
+    local known = { Windfury = true, Flurry = true, ["Elemental Devastation"] = true, ["Mana Potion"] = true, ["Mana Rune"] = true, Pet = true }
     for _, spell in ipairs(ns.Spells.Known()) do
         known[spell.name] = true
     end

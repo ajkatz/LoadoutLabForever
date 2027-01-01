@@ -68,6 +68,8 @@ Worth.OUTPUTS = {
     "holyDamage", "fireDamage", "natureDamage", "frostDamage", "shadowDamage", "arcaneDamage",
     -- mana one Life Tap gives more (Spirit's share of it): weighed by the model, for who has the spell
     "tapMana",
+    -- energy a second more (a set's "chance on melee attack to restore energy"): weighed by the model, for who spends energy
+    "energy",
     -- a hunter's ammunition (damage a second on every shot) and quiver (% faster shots): weighed by the model
     "ammoDps", "quiverHaste",
 }
@@ -222,6 +224,7 @@ function Worth.Outputs(piece, rates, talents, boosted, against)
     out.tapMana = points.spi * (type(talents.tapPerSpirit) == "number" and talents.tapPerSpirit or 0)
     out.expertise = rating.expertise and (rating.expertise * EXPERTISE_PER_POINT + (named.expertise or 0)) or fromItem("expertise")
     out.dps = flat.dps or 0
+    out.energy = flat.energy or 0
     -- damage a second a weapon's enchant lands by chance (Enchants.lua: Fiery Weapon)
     out.procDps = flat.procDps or 0
     return out
@@ -511,7 +514,7 @@ local LABELS = {
     spellPen = "spell penetration", expertise = "% fewer dodges", procDps = "damage a second by the enchant (estimate)",
     holyDamage = "holy damage", fireDamage = "fire damage", natureDamage = "nature damage", frostDamage = "frost damage",
     shadowDamage = "shadow damage", arcaneDamage = "arcane damage", tapMana = "mana a Life Tap",
-    ammoDps = "damage per second on every shot", quiverHaste = "% faster shots",
+    ammoDps = "damage per second on every shot", quiverHaste = "% faster shots", energy = "energy a second (estimate)",
     spells = "effect on spells it names", procs = "chance on hit",
 }
 Worth.LABELS = LABELS

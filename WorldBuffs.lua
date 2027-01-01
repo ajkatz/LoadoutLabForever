@@ -163,6 +163,18 @@ Buffs.NATURAL = {
         ranks = { rank(38, 20186, { mana = 33 }), rank(48, 20354, { mana = 46 }), rank(58, 20355, { mana = 59 }) } },
     { key = "hmark", short = "Hunter's Mark", name = "Hunter's Mark", enemy = true,
         ranks = { rank(6, 1130, { rap = 20 }), rank(22, 14323, { rap = 45 }), rank(40, 14324, { rap = 75 }), rank(58, 14325, { rap = 110 }) } },
+    -- A raid's marks on the boss that raise ONE SCHOOL's damage (the logs round of 2026-12-30: on the boss in
+    -- the top kills of all twenty damage specs and no tick here). Shadow Weaving in 67% of the kills, up 99%
+    -- of the fight; Fire Vulnerability (Improved Scorch) in 28%, up 96%; Shadow Vulnerability (Improved
+    -- Shadow Bolt) in 69%, up 13%. stacks: the mark builds to so many applications and its words name one
+    -- (oneAtMost: words that say more than that already say the whole). uptime: the share of the fight the
+    -- logs show it up - what it gives counts for that share. Classic's amounts; NOT SEEN on Forever.
+    { key = "weaving", short = "Weaving", name = "Shadow Weaving", enemy = true, stacks = 5, oneAtMost = 5,
+        ranks = { rank(40, 15258, { taken = { shadow = 3 } }) } },
+    { key = "isb", short = "Imp. Shadow Bolt", name = "Shadow Vulnerability", enemy = true, uptime = 0.13,
+        ranks = { rank(30, 17794, { taken = { shadow = 20 } }) } },
+    { key = "scorch", short = "Imp. Scorch", name = "Fire Vulnerability", enemy = true, stacks = 5, oneAtMost = 5, uptime = 0.96,
+        ranks = { rank(35, 22959, { taken = { fire = 3 } }) } },
 }
 -- Half the hits that land on a judged target bring the mana (WoWSims Forever's evidence note EV-0212: 51.2%
 -- of 9,141 swings at rank 3, 51.0% at rank 2 - a flat chance, not a rate a minute)
@@ -660,6 +672,25 @@ function Buffs.Adjust(context)
     return out
 end
 
+-- What a mark that BUILDS, or is up for only a share of the fight, gives over the fight: its words (one
+-- application) times its applications, times the share of the fight it is up. (buff.stacks / .oneAtMost /
+-- .uptime; only what the target TAKES more of is scaled.)
+function Buffs.Built(buff, effects)
+    if not effects or not (buff.stacks or buff.uptime) or type(effects.taken) ~= "table" then
+        return effects
+    end
+    local copy = {}
+    for key, value in pairs(effects) do
+        copy[key] = value
+    end
+    copy.taken = {}
+    for school, share in pairs(effects.taken) do
+        local times = (buff.stacks and share <= (buff.oneAtMost or 0)) and buff.stacks or 1
+        copy.taken[school] = share * times * (buff.uptime or 1)
+    end
+    return copy
+end
+
 -- The debuffs ticked for the enemy: { armor = points off its armor, resist = { [school | "all"] = points
 -- off }, taken = { [school | "all"] = per cent more }, rows = { { key, short, name, from, effects, unread } } }
 function Buffs.Enemy()
@@ -669,7 +700,7 @@ function Buffs.Enemy()
     for _, buff in ipairs(Buffs.NATURAL) do
         if buff.enemy and picked[buff.key] then
             local known = Buffs.Known(buff)
-            local effects = known.effects
+            local effects = Buffs.Built(buff, known.effects)
             if effects then
                 local armor = effects.armor or 0
                 if buff.shares then

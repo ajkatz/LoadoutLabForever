@@ -128,12 +128,15 @@ function ns.BuildReport()
         castingShare = ns.Window and ns.Window.view and { read = ns.Window.view.castingRead, fight = ns.Window.view.castingShare } or nil,
         ratesStats = plain(ns.Rates.stats),
         talents = plain(ns.Talents.report),
+        -- every rank's words of every talent of the class (Talents.Words): what the talent work is read from
+        talentWords = plain(ns.Talents.Words and ns.Talents.Words() or nil),
         talentsSaid = plain(ns.Talents.Of().said),
         otherKeys = plain(ns.Items.otherKeys),
         items = plain(ns.Items.stats),
         pool = plain(ns.Pool.stats),
         place = plain(ns.Place.stats),
         equip = plain(ns.Equip.last),
+        equipRuns = plain(type(ns.cdb) == "table" and ns.cdb.equipRuns or nil), -- kept over a /reload
         equipStats = plain(ns.Equip.stats),
         window = plain(ns.Window.stats),
         top = plain(ns.Window.TopWords()), -- the target's row and the chips as they stood
@@ -149,7 +152,14 @@ function ns.BuildReport()
     report.ready, report.why = view.ready, view.why
     -- a built character's probe ('/ll as <class> <level>'): what the game told of another class's spells
     report.built = ns.Built and type(ns.Built.Own()) == "table" and plain(ns.Built.Own().built) or nil
+    report.builtTalents = ns.Built and type(ns.Built.Own()) == "table" and plain(ns.Built.Own().builtTalents) or nil
     report.as = plain(ns.as) -- who the set was worked out for, where it was not you
+    report.asRuns = plain(type(ns.db) == "table" and ns.db.asRuns or nil) -- the last '/ll as target' runs (Built.KeepRun): no names
+    -- where each boss's fight is: learned at its pull, and what was set on its tab (Loadout.BossPlace)
+    report.bossPlaces = plain(type(ns.db) == "table" and ns.db.bossPlaces or nil)
+    report.bossPlacePicks = plain(type(ns.db) == "table" and ns.db.bossPlacePicks or nil)
+    -- the spells the logs show and nobody explains, in the game's own words (Logs.Learn)
+    report.learn = ns.Logs and ns.Logs.Learn and plain(ns.Logs.Learn()) or nil
     -- how long things took, in milliseconds (the user, 2026-12-28: "the lag when you open /ll"): a sum by
     -- its stages, the window's sum and draw, a tab's number; how often it opened and how often on what it had
     report.timing = { stages = plain(ns.Loadout.stats.stages), window = ns.Window and plain(ns.Window.stats.timing) or nil,
@@ -158,6 +168,16 @@ function ns.BuildReport()
         jobs = ns.Job and ns.Job.Report() or nil, -- the sums run in the background: slices, stops, the longest slice (ms)
         quietBags = ns.Pool.stats.quiet } -- bag events that moved nothing: no set worked out
     report.needs = plain(view.needs) -- what the fight asks of the set, and what the set reaches
+    do -- how many enemies the number counts in reach, whose count it is, and what of yours reaches them (x what)
+        local count, from = ns.Loadout.Enemies(view.roleKey)
+        local reach, model = {}, view.model
+        for _, ability in ipairs(type(model) == "table" and type(model.abilities) == "table" and model.abilities or {}) do
+            if type(ability.several) == "table" then
+                reach[tostring(ability.name)] = ns.Model.Several(model.state, ability)
+            end
+        end
+        report.enemies = { count = count, from = from, pick = ns.Loadout.EnemiesPick(), reach = reach }
+    end
     if view.ready then
         report.role, report.placeChoice = view.roleKey, view.placeChoice
         report.placeIs = view.place and plain(view.place.biomes) or false
@@ -181,7 +201,7 @@ function ns.BuildReport()
             report.model = {
                 unit = model.unit, now = model.now, set = model.set, parts = plain(model.parts), nowParts = plain(model.nowParts),
                 weights = plain(model.weights), skipped = plain(model.skipped), abilities = plain(model.abilities),
-                procs = plain(model.procs), check = plain(model.check), target = plain(model.target), potion = plain(model.potion), rune = plain(model.rune),
+                procs = plain(model.procs), devastation = model.devastation, check = plain(model.check), target = plain(model.target), potion = plain(model.potion), rune = plain(model.rune),
                 targetNumbers = plain(model.state and model.state.target), survival = plain(model.survival),
                 itemProcs = plain(model.state and model.state.itemProcs), -- the worn pieces' chances on hit, with their rates
             }
@@ -193,6 +213,21 @@ function ns.BuildReport()
         report.consumes = ns.Consumes and plain(ns.Consumes.Report(view.consumes)) or nil
         report.enchants = ns.Enchants and plain(ns.Enchants.Report(view)) or nil
         report.spend = ns.Spend and plain(ns.Spend.Report(view)) or nil
+        -- against a player: the held trinket slot, the pins, what the carry bar shows (no names of others in it)
+        do
+            local pvp = { player = ns.Loadout.Target().player == true, hold = ns.Loadout.PvpHold(), scope = ns.Loadout.PinScope(),
+                pins = plain(ns.Loadout.Pins()), rows = {}, carry = {} }
+            for _, row in ipairs(view.rows or {}) do
+                if row.held or row.pinned or row.pinMissing then
+                    pvp.rows[#pvp.rows + 1] = { slot = row.slotName, pick = row.pick and row.pick.piece.name or nil, held = row.held,
+                        pinned = row.pinned, missing = row.pinMissing }
+                end
+            end
+            for _, row in ipairs(pvp.player and ns.Consumes and ns.Consumes.Carry(ns.Level()) or {}) do
+                pvp.carry[#pvp.carry + 1] = { id = row.id, name = row.name, have = row.have, bank = row.bank }
+            end
+            report.pvp = pvp
+        end
         report.rounds = view.rounds
         report.hands = plain(type(view.result) == "table" and view.result.hands or nil) -- two-hander or pair: the best three of each, by worth
         report.mode = view.bis and "bis" or "mine"
